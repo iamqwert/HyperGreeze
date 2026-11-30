@@ -44,8 +44,11 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
@@ -80,7 +83,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -784,6 +789,21 @@ private fun InlineSearchCard(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val searchHint = stringResource(R.string.search_hint)
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestQuery by rememberUpdatedState(query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { current ->
+            if (current != latestQuery) {
+                latestOnQueryChange(current)
+            }
+        }
+    }
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
     Surface(
         // One tone deeper than the bar's High fill: the field reads as a
         // pressed-in control against the page, not a washed-out chip.
@@ -809,8 +829,7 @@ private fun InlineSearchCard(
                 contentAlignment = Alignment.CenterStart
             ) {
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
+                    state = textFieldState,
                     modifier = Modifier
                         .fillMaxWidth()
                         // The bare field announces itself to a screen reader
@@ -821,16 +840,16 @@ private fun InlineSearchCard(
                         // compose/accessibility); the placeholder below is
                         // silenced so the hint is spoken once, by the field.
                         .semantics { contentDescription = searchHint },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = LocalTextStyle.current.copy(
                         color = MaterialTheme.colorScheme.onSurface
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                    decorationBox = { inner ->
+                    onKeyboardAction = { keyboard?.hide() },
+                    decorator = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) {
+                            if (textFieldState.text.isEmpty()) {
                                 Text(
                                     text = searchHint,
                                     // Decorative duplicate of the field's own
@@ -846,11 +865,14 @@ private fun InlineSearchCard(
                     }
                 )
             }
-            if (query.isNotEmpty()) {
+            if (textFieldState.text.isNotEmpty()) {
                 TopBarIconButton(
                     painter = painterResource(R.drawable.ic_close),
                     description = stringResource(R.string.exit_search),
-                    onClick = { onQueryChange("") }
+                    onClick = {
+                        textFieldState.clearText()
+                        onQueryChange("")
+                    }
                 )
             }
         }

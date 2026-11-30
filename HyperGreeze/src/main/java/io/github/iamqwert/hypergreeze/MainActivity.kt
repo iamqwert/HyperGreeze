@@ -1788,12 +1788,11 @@ class MainActivity : ComponentActivity() {
                     return@Thread
                 }
                 runOnUiThreadSafe {
-                    val baseline = autoCheckBaseline
-                    if (!autoCheckEnabled || baseline == null) {
+                    if (!autoCheckEnabled) {
                         return@runOnUiThreadSafe
                     }
                     val virtual = HashSet(fcm)
-                    virtual.removeAll(baseline)
+                    virtual.removeAll(autoCheckBaseline)
                     virtual.removeAll(allowlist)
                     virtual.remove(packageName)
                     if (virtual != autoCheckedVirtual) {
@@ -1864,7 +1863,7 @@ class MainActivity : ComponentActivity() {
                 // answers, not merely what this screen remembers.
                 val virtual = if (autoCheckEnabled) {
                     val v = HashSet(support.fcm)
-                    autoCheckBaseline?.let { v.removeAll(it) }
+                    v.removeAll(autoCheckBaseline)
                     v.removeAll(allow)
                     v.remove(packageName)
                     v

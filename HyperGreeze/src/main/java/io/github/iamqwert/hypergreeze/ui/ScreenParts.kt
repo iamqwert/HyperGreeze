@@ -1694,9 +1694,9 @@ fun PageScaffold(
                 baseScrolled || scrollBehavior.state.overscrollOffset < -1f
             }
         }
-        val compactCollapsed by remember(isCompactAbout, barScrollProgress) {
+        val compactCollapsed by remember(barExtension, compactBar, barScrollProgress) {
             computedStateOf {
-                isCompactAbout && barScrollProgress != null && barScrollProgress() >= 0.45f
+                barExtension == null && compactBar && barScrollProgress != null && barScrollProgress() >= 0.45f
             }
         }
         val compactTitleAlphaState = animateFloatAsState(

@@ -138,9 +138,8 @@ object ThemeSupport {
         // be reached. This runs from onCreate, before setContentView, so
         // PhoneWindow.mDecorView is still null — and getInsetsController()
         // dereferences it unconditionally, which crashed the app on launch.
-        // getDecorView() creates the decor on demand, which is exactly what
-        // this call is for; the null check is kept for exotic Window impls.
-        val decor = window.decorView ?: return
+        // Calling getDecorView() creates the decor on demand.
+        window.decorView
 
         // Bar icon appearance follows the *runtime* palette, not the system
         // setting, because the user can force light/dark inside the app.
