@@ -13,7 +13,8 @@ import androidx.compose.ui.unit.offset
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -34,7 +35,7 @@ fun SearchBarFake(
         label = label,
         leadingIcon = {
             Icon(
-                imageVector = MiuixIcons.Basic.Search,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Search, defaultSize = 20.dp),
                 contentDescription = "Search",
                 modifier = Modifier
                     .size(44.dp)

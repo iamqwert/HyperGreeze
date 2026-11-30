@@ -132,7 +132,8 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Back
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
@@ -1578,12 +1579,8 @@ internal fun softGlassChrome(): Boolean = LocalUiStyle.current.isMiuixBased
  */
 @Composable
 internal fun rememberPageLayerBackdrop(): LayerBackdrop {
-    // Read above the lambda: the record is not a composable context.
     val surface = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surface)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = surface)
 }
 
 /**
@@ -1746,7 +1743,7 @@ fun PageScaffold(
                             if (showBack) {
                                 GlassIconButton(onClick = onBack) {
                                     MiuixIcon(
-                                        imageVector = MiuixIcons.Glass.Back,
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                                         contentDescription = backDesc,
                                         tint = MiuixTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(28.dp),

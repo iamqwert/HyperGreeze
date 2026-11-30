@@ -154,12 +154,11 @@ import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.Ok
-import top.yukonga.miuix.kmp.icon.glass.Search
-import top.yukonga.miuix.kmp.icon.glass.SelectAll
-import top.yukonga.miuix.kmp.icon.glass.Sort
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.SelectAll
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import androidx.compose.ui.state.ToggleableState
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
@@ -472,8 +471,6 @@ fun MainScreen(
                 topInsets = searchTopInsets,
                 blurEnabled = blurActive,
                 horizontalInsetsModifier = Modifier.miuixPageHorizontalInsets(),
-                searchIcon = MiuixIcons.Glass.Search,
-                closeIcon = MiuixIcons.Glass.Close,
             ) { overlayQuery ->
                 LaunchedEffect(overlayQuery) {
                     if (query != overlayQuery) onQueryChange(overlayQuery)
@@ -641,7 +638,7 @@ fun MainTopBar(
                 actions.onExitMultiSelect()
             }) {
                 Icon(
-                    imageVector = MiuixIcons.Glass.Close,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = stringResource(R.string.batch_exit),
                     tint = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.size(28.dp)
@@ -660,7 +657,7 @@ fun MainTopBar(
                     actions.onBatchSave()
                 }) {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Ok,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                         contentDescription = stringResource(R.string.batch_save),
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(28.dp)
@@ -668,7 +665,7 @@ fun MainTopBar(
                 }
             } else {
                 TopBarIconButton(
-                    painter = rememberVectorPainter(MiuixIcons.Glass.SelectAll),
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.SelectAll),
                     description = stringResource(R.string.batch_ops),
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1012,7 +1009,7 @@ private fun BatchSelectMenu(
         )
     ) {
         Icon(
-            imageVector = MiuixIcons.Glass.SelectAll,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.SelectAll),
             contentDescription = if (allVisibleSelected) deselectAllLabel else selectAllLabel,
             tint = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier
@@ -1027,7 +1024,7 @@ private fun BatchSelectMenu(
             anchor = anchor,
             anchorContent = {
                 Icon(
-                    imageVector = MiuixIcons.Glass.SelectAll,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.SelectAll),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.size(28.dp)
@@ -1116,7 +1113,7 @@ private fun OverflowMenu(state: OverflowState, actions: MainActions) {
             )
         ) {
             Icon(
-                imageVector = MiuixIcons.Glass.Sort,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Sort1),
                 contentDescription = moreLabel,
                 tint = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier
@@ -1131,7 +1128,7 @@ private fun OverflowMenu(state: OverflowState, actions: MainActions) {
                 anchor = anchor,
                 anchorContent = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Sort,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Sort1),
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(28.dp)
