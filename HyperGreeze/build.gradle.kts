@@ -65,8 +65,8 @@ android {
         targetSdk = 37
         // Fixed (bumped by hand each release) so LSPosed update checks never treat
         // this fork as older than upstream builds that inherit a low jgit commitCount.
-        versionCode = 60
-        versionName = "4.6.0"
+        versionCode = 61
+        versionName = "4.8.0"
 
         // HyperOS modules ship arm64 only; drop armv7a / x86 / x86_64 natives.
         ndk {
