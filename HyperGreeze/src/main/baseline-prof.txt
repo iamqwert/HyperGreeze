@@ -19,3 +19,8 @@ Lio/github/iamqwert/hypergreeze/ui/ModuleStatusScreenKt;
 Lio/github/iamqwert/hypergreeze/ui/MainScreenKt;
 Lio/github/iamqwert/hypergreeze/ui/AppListStore;
 Lio/github/iamqwert/hypergreeze/nav/Route;
+
+# Records tab & diagnostics parsing
+Lio/github/iamqwert/hypergreeze/records/RecordsScreenKt;
+Lio/github/iamqwert/hypergreeze/records/RecordsStore;
+Lio/github/iamqwert/hypergreeze/records/GcmDumpParser;
