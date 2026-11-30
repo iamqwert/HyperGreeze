@@ -44,8 +44,11 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
@@ -80,7 +83,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -154,12 +159,11 @@ import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.Ok
-import top.yukonga.miuix.kmp.icon.glass.Search
-import top.yukonga.miuix.kmp.icon.glass.SelectAll
-import top.yukonga.miuix.kmp.icon.glass.Sort
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.SelectAll
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import androidx.compose.ui.state.ToggleableState
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
@@ -472,8 +476,6 @@ fun MainScreen(
                 topInsets = searchTopInsets,
                 blurEnabled = blurActive,
                 horizontalInsetsModifier = Modifier.miuixPageHorizontalInsets(),
-                searchIcon = MiuixIcons.Glass.Search,
-                closeIcon = MiuixIcons.Glass.Close,
             ) { overlayQuery ->
                 LaunchedEffect(overlayQuery) {
                     if (query != overlayQuery) onQueryChange(overlayQuery)
@@ -641,7 +643,7 @@ fun MainTopBar(
                 actions.onExitMultiSelect()
             }) {
                 Icon(
-                    imageVector = MiuixIcons.Glass.Close,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = stringResource(R.string.batch_exit),
                     tint = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.size(28.dp)
@@ -660,7 +662,7 @@ fun MainTopBar(
                     actions.onBatchSave()
                 }) {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Ok,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                         contentDescription = stringResource(R.string.batch_save),
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(28.dp)
@@ -668,7 +670,7 @@ fun MainTopBar(
                 }
             } else {
                 TopBarIconButton(
-                    painter = rememberVectorPainter(MiuixIcons.Glass.SelectAll),
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.SelectAll),
                     description = stringResource(R.string.batch_ops),
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -787,6 +789,21 @@ private fun InlineSearchCard(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val searchHint = stringResource(R.string.search_hint)
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestQuery by rememberUpdatedState(query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { current ->
+            if (current != latestQuery) {
+                latestOnQueryChange(current)
+            }
+        }
+    }
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
     Surface(
         // One tone deeper than the bar's High fill: the field reads as a
         // pressed-in control against the page, not a washed-out chip.
@@ -812,8 +829,7 @@ private fun InlineSearchCard(
                 contentAlignment = Alignment.CenterStart
             ) {
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
+                    state = textFieldState,
                     modifier = Modifier
                         .fillMaxWidth()
                         // The bare field announces itself to a screen reader
@@ -824,16 +840,16 @@ private fun InlineSearchCard(
                         // compose/accessibility); the placeholder below is
                         // silenced so the hint is spoken once, by the field.
                         .semantics { contentDescription = searchHint },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = LocalTextStyle.current.copy(
                         color = MaterialTheme.colorScheme.onSurface
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                    decorationBox = { inner ->
+                    onKeyboardAction = { keyboard?.hide() },
+                    decorator = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) {
+                            if (textFieldState.text.isEmpty()) {
                                 Text(
                                     text = searchHint,
                                     // Decorative duplicate of the field's own
@@ -849,11 +865,14 @@ private fun InlineSearchCard(
                     }
                 )
             }
-            if (query.isNotEmpty()) {
+            if (textFieldState.text.isNotEmpty()) {
                 TopBarIconButton(
                     painter = painterResource(R.drawable.ic_close),
                     description = stringResource(R.string.exit_search),
-                    onClick = { onQueryChange("") }
+                    onClick = {
+                        textFieldState.clearText()
+                        onQueryChange("")
+                    }
                 )
             }
         }
@@ -1012,7 +1031,7 @@ private fun BatchSelectMenu(
         )
     ) {
         Icon(
-            imageVector = MiuixIcons.Glass.SelectAll,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.SelectAll),
             contentDescription = if (allVisibleSelected) deselectAllLabel else selectAllLabel,
             tint = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier
@@ -1027,7 +1046,7 @@ private fun BatchSelectMenu(
             anchor = anchor,
             anchorContent = {
                 Icon(
-                    imageVector = MiuixIcons.Glass.SelectAll,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.SelectAll),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.size(28.dp)
@@ -1116,7 +1135,7 @@ private fun OverflowMenu(state: OverflowState, actions: MainActions) {
             )
         ) {
             Icon(
-                imageVector = MiuixIcons.Glass.Sort,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Sort1),
                 contentDescription = moreLabel,
                 tint = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier
@@ -1131,7 +1150,7 @@ private fun OverflowMenu(state: OverflowState, actions: MainActions) {
                 anchor = anchor,
                 anchorContent = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Sort,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Sort1),
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(28.dp)

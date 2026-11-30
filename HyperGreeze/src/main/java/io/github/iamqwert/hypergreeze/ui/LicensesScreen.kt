@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -45,7 +46,9 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,14 +59,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
@@ -639,24 +645,20 @@ private const val MCU_URL = "https://github.com/material-foundation/material-col
  * The 2026-11-28 pass (4.6.0, post-Miuix 0.9.5-rc02 / AGP 9.5.3 sync)
  * re-audited `releaseRuntimeClasspath`:
  * - Miuix: 0.9.5-beta03 → **0.9.5-rc02**
+ *
+ * The 2026-11-30 pass (4.6.0, post-Miuix 0.9.5-rc03 migration & AppCompat/Material Views removal):
+ * - Miuix: 0.9.5-rc02 → **0.9.5-rc03** (`miuix-icons` + `miuix-glass-icons` → `miuix-icons-symbol`)
+ * - Material Kolor Color Utilities: 6.0.0 → **6.1.0**
+ * - Removed: AndroidX AppCompat, Material Components, AndroidX ConstraintLayout (migrated to pure ComponentActivity + native android:Theme.Material)
  */
 private val DEPS = arrayOf(
     arrayOf("AndroidX Activity", "1.13.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Annotation", "1.10.0", "Apache License 2.0", ANDROIDX_URL),
-    arrayOf("AndroidX AppCompat", "1.8.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Arch Core", "2.2.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Collection", "1.7.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Compose Foundation", "1.14.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Compose Material3", "1.6.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Compose UI", "1.14.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
-    // Separate repository, so ANDROIDX_URL does not cover it. Only on the
-    // classpath behind Material Components, but its code does survive R8.
-    arrayOf(
-        "AndroidX ConstraintLayout",
-        "2.2.1",
-        "Apache License 2.0",
-        "https://github.com/androidx/constraintlayout"
-    ),
     arrayOf("AndroidX Core", "1.20.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Interpolator", "1.0.0", "Apache License 2.0", ANDROIDX_URL),
     // Miuix's responsive-layout chain (material3-window-size-class): real code
@@ -694,29 +696,23 @@ private val DEPS = arrayOf(
     arrayOf("Lifecycle Runtime", "2.11.0", "Apache License 2.0", ANDROIDX_URL),
     // Vendored source under mcu/ (no Gradle artifact) — listed for attribution.
     arrayOf("Material Color Utilities", "", "Apache License 2.0", MCU_URL),
-    arrayOf(
-        "Material Components",
-        "1.14.0",
-        "Apache License 2.0",
-        "https://github.com/material-components/material-components-android"
-    ),
     // What Miuix derives its Monet schemes from (莫奈颜色). Same upstream colour
     // utilities as the vendored copy above, published as an artifact; both are in
     // the APK and each dresses a different half of the UI.
     arrayOf(
         "Material Kolor Color Utilities",
-        "6.0.0",
+        "6.1.0",
         "Apache License 2.0",
         "https://github.com/jordond/materialkolor"
     ),
-    // The Miuix look (界面风格 = Miuix). Migrated 0.9.5-beta03 → 0.9.5-rc02 on
-    // 2026-11-28 for the official miuix-glass / miuix-glass-icons stack. One row
+    // The Miuix look (界面风格 = Miuix). Migrated 0.9.5-rc02 → 0.9.5-rc03 on
+    // 2026-11-30 for the official miuix-glass / miuix-icons-symbol stack. One row
     // for the project, though it ships as miuix-ui, miuix-core, miuix-preference,
-    // miuix-icons, miuix-blur, miuix-glass, miuix-glass-icons, miuix-material,
-    // miuix-squircle, and miuix-nav.
+    // miuix-icons-symbol, miuix-blur, miuix-glass, miuix-material, miuix-squircle,
+    // and miuix-nav.
     arrayOf(
         "Miuix",
-        "0.9.5-rc02",
+        "0.9.5-rc03",
         "Apache License 2.0",
         "https://github.com/compose-miuix-ui/miuix"
     ),
@@ -796,9 +792,18 @@ private val REFERENCES = arrayOf(
  */
 @Composable
 private fun MiuixChevron() {
+    val flipModifier = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+        Modifier.graphicsLayer { scaleX = -1f }
+    } else {
+        Modifier
+    }
     Image(
-        modifier = Modifier.size(width = 10.dp, height = 16.dp),
-        imageVector = MiuixIcons.Basic.ArrowRight,
+        modifier = Modifier
+            .size(width = 10.dp, height = 16.dp)
+            .wrapContentSize(unbounded = true)
+            .size(width = 12.dp, height = 32.dp)
+            .then(flipModifier),
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
         contentDescription = null,
         colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions)
     )

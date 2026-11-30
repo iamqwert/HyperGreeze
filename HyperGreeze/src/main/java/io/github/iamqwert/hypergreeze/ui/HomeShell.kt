@@ -61,10 +61,11 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.GridView
-import top.yukonga.miuix.kmp.icon.glass.HomeOutline
-import top.yukonga.miuix.kmp.icon.glass.NotesOutline
-import top.yukonga.miuix.kmp.icon.glass.SettingsOutline
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
@@ -99,16 +100,21 @@ enum class HomeTab(val titleRes: Int, val iconRes: Int, val iconFilledRes: Int) 
     Settings(R.string.settings, R.drawable.ic_settings_outline, R.drawable.ic_settings)
 }
 
+private val HomeTabModulesGlassIcon: ImageVector by lazy { MiuixIcons.Symbol.HomeScreen.toImageVector() }
+private val HomeTabAppsGlassIcon: ImageVector by lazy { MiuixIcons.Symbol.GridView.toImageVector() }
+private val HomeTabRecordsGlassIcon: ImageVector by lazy { MiuixIcons.Symbol.Notes.toImageVector() }
+private val HomeTabSettingsGlassIcon: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
+
 /**
- * The Miuix Glass cut of each tab glyph (`MiuixIcons.Glass.*`, native 28dp) shared
+ * The Miuix Symbol cut of each tab glyph (`MiuixIcons.Symbol.*`, cached via `by lazy`) shared
  * between [GlassNavigationBar] and wide-screen [top.yukonga.miuix.kmp.glass.GlassNavigationRail].
  */
 internal val HomeTab.miuixGlassIcon: ImageVector
     get() = when (this) {
-        HomeTab.Modules -> MiuixIcons.Glass.HomeOutline
-        HomeTab.Apps -> MiuixIcons.Glass.GridView
-        HomeTab.Records -> MiuixIcons.Glass.NotesOutline
-        HomeTab.Settings -> MiuixIcons.Glass.SettingsOutline
+        HomeTab.Modules -> HomeTabModulesGlassIcon
+        HomeTab.Apps -> HomeTabAppsGlassIcon
+        HomeTab.Records -> HomeTabRecordsGlassIcon
+        HomeTab.Settings -> HomeTabSettingsGlassIcon
     }
 
 /**

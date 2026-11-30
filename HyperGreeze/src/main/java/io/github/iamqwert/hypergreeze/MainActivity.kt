@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -119,7 +119,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * MD3-inspired card list; search + overflow (FCM-supported / MiPush / system
  * apps) in the top bar; FAB opens GMS FCM diagnostics.
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
 
     private val allApps = ArrayList<AppListStore.AppEntry>()
     /**
@@ -351,17 +351,24 @@ class MainActivity : AppCompatActivity() {
         super.attachBaseContext(ThemeSupport.attach(newBase))
     }
 
-    // A language pick lands here instead of a recreate (configChanges in the
-    // manifest): the framework re-reads the configuration into this activity's
-    // resources, and the locale bump makes the Compose tree re-resolve its
-    // strings — no window swap, no flash.
+    private var lastConfigLocales: android.os.LocaleList? = null
+
+    // Language picks and foldable / freeform window resizes land here instead of
+    // destroying and recreating the Activity (configChanges in the manifest):
+    // Compose recomposes in place via LocalContainerSize / LocalConfiguration
+    // with no black flash, while AppLocale is only bumped when locales actually change.
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        AppLocale.onLocaleConfigChanged()
+        val newLocales = newConfig.locales
+        if (lastConfigLocales != newLocales) {
+            lastConfigLocales = newLocales
+            AppLocale.onLocaleConfigChanged()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lastConfigLocales = resources.configuration.locales
         LauncherIcon.syncSplashScreenTheme(this)
         splashScreen.setOnExitAnimationListener { splashView ->
             val interpolator = AccelerateDecelerateInterpolator()
@@ -1788,12 +1795,11 @@ class MainActivity : AppCompatActivity() {
                     return@Thread
                 }
                 runOnUiThreadSafe {
-                    val baseline = autoCheckBaseline
-                    if (!autoCheckEnabled || baseline == null) {
+                    if (!autoCheckEnabled) {
                         return@runOnUiThreadSafe
                     }
                     val virtual = HashSet(fcm)
-                    virtual.removeAll(baseline)
+                    virtual.removeAll(autoCheckBaseline)
                     virtual.removeAll(allowlist)
                     virtual.remove(packageName)
                     if (virtual != autoCheckedVirtual) {
@@ -1864,7 +1870,7 @@ class MainActivity : AppCompatActivity() {
                 // answers, not merely what this screen remembers.
                 val virtual = if (autoCheckEnabled) {
                     val v = HashSet(support.fcm)
-                    autoCheckBaseline?.let { v.removeAll(it) }
+                    v.removeAll(autoCheckBaseline)
                     v.removeAll(allow)
                     v.remove(packageName)
                     v

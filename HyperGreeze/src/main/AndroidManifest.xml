@@ -58,7 +58,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="locale|layoutDirection">
+            android:configChanges="locale|layoutDirection|screenSize|smallestScreenSize|screenLayout|orientation|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />

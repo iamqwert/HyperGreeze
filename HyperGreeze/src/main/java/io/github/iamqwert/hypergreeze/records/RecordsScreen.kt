@@ -155,7 +155,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Share
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.basic.PullToRefresh as MiuixPullToRefresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
@@ -484,7 +485,7 @@ fun RecordsScreen(
                 // the note on that glyph: Regular's 1.78dp stroke reads heavier
                 // than every line beside it).
                 TopBarIconButton(
-                    painter = rememberVectorPainter(MiuixIcons.Glass.Share),
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Share),
                     description = stringResource(R.string.records_export),
                     onClick = {
                         exportText = diagnosticsReport(

@@ -1,14 +1,14 @@
 -dontwarn io.github.libxposed.annotation.**
 -dontwarn androidx.**
--dontwarn com.google.android.material.**
 -adaptresourcefilecontents META-INF/xposed/java_init.list
 
 -keep public class * extends io.github.libxposed.api.XposedModule {
     public <init>();
 }
 
-# Module app + hooks (reflection, layout inflation, libxposed)
--keep class io.github.iamqwert.hypergreeze.** { *; }
+# Keep @Serializable NavBackStack route keys intact across process death.
+-keep class io.github.iamqwert.hypergreeze.nav.Route { *; }
+-keep class io.github.iamqwert.hypergreeze.nav.Route$** { *; }
 
 # Two package-wide keeps that used to sit below were removed on 2026-10-05.
 #

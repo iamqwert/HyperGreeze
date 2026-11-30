@@ -6,23 +6,17 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.WindowInsetsController
-import com.google.android.material.color.DynamicColors
-import com.google.android.material.color.DynamicColorsOptions
 
 /**
  * Hooks the runtime palette into an Activity:
  * - [attach] forces light/dark when the user overrides the system mode, by
  *   rewriting the night flag of the base configuration;
- * - [onCreate] applies the Material You source colour and paints the window
- *   chrome.
+ * - [onCreate] hydrates [AppearanceState] and paints the window chrome.
  *
- * There is deliberately no `LayoutInflater` factory here any more. It existed
- * to repaint `@color`/`@drawable` roles at inflation time, and nothing is
- * inflated any longer: the five screens are Compose, `res/layout` is gone, and
- * the last framework dialog was replaced by a Compose one. What it cost was a
- * role table to keep in sync, a reflection into the hidden `mFactory2` /
- * `mFactory` fields, and a pause switch every caller had to remember — all of
- * it in service of layouts that no longer exist.
+ * There is deliberately no `LayoutInflater` factory or Material Views
+ * `DynamicColors` hook here any more: all screens are pure Compose driven by
+ * [ThemeEngine] / [AppPalette] / MiuixTheme, and the window background + system
+ * bar appearance are painted directly by [applyWindow].
  */
 object ThemeSupport {
 
@@ -43,90 +37,12 @@ object ThemeSupport {
         return base.createConfigurationContext(config)
     }
 
-    /**
-     * Official Material You dynamic color.
-     * - Dynamic on: wallpaper accent (DynamicColors / Monet).
-     * - Dynamic off with a custom seed: content-based source from that seed.
-     * ThemeEngine / AppPalette drive the Compose palette; this only keeps the
-     * window's own theme attributes on the same source colour.
-     */
-    private fun applyDynamicColors(activity: Activity) {
-        try {
-            if (ThemePrefs.dynamicColor(activity)) {
-                val systemSeed = systemAccentSeed(activity)
-                if (systemSeed != 0 && !isNearGrey(systemSeed)) {
-                    DynamicColors.applyToActivityIfAvailable(activity)
-                } else {
-                    // HyperOS can expose a near-grey accent after overnight
-                    // palette refresh. The default overlay would then derive a
-                    // near-grey ramp, so the window chrome and any framework
-                    // widget the theme still dresses read as monochrome.
-                    // Re-seed from ThemeEngine (Tonal spot etc. still apply
-                    // chroma) so those roles stay visibly colored.
-                    val seed = colorfulSeed(activity, systemSeed)
-                    val options = DynamicColorsOptions.Builder()
-                        .setContentBasedSource(seed)
-                        .build()
-                    DynamicColors.applyToActivityIfAvailable(activity, options)
-                }
-            } else {
-                val seed = ThemePrefs.seedColor(activity)
-                if (seed != 0) {
-                    val options = DynamicColorsOptions.Builder()
-                        .setContentBasedSource(seed)
-                        .build()
-                    DynamicColors.applyToActivityIfAvailable(activity, options)
-                }
-            }
-        } catch (ignored: Throwable) {
-            // ROM without DynamicColors support: static theme colors remain.
-        }
-    }
-
-    /** Prefer the in-app seed; fall back to the brand rose when the system hue is empty. */
-    private fun colorfulSeed(activity: Activity, systemSeed: Int): Int {
-        val themed = ThemeEngine.palette(activity).primary
-        if (!isNearGrey(themed)) {
-            return themed
-        }
-        if (systemSeed != 0 && !isNearGrey(systemSeed)) {
-            return systemSeed
-        }
-        return 0xFF8B4A5A.toInt()
-    }
-
-    private fun systemAccentSeed(context: Context): Int {
-        return try {
-            @Suppress("DEPRECATION")
-            context.resources.getColor(android.R.color.system_accent1_500)
-        } catch (ignored: Throwable) {
-            0
-        }
-    }
-
-    /** True when the color's chroma is too low to carry a Material accent hue. */
-    private fun isNearGrey(color: Int): Boolean {
-        if (color == 0) {
-            return true
-        }
-        val r = ((color shr 16) and 0xFF) / 255f
-        val g = ((color shr 8) and 0xFF) / 255f
-        val b = (color and 0xFF) / 255f
-        val max = maxOf(r, g, b)
-        val min = minOf(r, g, b)
-        return (max - min) < 0.04f
-    }
-
     /** Call before `setContentView`. Must never throw: UI setup is best-effort. */
     @JvmStatic
     fun onCreate(activity: Activity) {
         // Sync the Compose-visible appearance state with disk before any
         // composable reads it — see [AppearanceState].
         AppearanceState.hydrate(activity)
-        try {
-            applyDynamicColors(activity)
-        } catch (ignored: Throwable) {
-        }
         val palette = try {
             ThemeEngine.palette(activity)
         } catch (ignored: Throwable) {
@@ -222,9 +138,8 @@ object ThemeSupport {
         // be reached. This runs from onCreate, before setContentView, so
         // PhoneWindow.mDecorView is still null — and getInsetsController()
         // dereferences it unconditionally, which crashed the app on launch.
-        // getDecorView() creates the decor on demand, which is exactly what
-        // this call is for; the null check is kept for exotic Window impls.
-        val decor = window.decorView ?: return
+        // Calling getDecorView() creates the decor on demand.
+        window.decorView
 
         // Bar icon appearance follows the *runtime* palette, not the system
         // setting, because the user can force light/dark inside the app.

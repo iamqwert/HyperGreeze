@@ -1,5 +1,53 @@
 # Changelog
 
+## 4.8.0 (61)
+
+### 简体中文
+
+---
+
+#### 保活与配置同步
+
+- **双进程配置同步重构**：`system_server` 与 `PowerKeeper` 统一改由 `libxposed RemotePreferences` 变更监听器实时同步配置，移除旧的导出配置广播。
+- **核心 Hook 与热重载加固**：补齐私有唤醒锁策略、闹钟延迟清理及无空窗热重载支持，扩充 JVM Hook 单元测试。
+
+#### 界面、图标与交互
+
+- **Miuix 升级至 `0.9.5-rc03`**
+- **全新图标与原生启动页动画**：新增「动态取色桌面图标」开关；接入支持暗色与动态取色的原生 SplashScreen 动画。
+- **新增「启动页」与交互细节优化**：支持自定义启动时默认打开的标签页；优化设置页排序；精简「开放源代码许可」页面；优化 Material 3 Expressive 表现 。
+- **折叠屏与自由窗口无闪烁自适应**
+
+#### 体积优化、安全签名与构建
+
+- **彻底剥离 AppCompat 与 Material Views**：`MainActivity` 迁移至纯 `ComponentActivity` 与系统原生主题，收紧 R8 保留规则并清理冗余资源，APK 体积缩减超 39%。
+- **新增 ART Baseline Profile**：覆盖冷启动、首页与记录页核心渲染路径，优化 Android 15+ 安装后的首帧与滑动表现。
+- **接入 Android 17 APK Signature Scheme v3.2（混合后量子签名）**：为 Android 17+ 增签 EC + ML-DSA 混合后量子签名。
+- **项目标识**：项目与模块正式统一为 `HyperGreeze`。
+
+### English
+
+---
+
+#### Keep-Alive & Config Sync
+
+- **Unified cross-process config sync**: Both `system_server` and `PowerKeeper` now observe `libxposed RemotePreferences` changes directly, removing the legacy exported config broadcast.
+- **Hardened hooks & hot-reload**: Added private wakelock handling, deferred alarm cleanup, gapless hot-reload support, and expanded JVM hook unit tests.
+
+#### UI, Icons & Interaction
+
+- **Miuix `0.9.5-rc03`**
+- **Refreshed icon & native SplashScreen**: A dynamic-color launcher icon toggle, and a native animated SplashScreen with dark/dynamic variants.
+- **Startup tab & M3E polish**: Added a configurable startup tab, reordered settings, simplified Open-Source Licenses, and upgraded Material 3 Expressive with new motion/transitions, localized palette names, and `TextFieldState` search input.
+- **Flicker-free foldable & freeform resizing**
+
+#### Size, Signing & Build
+
+- **Dropped AppCompat & Material Views**: Migrated `MainActivity` to pure `ComponentActivity` with native Android themes, tightened R8 keep rules, and pruned unused resources, shrinking the Release APK by over 39%.
+- **ART Baseline Profile**: Added startup, home shell, and Records rendering profiles for install-time AOT compilation on Android 15+.
+- **Android 17 APK Signature Scheme v3.2 (Hybrid PQC)**: Added EC + ML-DSA hybrid post-quantum signing with certificate lineages for Android 17+ while keeping the original v3 signature for seamless in-place upgrades on Android 15 / 16.
+- **Project naming**: Standardized project/module naming to `HyperGreeze`
+
 ## 4.6.0 (60)
 
 ### 简体中文
