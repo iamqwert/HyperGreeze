@@ -351,17 +351,24 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(ThemeSupport.attach(newBase))
     }
 
-    // A language pick lands here instead of a recreate (configChanges in the
-    // manifest): the framework re-reads the configuration into this activity's
-    // resources, and the locale bump makes the Compose tree re-resolve its
-    // strings — no window swap, no flash.
+    private var lastConfigLocales: android.os.LocaleList? = null
+
+    // Language picks and foldable / freeform window resizes land here instead of
+    // destroying and recreating the Activity (configChanges in the manifest):
+    // Compose recomposes in place via LocalContainerSize / LocalConfiguration
+    // with no black flash, while AppLocale is only bumped when locales actually change.
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        AppLocale.onLocaleConfigChanged()
+        val newLocales = newConfig.locales
+        if (lastConfigLocales != newLocales) {
+            lastConfigLocales = newLocales
+            AppLocale.onLocaleConfigChanged()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lastConfigLocales = resources.configuration.locales
         LauncherIcon.syncSplashScreenTheme(this)
         splashScreen.setOnExitAnimationListener { splashView ->
             val interpolator = AccelerateDecelerateInterpolator()
