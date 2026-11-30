@@ -646,27 +646,19 @@ private const val MCU_URL = "https://github.com/material-foundation/material-col
  * re-audited `releaseRuntimeClasspath`:
  * - Miuix: 0.9.5-beta03 → **0.9.5-rc02**
  *
- * The 2026-11-30 pass (4.6.0, post-Miuix 0.9.5-rc03 migration) updated:
+ * The 2026-11-30 pass (4.6.0, post-Miuix 0.9.5-rc03 migration & AppCompat/Material Views removal):
  * - Miuix: 0.9.5-rc02 → **0.9.5-rc03** (`miuix-icons` + `miuix-glass-icons` → `miuix-icons-symbol`)
  * - Material Kolor Color Utilities: 6.0.0 → **6.1.0**
+ * - Removed: AndroidX AppCompat, Material Components, AndroidX ConstraintLayout (migrated to pure ComponentActivity + native android:Theme.Material)
  */
 private val DEPS = arrayOf(
     arrayOf("AndroidX Activity", "1.13.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Annotation", "1.10.0", "Apache License 2.0", ANDROIDX_URL),
-    arrayOf("AndroidX AppCompat", "1.8.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Arch Core", "2.2.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Collection", "1.7.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Compose Foundation", "1.14.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Compose Material3", "1.6.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Compose UI", "1.14.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
-    // Separate repository, so ANDROIDX_URL does not cover it. Only on the
-    // classpath behind Material Components, but its code does survive R8.
-    arrayOf(
-        "AndroidX ConstraintLayout",
-        "2.2.1",
-        "Apache License 2.0",
-        "https://github.com/androidx/constraintlayout"
-    ),
     arrayOf("AndroidX Core", "1.20.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Interpolator", "1.0.0", "Apache License 2.0", ANDROIDX_URL),
     // Miuix's responsive-layout chain (material3-window-size-class): real code
@@ -704,12 +696,6 @@ private val DEPS = arrayOf(
     arrayOf("Lifecycle Runtime", "2.11.0", "Apache License 2.0", ANDROIDX_URL),
     // Vendored source under mcu/ (no Gradle artifact) — listed for attribution.
     arrayOf("Material Color Utilities", "", "Apache License 2.0", MCU_URL),
-    arrayOf(
-        "Material Components",
-        "1.14.0",
-        "Apache License 2.0",
-        "https://github.com/material-components/material-components-android"
-    ),
     // What Miuix derives its Monet schemes from (莫奈颜色). Same upstream colour
     // utilities as the vendored copy above, published as an artifact; both are in
     // the APK and each dresses a different half of the UI.

@@ -79,7 +79,9 @@ android {
                 // 签名方案显式固定，不交给 AGP 推断。minSdk 35 下 v1（JAR 签名，
                 // 只服务 API < 24）毫无用处；v4 只产出 adb 增量安装用的 .idsig。
                 // v3 是 API 28+ 的校验方案，AGP 9.5.1 实测默认只签 v2，这里补上。
-                // v3.1 无法在此指定：它由密钥轮换 lineage 触发，本项目没有轮换链。
+                // v3.2 混合后量子签名（Android 17+，EC + ML-DSA）当前 AGP DSL
+                // 尚未原生暴露，当 local.properties 配置了 hybridStoreFile 时由
+                // 下方 packageRelease.doLast 调用 build-tools 37+ apksigner 补签。
                 enableV1Signing = false
                 enableV2Signing = true
                 enableV3Signing = true
@@ -147,14 +149,10 @@ base {
 }
 
 dependencies {
-    // The base of the theme chain, and the only reason it is here: the parent
-    // named in res/values/themes.xml is Theme.Material3.DayNight.NoActionBar,
-    // which descends from Theme.MaterialComponents.*, which descends from
-    // Theme.AppCompat.*. No source file references it directly.
-    implementation 'androidx.appcompat:appcompat:1.8.0'
     // Declared for the ActivityResultContracts imports: CreateDocument and
     // OpenDocument in AboutDelegate (allowlist export / import) and
     // RequestPermission in MainActivity (the diagnostics log).
+    // MainActivity extends ComponentActivity directly (no AppCompat / Material Views).
     //
     // 1.13.0, not 1.8.2, and that is a hard floor now: Miuix's overlay popups
     // register their back handlers through NavigationEventDispatcherOwner, and it
@@ -187,12 +185,6 @@ dependencies {
     // (comfortably satisfied — the BOM alone pins 1.12.1) and is built against
     // compileSdk 37 (AGP 9.2.0+ floor — we have 9.4.1).
     implementation 'androidx.lifecycle:lifecycle-runtime-android:2.11.0'
-    // Material Views: two real consumers keep this here — the
-    // `Theme.Material3.DayNight.NoActionBar` parent the app theme inherits from,
-    // and DynamicColors (wallpaper accent) in theme/ThemeSupport.kt. The
-    // inflation-time role painter that used to come with it is gone: there is no
-    // XML left to inflate.
-    implementation 'com.google.android.material:material:1.14.0'
     // Jetpack Compose (View-compatible). Theme bridge lives in theme/ComposeTheme.kt.
     // Aligned to 1.13.0-rc01 to match Miuix 0.9.5-beta03 (Compose Multiplatform 1.13.0-rc01)
     // and provide computedStateOf / CapturedAnimatedVisibility / TextFieldState APIs.
@@ -258,3 +250,93 @@ tasks.matching { it.name in ["assembleRelease", "bundleRelease", "packageRelease
                 }
             }
         }
+
+// APK Signature Scheme v3.2 (Hybrid PQC for Android 17 / API 37+):
+// When local.properties provides hybridStoreFile + classical/pqc lineages, re-sign
+// the packaged Release APK in-place with build-tools apksigner using 3 signers:
+//   1. Original standalone key (v2/v3 fallback for Android 15/16)
+//   2. Hybrid classical key + lineage (--hybrid-signer-role classical)
+//   3. Hybrid ML-DSA key + lineage (--hybrid-signer-role pqc)
+tasks.matching { it.name == "packageRelease" }.configureEach {
+    doLast {
+        def hybridStoreProp = localProperties.getProperty("hybridStoreFile")
+        if (hybridStoreProp == null || localProperties.getProperty("storeFile") == null) {
+            return
+        }
+        def oldKs = project.rootProject.file(localProperties.getProperty("storeFile"))
+        def hybridKs = project.rootProject.file(hybridStoreProp)
+        def classicalLineage = project.rootProject.file(localProperties.getProperty("hybridClassicalLineage"))
+        def pqcLineage = project.rootProject.file(localProperties.getProperty("hybridPqcLineage"))
+        if (!hybridKs.exists() || !classicalLineage.exists() || !pqcLineage.exists()) {
+            throw new GradleException("Hybrid v3.2 signing configured in local.properties, but keystore or lineage files are missing.")
+        }
+        def sdkDirProp = localProperties.getProperty("sdk.dir") ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+        def buildToolsDir = new File(sdkDirProp, "build-tools")
+        def apksignerJar = buildToolsDir.listFiles()
+                ?.findAll { it.isDirectory() && new File(it, "lib/apksigner.jar").exists() }
+                ?.sort { a, b -> b.name <=> a.name }
+                ?.collect { new File(it, "lib/apksigner.jar") }
+                ?.find { true }
+        if (apksignerJar == null) {
+            throw new GradleException("apksigner.jar not found under ${buildToolsDir}")
+        }
+        def javaBin = localProperties.getProperty("hybridJavaBin") ?: "java"
+        def oldAlias = localProperties.getProperty("keyAlias")
+        def classicalAlias = localProperties.getProperty("hybridClassicalAlias") ?: "hybrid-classical"
+        def pqcAlias = localProperties.getProperty("hybridPqcAlias") ?: "hybrid-pqc"
+        def oldSp = localProperties.getProperty("storePassword")
+        def oldKp = localProperties.getProperty("keyPassword")
+        def hybSp = localProperties.getProperty("hybridStorePassword") ?: oldSp
+        def hybKp = localProperties.getProperty("hybridKeyPassword") ?: hybSp
+
+        def apkDir = project.layout.buildDirectory.dir("outputs/apk/release").get().asFile
+        def apks = apkDir.listFiles()?.findAll { it.isFile() && it.name.endsWith(".apk") } ?: []
+        if (apks.isEmpty()) {
+            throw new GradleException("No release APK found in ${apkDir} for v3.2 hybrid signing.")
+        }
+        apks.each { apk ->
+            def pb = new ProcessBuilder(
+                    javaBin,
+                    "--enable-native-access=ALL-UNNAMED",
+                    "-jar", apksignerJar.absolutePath,
+                    "sign",
+                    "--v1-signing-enabled", "false",
+                    "--v2-signing-enabled", "true",
+                    "--v3-signing-enabled", "true",
+                    "--v4-signing-enabled", "false",
+                    "--ks", oldKs.absolutePath,
+                    "--ks-key-alias", oldAlias,
+                    "--ks-pass", "env:HG_OLD_SP",
+                    "--key-pass", "env:HG_OLD_KP",
+                    "--next-signer",
+                    "--ks", hybridKs.absolutePath,
+                    "--ks-key-alias", classicalAlias,
+                    "--ks-pass", "env:HG_HYB_SP",
+                    "--key-pass", "env:HG_HYB_KP",
+                    "--signer-lineage", classicalLineage.absolutePath,
+                    "--hybrid-signer-role", "classical",
+                    "--next-signer",
+                    "--ks", hybridKs.absolutePath,
+                    "--ks-key-alias", pqcAlias,
+                    "--ks-pass", "env:HG_HYB_SP",
+                    "--key-pass", "env:HG_HYB_KP",
+                    "--signer-lineage", pqcLineage.absolutePath,
+                    "--hybrid-signer-role", "pqc",
+                    apk.absolutePath
+            )
+            def env = pb.environment()
+            env.put("HG_OLD_SP", oldSp)
+            env.put("HG_OLD_KP", oldKp)
+            env.put("HG_HYB_SP", hybSp)
+            env.put("HG_HYB_KP", hybKp)
+            pb.redirectErrorStream(true)
+            def proc = pb.start()
+            def output = proc.inputStream.text
+            def exitCode = proc.waitFor()
+            if (exitCode != 0) {
+                throw new GradleException("apksigner v3.2 hybrid signing failed (exit ${exitCode}):\n${output}")
+            }
+            logger.lifecycle("Signed ${apk.name} with APK Signature Scheme v3.2 (Hybrid PQC: ${classicalAlias} + ${pqcAlias})")
+        }
+    }
+}

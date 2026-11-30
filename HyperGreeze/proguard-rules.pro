@@ -1,6 +1,5 @@
 -dontwarn io.github.libxposed.annotation.**
 -dontwarn androidx.**
--dontwarn com.google.android.material.**
 -adaptresourcefilecontents META-INF/xposed/java_init.list
 
 -keep public class * extends io.github.libxposed.api.XposedModule {

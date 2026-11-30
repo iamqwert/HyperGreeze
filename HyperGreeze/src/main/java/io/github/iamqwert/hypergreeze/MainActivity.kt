@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -119,7 +119,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * MD3-inspired card list; search + overflow (FCM-supported / MiPush / system
  * apps) in the top bar; FAB opens GMS FCM diagnostics.
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
 
     private val allApps = ArrayList<AppListStore.AppEntry>()
     /**
