@@ -547,26 +547,42 @@ private fun AboutHeroMiuix(
                 enabled = true
             )
         }
-        // The launcher icon alone — no plate behind it: the app's adaptive
-        // icon is full-bleed (the home screen masks it round itself), so a
-        // white backing would only ring it with a frame. The rounding is
-        // baked into the raster itself ([rememberLauncherIconPainter]). The
-        // fade rides the Image's own alpha, read in composition — no
-        // graphicsLayer anywhere on this node: every layer-bearing variant of
-        // the mark mis-drew in this overlay (offset left, then absent until a
-        // scroll forced a redraw).
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            val iconProgress =
-                ((scrollProgressProvider() - 0.35f) / 0.15f).coerceIn(0f, 1f)
-            Image(
-                painter = rememberLauncherIconPainter(),
-                contentDescription = null,
-                alpha = 1f - iconProgress,
-                modifier = Modifier.size(88.dp)
-            )
+        val iconProgress =
+            ((scrollProgressProvider() - 0.35f) / 0.15f).coerceIn(0f, 1f)
+        val nameInk = MiuixTheme.colorScheme.onBackground
+        if (backdrop != null) {
+            // Render the transparent monochrome brand mark (cloud + evenOdd ECG
+            // cutout) directly through the same DstIn textureBlur pass as the
+            // wordmark so it samples the live OS3 mesh behind it. Kept
+            // full-width and layer-free to match the proven blur node shape.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(88.dp)
+                    .then(nameGlass),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_monochrome),
+                    contentDescription = null,
+                    alpha = nameInk.alpha * (1f - iconProgress),
+                    modifier = Modifier.requiredSize(172.dp)
+                )
+            }
+        } else {
+            // Fallback when blur/backdrop is inactive: show the full-colour
+            // launcher icon raster without any graphicsLayer.
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = rememberLauncherIconPainter(),
+                    contentDescription = null,
+                    alpha = 1f - iconProgress,
+                    modifier = Modifier.size(88.dp)
+                )
+            }
         }
         // The wordmark fades through its INK, not a layer: with the glass on,
         // the DstIn pass multiplies the blur sample by the text's own alpha,
@@ -585,7 +601,6 @@ private fun AboutHeroMiuix(
         // full strength when the blur is off.
         val nameProgress =
             ((scrollProgressProvider() - 0.20f) / 0.15f).coerceIn(0f, 1f)
-        val nameInk = MiuixTheme.colorScheme.onBackground
         MiuixText(
             modifier = Modifier
                 .fillMaxWidth()
