@@ -31,7 +31,6 @@ import io.github.iamqwert.hypergreeze.AppLocale
 import io.github.iamqwert.hypergreeze.mcu.Scheme
 import io.github.iamqwert.hypergreeze.ui.LocalContainerSize
 import io.github.iamqwert.hypergreeze.ui.LocalPlatformDensity
-import top.yukonga.miuix.kmp.utils.MiuixIndication
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -356,6 +355,7 @@ private fun MiuixStyleTheme(style: UiStyle, content: @Composable () -> Unit) {
                 lastPainted[1] = darkBit
             }
         }
+        val miuixIndication = LocalIndication.current
         MaterialTheme(
             colorScheme = colorScheme,
             typography = HyperGreezeTypography,
@@ -369,13 +369,11 @@ private fun MiuixStyleTheme(style: UiStyle, content: @Composable () -> Unit) {
                 // sits *inside* MiuixTheme here, so every press under this look
                 // — the overflow menu's rows, the dropdown-preference popups,
                 // the app rows' tap and long-press — read its default indication
-                // from M3, not from Miuix. Restate Miuix's own indication with
-                // the exact construction MiuixTheme itself uses (keyed on
-                // onBackground, the colour its overlay tints with), so the
-                // press feedback is the library's spring-dimmed overlay again.
-                LocalIndication provides remember(colors.onBackground) {
-                    MiuixIndication(color = colors.onBackground)
-                },
+                // from M3, not from Miuix. Restore the indication that outer
+                // MiuixTheme already constructed (including its light/dark press,
+                // hover and focus alpha tokens), so the press feedback stays
+                // identical to Miuix's own spring-dimmed overlay.
+                LocalIndication provides miuixIndication,
                 LocalMiuixLightPrimary provides lightAnchor.lightColors.primary,
                 LocalAppShapes provides appShapes,
                 LocalAppSurfaces provides appSurfaces,

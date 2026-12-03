@@ -9,9 +9,9 @@ buildscript {
         resolutionStrategy {
             force("com.google.guava:guava:33.8.0-jre")
             // AGP 9.x's built-in Kotlin pulls KGP 2.2.10 by default, which cannot
-            // read Kotlin 2.4.x metadata (Miuix 0.9.4+). Force KGP to 2.4.21 so
+            // read Kotlin 2.5.x metadata (Miuix 0.9.5-rc04+). Force KGP to 2.5.0 so
             // built-in Kotlin + new DSL work cleanly and stay ready for AGP 10.
-            force("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+            force("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
         }
     }
 }
