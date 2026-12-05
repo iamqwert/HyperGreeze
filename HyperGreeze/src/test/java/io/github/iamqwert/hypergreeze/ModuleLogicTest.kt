@@ -45,6 +45,14 @@ class ModuleLogicTest {
             R.raw.license_mit_fcmfix,
             licenseRawFor("kooritea/fcmfix", "MIT License")
         )
+        assertEquals(
+            R.raw.license_mit_onijiang0_fcmfix,
+            licenseRawFor("onijiang0/fcmfix", "MIT License")
+        )
+        assertEquals(
+            R.raw.license_mit_zopulus_fcmfix_coloros17,
+            licenseRawFor("zopulus/fcmfix-coloros17", "MIT License")
+        )
     }
 
     @Test

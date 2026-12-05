@@ -104,8 +104,8 @@ fun LicensesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // Opens a repository, with the page's fallback when nothing can take the
     // URL: a system toast under Miuix, a snackbar under Material. It backs both
-    // a licence dialog's 查看源代码 and, directly, the rows that ship no licence
-    // text yet still link to their repository (onijiang0/fcmfix).
+    // a licence dialog's 查看源代码 and, directly, any row that ships no licence
+    // text yet still links to its repository.
     val openUrl: (String) -> Unit = { url ->
         // Dismiss any open dialog first: a toast/snackbar raised while it is up
         // would be drawn behind the dialog window and never seen.
@@ -255,8 +255,8 @@ private fun LicensesBody(
                     val last = index == REFERENCES.lastIndex
                     // 「—」 marks a repository that ships no LICENSE file, so there
                     // is no text to open a sheet for. Such a row is inert only when
-                    // it also has no link; if it carries a URL (onijiang0/fcmfix)
-                    // the tap opens that repository directly, same as a 查看源代码.
+                    // it also has no link; with a URL the tap opens the repository
+                    // directly, same as a 查看源代码.
                     val noLicense = license == "—"
                     val hasUrl = url.isNotEmpty()
                     val click: () -> Unit = when {
@@ -453,6 +453,16 @@ private fun readLicenseText(context: Context, rawRes: Int): String {
         return ""
     }
     val text = raw.trimStart('\uFEFF').replace("\r\n", "\n").replace('\r', '\n')
+    // These forks' LICENSE files carry two separate copyright lines. Joining
+    // every line inside a paragraph merges the notices into one sentence,
+    // which no longer matches the file shown on GitHub. Keep those copies
+    // verbatim; the other single-copyright licences still get their hard wraps
+    // joined for the phone's narrower text column.
+    if (rawRes == R.raw.license_mit_onijiang0_fcmfix ||
+        rawRes == R.raw.license_mit_zopulus_fcmfix_coloros17
+    ) {
+        return text.trim() + "\n"
+    }
     return text
         .split(Regex("\n[ \t]*\n"))
         .joinToString("\n\n") { block ->
@@ -477,6 +487,8 @@ internal fun licenseRawFor(name: String, licenseLabel: String): Int = when {
     name == "E3N-glotm/HyperOS-FCM-Unified-Guard" -> R.raw.license_mit_unifiedguard
     name == "ByteJuno/fcmfix-coloros" -> R.raw.license_mit_fcmfix_coloros
     name == "kooritea/fcmfix" -> R.raw.license_mit_fcmfix
+    name == "onijiang0/fcmfix" -> R.raw.license_mit_onijiang0_fcmfix
+    name == "zopulus/fcmfix-coloros17" -> R.raw.license_mit_zopulus_fcmfix_coloros17
     licenseLabel.contains("Apache") -> R.raw.license_apache2
     licenseLabel.contains("GPL") -> R.raw.license_gpl3
     licenseLabel.contains("MIT") -> R.raw.license_mit
@@ -764,10 +776,10 @@ private val REFERENCES = arrayOf(
     // blur samples.
     arrayOf("LibChecker/LibChecker", "GPL-3.0", "https://github.com/LibChecker/LibChecker"),
     arrayOf("tiann/KernelSU", "GPL-3.0", "https://github.com/tiann/KernelSU"),
-    // No LICENSE file in the repository — shown as 「—」. There is no text to
-    // open a sheet for, but the row links to the project, so a tap opens that
-    // URL directly and it still wears the right-side chevron.
-    arrayOf("onijiang0/fcmfix", "—", "https://github.com/onijiang0/fcmfix"),
+    // MIT LICENSE now ships in the repository, with kooritea's copyright kept
+    // alongside onijiang0's modification notice — so the row opens its own
+    // licence sheet instead of just linking to the project.
+    arrayOf("onijiang0/fcmfix", "MIT License", "https://github.com/onijiang0/fcmfix"),
     arrayOf("ReedGAOOO/FCMGuard-HyperOS", "MIT License", "https://github.com/ReedGAOOO/FCMGuard-HyperOS"),
     arrayOf("reF1nd/HyperOS_FCM_Live", "GPL-3.0", "https://github.com/reF1nd/HyperOS_FCM_Live"),
     // The idea to put the settings icon at the home bar's leading edge came
@@ -777,10 +789,10 @@ private val REFERENCES = arrayOf(
     // The home shell's bottom-bar tab typography — the icon-and-label pill the
     // Miuix docked bar wears — is this client's PillTabItem recipe, ported.
     arrayOf("YuKongA/Mishka", "GPL-3.0", "https://github.com/YuKongA/Mishka"),
-    // A sibling repair in the same family: FCM tuned for ColorOS 17. No
-    // LICENSE file in the repository — shown as 「—」, the row links to the
-    // project like the other unlicensed ones.
-    arrayOf("zopulus/fcmfix-coloros17", "—", "https://github.com/zopulus/fcmfix-coloros17"),
+    // A sibling repair in the same family: FCM tuned for ColorOS 17. Its MIT
+    // LICENSE keeps both kooritea's and ByteJuno's copyright lines, so the row
+    // opens its own licence sheet like the other MIT references.
+    arrayOf("zopulus/fcmfix-coloros17", "MIT License", "https://github.com/zopulus/fcmfix-coloros17"),
     arrayOf("zuohl/HyperOS_FCM_Live", "GPL-3.0", "https://github.com/zuohl/HyperOS_FCM_Live"),
 )
 
