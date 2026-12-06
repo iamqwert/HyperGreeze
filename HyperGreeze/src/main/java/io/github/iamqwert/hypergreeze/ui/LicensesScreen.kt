@@ -718,13 +718,16 @@ private val DEPS = arrayOf(
         "https://github.com/jordond/materialkolor"
     ),
     // The Miuix look (界面风格 = Miuix). Migrated 0.9.5-rc02 → 0.9.5-rc03 on
-    // 2026-11-30 for the official miuix-glass / miuix-icons-symbol stack. One row
-    // for the project, though it ships as miuix-ui, miuix-core, miuix-preference,
-    // miuix-icons-symbol, miuix-blur, miuix-glass, miuix-material, miuix-squircle,
-    // and miuix-nav.
+    // 2026-11-30 for the official miuix-glass / miuix-icons-symbol stack, then kept
+    // current through rc04 and rc05 — both dependency-only here: rc05 removes
+    // `MiuixIcons.Symbol.AddWithCircleBottom` and
+    // `GlassBottomSheetDefaults.ProgressiveBlurRampDistance`, neither of which this
+    // app calls. One row for the project, though it ships as miuix-ui, miuix-core,
+    // miuix-preference, miuix-icons-symbol, miuix-blur, miuix-glass, miuix-material,
+    // miuix-squircle, and miuix-nav.
     arrayOf(
         "Miuix",
-        "0.9.5-rc03",
+        "0.9.5-rc05",
         "Apache License 2.0",
         "https://github.com/compose-miuix-ui/miuix"
     ),

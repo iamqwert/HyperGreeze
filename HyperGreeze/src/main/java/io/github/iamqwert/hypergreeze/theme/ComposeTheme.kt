@@ -320,20 +320,23 @@ private fun MiuixStyleTheme(style: UiStyle, content: @Composable () -> Unit) {
         // Which ramp the surfaces are dressed in follows 颜色规格 as well — hidden,
         // but read, for the reason argued above.
         val expressive = spec == ThemePrefs.SPEC_2025
-        // Both Material bridges key on `generation` as well as `colors`, and that
-        // second key is load-bearing: Miuix's `Colors` is a singleton whose roles
-        // mutate in place (state-backed fields, updated by updateColorsFrom), so
-        // its object identity never changes — an identity-keyed remember holds the
-        // old palette forever, which is exactly why a 莫奈颜色 flip used to land
-        // only after the screen was reopened. The generation bump (every
-        // appearance change invalidates) is what retires the stale mapping.
-        val colorScheme = remember(colors, dark, generation) { colors.toMaterialColorScheme(dark) }
-        val appSurfaces = remember(colors, colorScheme, generation) {
-            AppSurfaces(
-                card = colors.surfaceVariant,
-                popup = if (dark) colors.surfaceContainerHighest else colors.surfaceContainer
-            )
-        }
+        // Both Material bridges are rebuilt whenever this scope runs, and that is
+        // deliberate. Miuix's `Colors` is a singleton whose roles mutate in place
+        // (state-backed fields, updated by updateColorsFrom), so its object
+        // identity never moves; since 0.9.5-rc05 the Monet palette also refreshes
+        // *live* — a ContentObserver rewrites those same roles when the wallpaper
+        // or the system accent changes, with no preference write and therefore no
+        // [ThemeEngine] generation bump behind it. A remember keyed on the
+        // singleton would then hold the old mapping forever while the Miuix
+        // widgets beside it re-skin — the two sources of truth disagreeing, which
+        // is exactly what this branch exists to prevent. Reading the roles here
+        // instead subscribes this scope to them, so the mapping retires at the
+        // same moment the widgets do.
+        val colorScheme = colors.toMaterialColorScheme(dark)
+        val appSurfaces = AppSurfaces(
+            card = colors.surfaceVariant,
+            popup = if (dark) colors.surfaceContainerHighest else colors.surfaceContainer
+        )
         val appShapes = remember(expressive) { appShapesFor(expressive) }
         // The window chrome follows, too: it is View-side state no recomposition
         // reaches, and under this look the page colour is Miuix's.
