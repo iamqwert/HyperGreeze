@@ -180,6 +180,16 @@ dependencies {
     testImplementation(libs.libxposed.api)
 }
 
+// Dependabot alert #20 (GHSA-xxph-c9ww-hj94 / CVE-2026-102554): AGP's Android
+// Lint toolchain resolves its own `androidLintTool` configuration independently
+// of root `buildscript.classpath` and still pulls guava 33.4.0-jre. Force the
+// patched release here too; guava never enters the app runtime classpath or APK.
+configurations.matching { it.name == "androidLintTool" }.configureEach {
+    resolutionStrategy {
+        force("com.google.guava:guava:${libs.versions.guava.get()}")
+    }
+}
+
 // Refuse to produce a release artifact without a real keystore.
 // Implemented as a standalone Action<Task> (no implicit script `this` capture)
 // so Gradle Configuration Cache serializes it cleanly.
