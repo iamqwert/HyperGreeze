@@ -297,11 +297,13 @@ val InstantNavTransition: NavTransition = navGraphicsTransition(
 ) {}
 
 /**
- * Bottom margin matching `GlassNavigationBar`'s `defaultWindowInsetsPadding`:
- * 32dp when no navigation bar inset is present, 16dp + navInset otherwise.
+ * Bottom margin matching `GlassNavigationBar`'s `defaultWindowInsetsPadding` since
+ * Miuix 0.9.5-rc06: the larger of a 24dp minimum and the system's bottom safe area
+ * (`navigationBars ∪ displayCutout ∪ captionBar`), mirroring the library's
+ * `NavigationBarMinimumBottomPadding`.
  */
-fun glassNavigationBarBottomMargin(navBarInset: Dp): Dp =
-    if (navBarInset > 0.dp) navBarInset + 16.dp else 32.dp
+fun glassNavigationBarBottomMargin(systemBottomInset: Dp): Dp =
+    systemBottomInset.coerceAtLeast(24.dp)
 
 /**
  * A multi-tab segmented glass strip sharing [GlassSegmentedTabRowDefaults]'s exact track shape,

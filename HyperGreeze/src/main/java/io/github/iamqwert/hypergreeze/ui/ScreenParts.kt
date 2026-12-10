@@ -307,6 +307,16 @@ fun Modifier.listScrollEndHaptic(): Modifier = composed {
  * `overscrollEffect = null` ([rememberPageOverscrollEffect]), or one drag runs
  * two springs at once. Both halves answer to the same look, so a Material page
  * keeps the platform stretch and its own nothing-else.
+ *
+ * [fillMaxHeight] is the third part of the recipe, and the one this chain cannot
+ * drop: [overScrollVertical] translates the list inside its OWN bounds
+ * (`clipToBounds` plus a clip on the placed layer), so a list that wraps its
+ * content — the very page this modifier is for — is bounded at the last row, and
+ * a pull cuts that row along the list's foot instead of sliding it down the pane.
+ * Filling the pane puts the clip where the eye expects it, the edge the content
+ * exits through; it is what the library's own `pageScrollModifiers` chain ends
+ * with. A caller that already fills (about page, apps tab) is unaffected — a
+ * second fill is a no-op — but a caller must not assume it owns the height.
  */
 fun Modifier.pageOverscroll(): Modifier = composed {
     if (LocalUiStyle.current.isMiuixBased) {
@@ -315,6 +325,7 @@ fun Modifier.pageOverscroll(): Modifier = composed {
             scrollBehavior?.state?.let { state -> { offset -> state.overscrollOffset = offset } }
         }
         Modifier.overScrollVertical(onOffsetChanged = onOffsetChanged)
+            .fillMaxHeight()
     } else {
         Modifier
     }

@@ -305,16 +305,6 @@
       ]
     },
     {
-      "id": "S25",
-      "host": "system_server",
-      "generation": "OS3/OS4",
-      "os3": true,
-      "os4": true,
-      "methods": [
-        "isAllowAutoStart"
-      ]
-    },
-    {
       "id": "S30",
       "host": "system_server",
       "generation": "OS3/OS4",

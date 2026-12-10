@@ -28,9 +28,8 @@ import java.lang.reflect.Method
  * `isGmsUid` / `gmsUid` are the shared GMS uid gates (cachedGmsAppId stays with
  * `Hooker` — several subsystems consult them), `forceBooleanArg` is `Hooker`'s
  * shared boolean-arg rewriter (it routes its own misses through
- * `logSkip` / `logSkipOtherGeneration`), `netReleaseEnabled` /
- * `allowlistPackageForUid` read the `greeze_net_release` experiment off
- * `Hooker`'s allowlist state, and `systemContext` feeds
+ * `logSkip` / `logSkipOtherGeneration`), `allowlistPackageForUid` reads the
+ * shared allowlist state, and `systemContext` feeds
  * [AllowlistGate.moduleAppliesTo].
  *
  * Observability policy (2026-10-30): this file carries **one-shot** lines only.
@@ -52,9 +51,6 @@ internal object GreezeHooks {
     /** One-shot: first c2dm deliberately left to the ROM policy (P0 behaviour). */
     @Volatile
     private var broadcastGateSkippedLogged = false
-
-    /** Uids whose first net-release already produced a detail line. */
-    private val greezeNetReleaseLoggedUids = HashSet<Int>()
 
     /** One-shot: confirms P0 #1 actually suppressed a network restriction for GMS. */
     @Volatile
@@ -368,10 +364,7 @@ internal object GreezeHooks {
         }
     }
 
-    internal fun hookDomesticPolicyManager(
-        env: HookEnv,
-        netReleaseEnabled: () -> Boolean
-    ) {
+    internal fun hookDomesticPolicyManager(env: HookEnv) {
         val DomesticPolicyManagerClass =
             env.classLoader.loadClass("com.miui.server.greeze.DomesticPolicyManager")
         // S6 (`DomesticPolicyManager#deferBroadcast` counter) was removed on
@@ -379,7 +372,7 @@ internal object GreezeHooks {
         // as "not allowed upstream", and the counter had no consumer after the
         // broadcast-gate summary went away.
 
-        hookDomesticRestrictNet(env, DomesticPolicyManagerClass, netReleaseEnabled)
+        hookDomesticRestrictNet(env, DomesticPolicyManagerClass)
     }
 
     /**
@@ -423,20 +416,12 @@ internal object GreezeHooks {
      * the freeze path's fate: if GMS ever freezes, this is what keeps its
      * network alive.
      *
-     * Experiment branch (`greeze_net_release`, default off): the same `false`
-     * for a uid whose package is on the FCM wake allowlist. An empty allowlist
-     * answers no uid, and an unreadable switch reads as off — the freeze
-     * decision itself is untouched either way, only its network half. GMS is
-     * deliberately not answered by the branch: the forced answer above is the
-     * only path that touches the GMS uid, so the two stay separately countable.
-     * Without the experiment branch, every other uid proceeds unchanged, so
-     * the instant-messaging apps that *are* on the exempt list keep their
-     * existing policy.
+     * Every other uid proceeds unchanged, so the instant-messaging apps that
+     * *are* on the exempt list keep their existing policy.
      */
     private fun hookDomesticRestrictNet(
         env: HookEnv,
-        domesticPolicyManagerClass: Class<*>,
-        netReleaseEnabled: () -> Boolean
+        domesticPolicyManagerClass: Class<*>
     ) {
         val module = env.module
         try {
@@ -457,31 +442,12 @@ internal object GreezeHooks {
                     }
                     return@intercept false
                 }
-                if (uid is Int && netReleaseEnabled()) {
-                    val checkedPkg = env.allowlistPackageForUid(uid)
-                    if (checkedPkg != null) {
-                        // Detail budget: one line per uid, ever — the summary
-                        // tick carries the volume, so repeating the same names
-                        // each freeze would only spend log bytes.
-                        synchronized(greezeNetReleaseLoggedUids) {
-                            if (greezeNetReleaseLoggedUids.add(uid)) {
-                                module.logGated(
-                                    Log.INFO, HookerSupport.TAG,
-                                    "greeze net release: kept checked app " +
-                                        "$checkedPkg (uid $uid) unrestricted"
-                                )
-                            }
-                        }
-                        return@intercept false
-                    }
-                }
                 chain.proceed()
             }
             module.deoptimize(isRestrictNetMethod)
             module.logGated(
                 Log.INFO, HookerSupport.TAG,
-                "DomesticPolicyManager#isRestrictNet hooked for GMS; " +
-                    "checked apps follow greeze_net_release"
+                "DomesticPolicyManager#isRestrictNet hooked for GMS"
             )
         } catch (e: NoSuchMethodException) {
             env.logSkip("DomesticPolicyManager#isRestrictNet absent, skip")

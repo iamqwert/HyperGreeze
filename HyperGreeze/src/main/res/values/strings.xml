@@ -501,21 +501,14 @@
     <string name="experiment_sleep_keepalive_data">Keep Mobile Data Connected</string>
     <string name="experiment_sleep_keepalive_data_desc">Keeps mobile data on so push notifications keep coming through</string>
 
-    <!-- A section of its own: two switches, one per ROM checkpoint, plus the manager entry -->
+    <!-- A section of its own: one ROM checkpoint plus the manager entry (the restart gate was retired 2026-12-08) -->
     <string name="experiment_section_autostart">Autostart</string>
     <string name="experiment_autostart_service_release">Service Bind Gate</string>
-    <string name="experiment_autostart_service_release_desc">A bind-service denial is re-answered as allowed for a checked app</string>
-    <string name="experiment_autostart_process_release">Process Restart Gate</string>
-    <string name="experiment_autostart_process_release_desc">A restart or preload denial for a checked app\'s killed process is re-answered as allowed</string>
+    <string name="experiment_autostart_service_release_desc">Denials at bind, account/sync-adapter bind, or job verdicts are re-answered as allowed for a checked app</string>
     <string name="experiment_wake_autostart_write">Autostart Manager</string>
     <string name="experiment_wake_autostart_write_desc">Review and adjust each app\'s autostart switch</string>
     <string name="experiment_autostart_empty_list">The allowlist is empty. These switches only affect the apps you\'ve selected — set up the allowlist first</string>
     <string name="experiment_autostart_entry_missing">Couldn\'t open the autostart manager; this system may not support it</string>
-
-    <!-- 后台网络单列一节：冻结期网络放宽，默认关 -->
-    <string name="experiment_section_background_net">Background Network</string>
-    <string name="experiment_greeze_net_release">Keep Network Access While Frozen</string>
-    <string name="experiment_greeze_net_release_desc">Network stays available while an app is frozen in the background. This doesn\'t improve FCM push — it protects the app\'s own persistent connections</string>
 
     <!-- Smart Power 单列一节：OS3 世代实验功能。OS4 已移除 SmartPower 的拦截
          决策（真机 services.jar/miui-services.jar 验证），整节只在 OS3 上渲染 -->

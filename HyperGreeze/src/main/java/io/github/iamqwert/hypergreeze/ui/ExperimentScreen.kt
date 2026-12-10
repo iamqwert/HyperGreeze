@@ -140,17 +140,10 @@ private fun ExperimentBody(
     val floorLabels = Prefs.WIFI_WEAK_SIGNAL_FLOORS.map {
         stringResource(R.string.experiment_wifi_weak_signal_floor_item, it)
     }
-    var greezeNetRelease by remember {
-        mutableStateOf(Prefs.readLocalGreezeNetRelease(context))
-    }
-    // The two autostart checkpoints, each its own switch (2026-11-01): service
-    // start and the restart / preload verdict. No master above them — either
-    // half is independent, which is why they were split.
+    // The one autostart checkpoint left: the service-bind verdict. Its process
+    // counterpart was retired (2026-12-08) — see [AutostartGate].
     var autostartServiceRelease by remember {
         mutableStateOf(Prefs.readLocalAutostartServiceRelease(context))
-    }
-    var autostartProcessRelease by remember {
-        mutableStateOf(Prefs.readLocalAutostartProcessRelease(context))
     }
     var smartPowerRelease by remember {
         mutableStateOf(Prefs.readLocalSmartPowerRelease(context))
@@ -285,15 +278,18 @@ private fun ExperimentBody(
             // verdict, which is a different ROM mechanism from the AOSP stopped
             // state the shipped GMS→c2dm hop opens in memory.
             //
-            // One switch per ROM checkpoint (2026-11-01): the service-bind
-            // verdict and the restart / preload verdict. They were one switch
-            // before, which forced a single description to cover two different
-            // ROM questions and gave the reader no way to turn either off.
+            // One row, one ROM checkpoint (2026-11-01; the restart checkpoint
+            // was retired 2026-12-08 for reaching far past delivery): this is
+            // the service-bind verdict alone. The answer is read from five call
+            // sites — bind, account sync, sync adapters, the security centre's
+            // query and job cancellation — and the hook cannot tell them apart,
+            // so the description names them instead of promising a bind-only
+            // scope.
             //
-            // [SettingsGroup] keeps the section one card: the two switch rows
-            // share it and the manager entry closes it. Lone cards on a zero
-            // gap cut a lens of page colour at the seam their opposing corners
-            // leave, which is what the group container exists to prevent.
+            // [SettingsGroup] keeps the section one card: the switch row and the
+            // manager entry close it. Lone cards on a zero gap cut a lens of page
+            // colour at the seam their opposing corners leave, which is what the
+            // group container exists to prevent.
             SectionTitle(R.string.experiment_section_autostart)
             SettingsGroup {
                 SettingsSwitchCard(
@@ -311,23 +307,9 @@ private fun ExperimentBody(
                     // generic and never says "autostart".
                     stateLine = emptyAllowlistHint,
                     stateLineOff = emptyAllowlistHint,
+                    // The manager entry below is this row's group partner, so
+                    // the switch gives up its bottom corners for it.
                     first = true,
-                    last = false
-                )
-                SettingsSwitchCard(
-                    iconRes = R.drawable.ic_power_settings_new,
-                    title = stringResource(R.string.experiment_autostart_process_release),
-                    description = stringResource(
-                        R.string.experiment_autostart_process_release_desc
-                    ),
-                    checked = autostartProcessRelease,
-                    onCheckedChange = { checked ->
-                        Prefs.writeAutostartProcessRelease(context, Prefs.remote(), checked)
-                        autostartProcessRelease = checked
-                    },
-                    stateLine = emptyAllowlistHint,
-                    stateLineOff = emptyAllowlistHint,
-                    first = false,
                     last = false
                 )
                 NavCard(
@@ -355,29 +337,6 @@ private fun ExperimentBody(
                     last = true
                 )
             }
-        }
-        item {
-            // A section of its own: this row answers the freeze-time network
-            // cut (greeze), not the autostart verdict the section above works
-            // on — same freeze machinery, a different half of it. Nothing is
-            // written and nothing hides behind anything: one row, always on
-            // screen, so no first/last juggling.
-            SectionTitle(R.string.experiment_section_background_net)
-            SettingsSwitchCard(
-                iconRes = R.drawable.ic_greeze_net_release,
-                title = stringResource(R.string.experiment_greeze_net_release),
-                description = stringResource(R.string.experiment_greeze_net_release_desc),
-                checked = greezeNetRelease,
-                onCheckedChange = { checked ->
-                    Prefs.writeGreezeNetRelease(context, Prefs.remote(), checked)
-                    greezeNetRelease = checked
-                },
-                // Same empty-allowlist hint the autostart rows carry: the text
-                // is generic (it never mentions autostart), and this switch is
-                // just as inert until at least one app is checked.
-                stateLine = emptyAllowlistHint,
-                stateLineOff = emptyAllowlistHint
-            )
         }
         if (os3Generation) {
             item {

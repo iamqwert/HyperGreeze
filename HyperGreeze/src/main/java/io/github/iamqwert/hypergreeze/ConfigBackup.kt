@@ -387,19 +387,9 @@ internal object ConfigBackup {
             ) { c, floor -> Prefs.writeWifiWeakSignalFloor(c, remote, floor) },
             toggle(
                 "Experiments",
-                Prefs.KEY_GREEZE_NET_RELEASE,
-                Prefs::readLocalGreezeNetRelease
-            ) { c, on -> Prefs.writeGreezeNetRelease(c, remote, on) },
-            toggle(
-                "Experiments",
                 Prefs.KEY_AUTOSTART_SERVICE_RELEASE,
                 Prefs::readLocalAutostartServiceRelease
             ) { c, on -> Prefs.writeAutostartServiceRelease(c, remote, on) },
-            toggle(
-                "Experiments",
-                Prefs.KEY_AUTOSTART_PROCESS_RELEASE,
-                Prefs::readLocalAutostartProcessRelease
-            ) { c, on -> Prefs.writeAutostartProcessRelease(c, remote, on) },
             toggle(
                 "Experiments",
                 Prefs.KEY_SMARTPOWER_RELEASE,

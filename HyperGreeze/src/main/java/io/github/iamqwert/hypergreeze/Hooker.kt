@@ -149,7 +149,7 @@ class Hooker : XposedModule() {
             // answers false for any package whose name lacks "xiaomi", so the GMS
             // uid never reached the hook's override. See GreezeHooks.
             Group("hook", "DomesticPolicyManager") {
-                GreezeHooks.hookDomesticPolicyManager(env, ::isGreezeNetReleaseEnabled)
+                GreezeHooks.hookDomesticPolicyManager(env)
             },
             Group("hook", "ListAppsManager") {
                 GreezeHooks.hookListAppsManager(env)
@@ -183,8 +183,7 @@ class Hooker : XposedModule() {
             Group("hook", "autostart gate") {
                 AutostartGate.hookAutostartGate(
                     env,
-                    ::isAutostartServiceReleaseEnabled,
-                    ::isAutostartProcessReleaseEnabled
+                    ::isAutostartServiceReleaseEnabled
                 )
             },
             Group("hook", "alarm gate") {
@@ -414,19 +413,8 @@ class Hooker : XposedModule() {
     private fun isSmartPowerReleaseEnabled(): Boolean =
         AllowlistGate.isSmartPowerReleaseEnabled(this)
 
-    /**
-     * Experiment switch: keep a checked app's network up across a greeze
-     * freeze. Served from [AllowlistGate]'s broadcast-refreshed snapshot
-     * (fail-closed default off).
-     */
-    private fun isGreezeNetReleaseEnabled(): Boolean =
-        AllowlistGate.isGreezeNetReleaseEnabled(this)
-
     private fun isAutostartServiceReleaseEnabled(): Boolean =
         AllowlistGate.isAutostartServiceReleaseEnabled(this)
-
-    private fun isAutostartProcessReleaseEnabled(): Boolean =
-        AllowlistGate.isAutostartProcessReleaseEnabled(this)
 
     /**
      * The allowlisted package a uid belongs to, if any.

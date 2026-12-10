@@ -241,39 +241,18 @@ object Prefs {
     const val WIFI_WEAK_SIGNAL_FLOOR_DEFAULT = 45
 
     /**
-     * Remote + local: keep a checked app's network up across a greeze freeze.
-     *
-     * `DomesticPolicyManager#isRestrictNet(uid)` is the one verdict behind the
-     * freeze-time network cut: `GreezeManagerService#freezeUids` tears the
-     * uid's sockets and adds the restriction flags only when it answers true.
-     * The shipped hook already forces `false` for the GMS uid; this switch
-     * extends the same answer to uids whose package is on the FCM wake
-     * allowlist. Nothing is written, no list is edited, and the freeze itself
-     * still happens — only its network half is kept off for checked apps. An
-     * empty allowlist answers no uid, so the switch does nothing until the
-     * user checks at least one app.
-     *
-     * Default **off**, like every other experiment.
-     */
-    const val KEY_GREEZE_NET_RELEASE = "greeze_net_release"
-    /** UI-only: set while the mirror holds a net-release change the module never saw. */
-    private const val KEY_GREEZE_NET_RELEASE_PENDING_PUSH =
-        "greeze_net_release_pending_push"
-
-    /**
      * Experiment: answer the MIUI **service-bind** autostart checkpoint for a
      * checked app (`AutoStartManagerServiceStubImpl#isAllowStartService`, whose
      * record is the same entry `MIUIOP 10008` gates at the root).
      *
-     * The name says "start", but the 3-arg overload is reached from
-     * `ActiveServiceManagementImpl#canBindService` (the other outside callers
-     * are the JobService / restart verdicts); `startServiceLocked` has no MIUI
-     * call edge, so this is not the `startService` gate.
-     *
-     * One switch per checkpoint (2026-11-01): this row and
-     * [KEY_AUTOSTART_PROCESS_RELEASE] were one switch before, which forced a
-     * single description to cover two different ROM questions and gave the
-     * reader no way to turn either off.
+     * The name says "start", but the 3-arg overload is read by four outside
+     * callers — `ActiveServiceManagementImpl#canBindService`,
+     * `AccountManagerServiceImpl#canBindService`, `SyncManagerStubImpl#canBindService`
+     * and `SecurityManagerService#isAllowStartService` — and the 4-arg shape by
+     * `JobServiceContextImpl#checkIfCancelJob`; `startServiceLocked` has no MIUI
+     * call edge, so this is not the `startService` gate. The hook sits on the
+     * method and cannot tell those callers apart, so all five are answered —
+     * see [AutostartGate].
      *
      * Nothing is written to the ROM's own state. The switch only exists while
      * the module is loaded.
@@ -284,23 +263,6 @@ object Prefs {
     /** UI-only: set while the mirror holds a service-rung change the module never saw. */
     private const val KEY_AUTOSTART_SERVICE_RELEASE_PENDING_PUSH =
         "autostart_service_release_pending_push"
-
-    /**
-     * Experiment: answer the MIUI **process** autostart checkpoint for a
-     * checked app (`ProcessManagerService#isAllowAutoStart`, whose body is
-     * exactly `checkOpNoThrow(10008)`).
-     *
-     * Named for what it covers — the **restart / preload** verdict (its callers
-     * are `ProcessStarter`'s restart paths, `isForceStopEnable` and
-     * `isFastBootEnable`). A c2dm broadcast bringing a dead process up goes
-     * through S9/S10 on the broadcast path, not through this switch.
-     *
-     * Default **off**, like every other experiment.
-     */
-    const val KEY_AUTOSTART_PROCESS_RELEASE = "autostart_process_release"
-    /** UI-only: set while the mirror holds a process-rung change the module never saw. */
-    private const val KEY_AUTOSTART_PROCESS_RELEASE_PENDING_PUSH =
-        "autostart_process_release_pending_push"
 
     /**
      * Remote + local: "show debug logs".
@@ -752,52 +714,6 @@ object Prefs {
         }
     }
 
-    /** Net-release switch value as the UI last left it. */
-    @JvmStatic
-    fun readLocalGreezeNetRelease(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_GREEZE_NET_RELEASE, false)
-    }
-
-    /** Net-release counterpart of [hasPendingPush]. */
-    @JvmStatic
-    fun hasPendingGreezeNetReleasePush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_GREEZE_NET_RELEASE_PENDING_PUSH, false)
-    }
-
-    /**
-     * Write the net-release switch and make it live.
-     *
-     * Same shape as the other experiment writers: the hook reads the key at the
-     * moment the ROM asks its verdict, so the value takes effect on the next
-     * freeze without an apply broadcast.
-     */
-    @JvmStatic
-    fun writeGreezeNetRelease(
-        context: Context,
-        remotePrefs: SharedPreferences?,
-        enabled: Boolean
-    ) {
-        val app = appContext(context)
-        localPrefs(app).edit().putBoolean(KEY_GREEZE_NET_RELEASE, enabled).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit()
-                .putBoolean(KEY_GREEZE_NET_RELEASE_PENDING_PUSH, true).apply()
-            broadcastAllowlistChanged(app)
-            return
-        }
-        localPrefs(app).edit()
-            .putBoolean(KEY_GREEZE_NET_RELEASE_PENDING_PUSH, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putBoolean(KEY_GREEZE_NET_RELEASE, enabled).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit()
-                    .putBoolean(KEY_GREEZE_NET_RELEASE_PENDING_PUSH, true).apply()
-            }
-            broadcastAllowlistChanged(app)
-        }
-    }
-
     /** Service-rung value as the UI last left it. */
     @JvmStatic
     fun readLocalAutostartServiceRelease(context: Context): Boolean {
@@ -826,37 +742,9 @@ object Prefs {
         )
     }
 
-    /** Process-rung value as the UI last left it. */
-    @JvmStatic
-    fun readLocalAutostartProcessRelease(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_AUTOSTART_PROCESS_RELEASE, false)
-    }
-
-    /** Process-rung counterpart of [hasPendingPush]. */
-    @JvmStatic
-    fun hasPendingAutostartProcessReleasePush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(
-            KEY_AUTOSTART_PROCESS_RELEASE_PENDING_PUSH, false
-        )
-    }
-
-    @JvmStatic
-    fun writeAutostartProcessRelease(
-        context: Context,
-        remotePrefs: SharedPreferences?,
-        enabled: Boolean
-    ) {
-        writeAutostartRung(
-            context, remotePrefs,
-            KEY_AUTOSTART_PROCESS_RELEASE,
-            KEY_AUTOSTART_PROCESS_RELEASE_PENDING_PUSH,
-            enabled
-        )
-    }
-
     /**
-     * Shared body of the two autostart switches: mirror the value locally, push
-     * it into the remote group the hooks read, and keep the pending marker the
+     * Shared body of the autostart switch: mirror the value locally, push it
+     * into the remote group the hooks read, and keep the pending marker the
      * next service bind repairs ([MainActivity]) — the shape every other
      * experiment switch in this file uses.
      */
@@ -900,7 +788,7 @@ object Prefs {
     /**
      * Write the debug-log switch and make it live.
      *
-     * Same shape as [writeGreezeNetRelease]: the system_server gate refreshes
+     * Same shape as the other experiment writers: the system_server gate refreshes
      * from the remote group on the reload broadcast this write announces, and
      * the PowerKeeper-side hooks refresh it at their own lazy reads, so the
      * value takes effect without a reboot.
@@ -1208,11 +1096,12 @@ object Prefs {
      *
      * The old merged autostart switch (`autostart_gate_release`) was brought back
      * on 2026-11-01 and then retired again the same day, when the section became
-     * two peer switches — one per ROM checkpoint
-     * ([KEY_AUTOSTART_SERVICE_RELEASE], [KEY_AUTOSTART_PROCESS_RELEASE]) — with
-     * no master above them. Its value is dropped rather than copied into
-     * either new key: one old flag covered two checkpoints, so there is no
-     * honest way to split it, and both new switches start off.
+     * two peer switches — one per ROM checkpoint — with no master above them.
+     * Its value is dropped rather than copied into either new key: one old flag
+     * covered two checkpoints, so there is no honest way to split it, and both
+     * new switches started off. The process-restart rung
+     * ([KEY_AUTOSTART_PROCESS_RELEASE]) is retired as well since 2026-12-08, so
+     * only the service-bind rung remains as a live key.
      *
      * Add to this list when a switch is removed. There is no expiry: the entry
      * has to outlast every version that could still read the key.
@@ -1241,7 +1130,18 @@ object Prefs {
         // The merged service+process switch, retired when the section became
         // two per-checkpoint switches on 2026-11-01.
         "autostart_gate_release",
-        "autostart_gate_release_pending_push"
+        "autostart_gate_release_pending_push",
+        // Freeze-time network release: the preserved socket cannot wake the
+        // process (the kernel reports packets only for `mMessageApp` uids), so
+        // the switch only saved a reconnect after the next unrelated thaw.
+        "greeze_net_release",
+        "greeze_net_release_pending_push",
+        // Process-restart rung, retired 2026-12-08: ten call sites read
+        // `isAllowAutoStart` and widening it short-circuited the restart checks,
+        // flipped the force-stop verdict and granted fast boot — see
+        // FCM_HOOK_TECH_DOC.md §3.1 for why none of that is delivery.
+        "autostart_process_release",
+        "autostart_process_release_pending_push"
     )
 
     /**

@@ -1656,22 +1656,10 @@ class MainActivity : ComponentActivity() {
                 this, prefs, Prefs.readLocalSleepKeepaliveData(this)
             )
         }
-        if (Prefs.hasPendingGreezeNetReleasePush(this)) {
-            // Same repair for the greeze net-release switch.
-            Prefs.writeGreezeNetRelease(
-                this, prefs, Prefs.readLocalGreezeNetRelease(this)
-            )
-        }
         if (Prefs.hasPendingAutostartServiceReleasePush(this)) {
             // Same repair for the service-bind switch.
             Prefs.writeAutostartServiceRelease(
                 this, prefs, Prefs.readLocalAutostartServiceRelease(this)
-            )
-        }
-        if (Prefs.hasPendingAutostartProcessReleasePush(this)) {
-            // And for its process (restart / preload) rung.
-            Prefs.writeAutostartProcessRelease(
-                this, prefs, Prefs.readLocalAutostartProcessRelease(this)
             )
         }
         if (Prefs.hasPendingDebugLogPush(this)) {

@@ -76,13 +76,7 @@ internal object AllowlistGate {
     private var sSmartPowerRelease = false
 
     @Volatile
-    private var sGreezeNetRelease = false
-
-    @Volatile
     private var sAutostartServiceRelease = false
-
-    @Volatile
-    private var sAutostartProcessRelease = false
 
     @Volatile
     private var sWifiWeakSignalSwitchRelaxed = false
@@ -163,9 +157,7 @@ internal object AllowlistGate {
 
     private fun loadExperimentSwitchSnapshots(prefs: SharedPreferences) {
         sSmartPowerRelease = prefs.getBoolean(Prefs.KEY_SMARTPOWER_RELEASE, false)
-        sGreezeNetRelease = prefs.getBoolean(Prefs.KEY_GREEZE_NET_RELEASE, false)
         sAutostartServiceRelease = prefs.getBoolean(Prefs.KEY_AUTOSTART_SERVICE_RELEASE, false)
-        sAutostartProcessRelease = prefs.getBoolean(Prefs.KEY_AUTOSTART_PROCESS_RELEASE, false)
         sWifiWeakSignalSwitchRelaxed =
             prefs.getBoolean(Prefs.KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED, false)
         sWifiWeakSignalFloor = Prefs.sanitizeWeakSignalFloor(
@@ -193,19 +185,9 @@ internal object AllowlistGate {
         return sSmartPowerRelease
     }
 
-    internal fun isGreezeNetReleaseEnabled(module: XposedInterface): Boolean {
-        maybeScheduleStaleConfigReload(module)
-        return sGreezeNetRelease
-    }
-
     internal fun isAutostartServiceReleaseEnabled(module: XposedInterface): Boolean {
         maybeScheduleStaleConfigReload(module)
         return sAutostartServiceRelease
-    }
-
-    internal fun isAutostartProcessReleaseEnabled(module: XposedInterface): Boolean {
-        maybeScheduleStaleConfigReload(module)
-        return sAutostartProcessRelease
     }
 
     internal fun isWifiWeakSignalSwitchRelaxed(module: XposedInterface): Boolean {

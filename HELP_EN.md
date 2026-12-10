@@ -70,9 +70,8 @@ All switches are **off by default** and take effect immediately without rebootin
 
 | Switch | What it does | Notes |
 | --- | --- | --- |
-| **Allow apps to be started** | Lifts runtime service-start autostart checks for selected apps | Writes nothing to system settings; for permanent autostart, use **Autostart manager** directly |
+| **Service-bind gate** | Re-answers "allowed" when the ROM denies a checked app at bind, account/sync-adapter bind, or Job verdicts | Only overrides the ROM's denial and writes no settings, but it **does override autostart you switched off in Security app**, and it is not an AOSP restore |
 | **Stay connected on weak Wi-Fi** | Reduces automatic switching to mobile data on weak Wi-Fi (thresholds: `45 / 40 / 35 / 30`) | Keeps you on poor Wi-Fi; **does not improve Wi-Fi quality** |
-| **Keep network access while frozen** | Keeps selected apps' network open while frozen | Preserves the app's own connections; plays no role in FCM delivery |
 | **Bypass Smart Power blocking** | Allows FCM broadcasts and messaging service starts | **HyperOS 3 only** (removed in HyperOS 4) |
 
 ---

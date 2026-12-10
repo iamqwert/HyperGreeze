@@ -39,6 +39,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -988,15 +989,24 @@ private fun GlobalScaleCard(
     var draftPercent by remember { mutableFloatStateOf((densityScale * 100f).roundToInt().toFloat()) }
     var showDialog by remember { mutableStateOf(false) }
     var inputText by remember { mutableStateOf("") }
+    // State-based Material slider (M3 1.5.0): the thumb reads [SliderState], so every
+    // external write to [draftPercent] has to move the state as well.
+    val materialSliderState = rememberSliderState(
+        value = draftPercent.coerceIn(minPct, maxPct),
+        trackRange = minPct..maxPct,
+    )
 
     LaunchedEffect(densityScale) {
-        draftPercent = (densityScale * 100f).roundToInt().toFloat()
+        val percent = (densityScale * 100f).roundToInt().toFloat()
+        draftPercent = percent
+        materialSliderState.value = percent.coerceIn(minPct, maxPct)
     }
 
     fun commitPercent(percent: Float) {
         val clamped = percent.roundToInt().coerceIn(minPct.toInt(), maxPct.toInt())
         val normalized = ThemePrefs.normalizeDensityScale(clamped / 100f)
         draftPercent = (normalized * 100f).roundToInt().toFloat()
+        materialSliderState.value = draftPercent.coerceIn(minPct, maxPct)
         onDensityScaleChange(normalized)
     }
 
@@ -1068,10 +1078,9 @@ private fun GlobalScaleCard(
                     )
                 }
                 MaterialSlider(
-                    value = draftPercent.coerceIn(minPct, maxPct),
+                    state = materialSliderState,
                     onValueChange = { draftPercent = it },
-                    valueRange = minPct..maxPct,
-                    onValueChangeFinished = { commitPercent(draftPercent) },
+                    onValueChangeFinished = { commitPercent(materialSliderState.value) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -1081,12 +1090,13 @@ private fun GlobalScaleCard(
     if (showDialog) {
         val isMiuix = LocalUiStyle.current.isMiuixBased
         val miuixScaleState = rememberTextFieldState(initialText = inputText)
+        val materialScaleState = rememberTextFieldState(initialText = inputText)
         AppDialog(
             onDismissRequest = { showDialog = false },
             title = stringResource(R.string.global_scale),
             confirmLabel = stringResource(android.R.string.ok),
             onConfirm = {
-                val raw = if (isMiuix) miuixScaleState.text.toString() else inputText
+                val raw = if (isMiuix) miuixScaleState.text.toString() else materialScaleState.text.toString()
                 val parsed = raw.toIntOrNull()?.toFloat() ?: draftPercent
                 commitPercent(parsed)
                 showDialog = false
@@ -1125,14 +1135,14 @@ private fun GlobalScaleCard(
                     )
                 } else {
                     OutlinedTextField(
-                        value = inputText,
-                        onValueChange = { raw ->
-                            if (raw.length <= 3 && raw.all { it.isDigit() }) {
-                                inputText = raw
+                        state = materialScaleState,
+                        modifier = Modifier.fillMaxWidth(),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        inputTransformation = InputTransformation {
+                            if (length > 3 || asCharSequence().any { !it.isDigit() }) {
+                                revertAllChanges()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         suffix = { Text("%") },
                     )

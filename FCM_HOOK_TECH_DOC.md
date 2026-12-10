@@ -64,7 +64,7 @@ LSPosed (META-INF/xposed/module.prop: minApi=101, targetApi=102, staticScope=tru
 | [ProcessCleanerHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/ProcessCleanerHooks.kt) | `ProcessManagerService#isForceStopEnable` 防误强停与 FCM 识别 |
 | [AlarmGate.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/AlarmGate.kt) | GMS Alarm 投递、息屏对齐/延迟跳过与 SSRU 豁免 |
 | [SleepModeGate.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/SleepModeGate.kt) | 旧代睡眠链保护 + PowerKeeper 手机/平板睡眠保网 |
-| [AutostartGate.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/AutostartGate.kt) | 实验性服务绑定门与进程重启门（全链只读，不写 AppOp） |
+| [AutostartGate.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/AutostartGate.kt) | 实验性服务绑定门（全链只读，不写 AppOp；进程重启门已于 2026-12-08 退役） |
 | [WifiWeakSignalSwitch.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/WifiWeakSignalSwitch.kt) | 弱 WiFi 评分临时 clamp |
 | [SmartPowerHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/SmartPowerHooks.kt) | OS3 SmartPower 广播/服务拦截放行 |
 | [PowerKeeperHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/PowerKeeperHooks.kt) | `AppStandbyController`、不限制名单、微信 doze keepout |
@@ -114,13 +114,35 @@ flowchart TD
 | --- | --- | --- | --- |
 | **FCM 广播投递** | `checkApplicationAutoStart`（CN 走 wake-path）+ `isRestrictReceiver` + AMS stopped 标志 | S9 / S10 / S17 | 恰当 |
 | **Temp Allowlist / 休眠唤醒** | `DeviceIdleController#addPowerSaveTempWhitelistAppDirectInternal`；GMS 已替目标申请 `type0` 10s（reason 101/102）或 `type4` 20s（reason 105） | 无 | **不干预**：`DeviceIdleController` 对同 appId 为覆盖写，模块补短豁免反而会截断 GMS 的更长条目 |
-| **进程启动 / 重启门** | `ProcessManagerService#isAllowAutoStart`（实体即 `checkOpNoThrow(10008)`） | S25（实验，默认关） | 仅覆盖重启/预加载，不写 AppOp |
-| **后台 Service / FGS** | `startServiceLocked` 与 `setFgsRestrictionLocked` 均无 MIUI 注入（走 AOSP + GMS `type0`）；`isAllowStartService` 实为 bind/Job/重启门 | S24（实验，默认关） | 无可恢复的 MIUI FGS 门 |
-| **Doze / 冻结网络** | temp allowlist + deviceidle 白名单 + `isRestrictNet` + `mNoNetworkBlackUids` | S7 / S15 + 实验 `greeze_net_release` | 恰当 |
+| **进程启动 / 重启门** | `ProcessManagerService#isAllowAutoStart`（实体即 `checkOpNoThrow(10008)`） | 无（S25 于 2026-12-08 退役） | 10 条调用边（重启 / xmsf / 相机 / ODM / 强停 / 快启）；改答会短路重启判定、把强停判成不可强停、并**授予** fastboot，三项都与投递无关，故撤除；预加载另走 10008 直读（§3.1 F），同样不覆盖 |
+| **后台 Service / FGS** | `startServiceLocked` 与 `setFgsRestrictionLocked` 均无 MIUI 注入（走 AOSP + GMS `type0`）；`isAllowStartService` 实为 bind/Job/重启门 | S24（实验，默认关） | 无可恢复的 MIUI FGS 门；S24 只放宽 bind/Job 侧的否决，`startService` 后台限制原样；同一方法也被账户同步、同步适配器与安全中心查询读取，**无法只对 bind 生效** |
+| **Doze / 冻结网络** | temp allowlist + deviceidle 白名单 + `isRestrictNet` + `mNoNetworkBlackUids` | S7 / S15 | 恰当 |
 | **App Standby / 省电策略** | PowerKeeper `AppStandbyController#setUidState`、userTable `bgControl`、`MILLET_NO_RESTRICT_APP` | P12 / P14 / P16 / P17 | 恰当 |
 | **Partial WakeLock** | `GreezeManagerService#isAllowWakeUpList` + `PowerManagerServiceImpl#isWakelockDisabledByPolicy` / `setUidPartialWakeLockDisabledState` | S30 / S32（仅 GMS） | 仅放行全 owner 为 GMS 的 `PARTIAL_WAKE_LOCK`；不扩至第三方 App（AOSP `no_cached_wake_locks` 原生禁缓存锁） |
 | **JobScheduler / WorkManager** | `FreezeStatusRestriction#isJobRestricted` → `GreezeManagerService#isJobRestrict` | S10（仅 c2dm 后 10s 窗口） | 严格限窗，不放开常规后台 Job |
 | **AlarmManager** | `AlarmManagerServiceStubImpl`（国行 `ADJUST_WHITE_LIST` 不含 GMS） | S21（仅 GMS/GSF） | 恰当 |
+
+> **措辞口径**：本表"模块干预"回答的是**去掉了哪一道 HyperOS 额外否决**，不是**还原成 AOSP**，两者不等价，模块也不做后者。AOSP 在这条路径上没有一个 per-app 布尔量可以恢复，其自身的后台限制（`startServiceLocked` 的后台限制、app standby、OOM adj）模块一概不碰。因此 S24 的准确说法是"仅对已勾选应用、仅把 ROM 的拒绝改答为允许"；写成"还原 AOSP 环境"会同时夸大作用域（AOSP 没有"只对某些应用不存在这道门"）和效果（AOSP 的限制仍在）。另外 S24 无法区分否决来源，见 §4.1。
+
+### 3.1 HyperOS 自启动的判定面（OS4 `miui-services.jar` 调用边实测）
+
+"自启动"在 HyperOS 不是一个开关，而是七处独立判定；同一应用在不同链路上会得到不同答案。模块只在 B 面放行（S24），C–G 五面归 ROM：
+
+| # | 判定面 | 实体 | 调用边（实测） | 模块干预 |
+| --- | --- | --- | --- | --- |
+| A | 广播拉起 | `BroadcastQueueModernStubImpl#checkApplicationAutoStart` → `AppOpsUtils#getApplicationAutoStart`（10008） | AOSP 广播投递路径 | **直接**：S9（唯一钩该方法，仅 GMS→c2dm）+ S17（补 `FLAG_INCLUDE_STOPPED_PACKAGES`）+ S10（10s 唤醒窗 + `isRestrictReceiver` / `isUidFrozen` / `isJobRestrict`）+ S2（冻结层延迟广播）+ S23（仅 OS3 的 SmartPower 拦截层） |
+| B | 绑定 / 账户同步 / Job | `AutoStartManagerServiceStubImpl#isAllowStartService`（3 参 / 4 参） | 5 条外部边：`ActiveServiceManagementImpl#canBindService`、`AccountManagerServiceImpl#canBindService`、`SyncManagerStubImpl#canBindService`、`SecurityManagerService#isAllowStartService`、`JobServiceContextImpl#checkIfCancelJob` | S24 |
+| C | 进程重启 / xmsf / 相机 / ODM / 强停 / 快启 | `ProcessManagerService#isAllowAutoStart`（实体即 10008 读） | 10 条：`ProcessStarter#isAllowRestartProcessLock` / `restartDiedAppOrNot` / `doXmsfRestart` / `scheduleXmsfRestart` / `odmCustomInterceptProcstart` / `restartCameraIfNeeded`、`ProcessStarter$2` / `$3#run`、`ProcessManagerService#isForceStopEnable`、`ProcessPolicy#isFastBootEnable` | 无（S25 于 2026-12-08 退役）；仅剩两处边角：S20 后置改写 `isForceStopEnable`（降级为普通杀）、S14 在 `ProcessPolicy#getWhiteList` 补 GMS 位 |
+| D | 已启动服务的重启 | `AutoStartManagerServiceStubImpl#canRestartServiceLocked`（3 参 / 5 参） | 3 条（含自身转发）：`ActiveServiceManagementImpl#canRestartServiceLocked`、`signalStopProcessesLocked` | 无（S26 已退役） |
+| E | 冻结 / 调度策略层 | `PolicyManager#isAutoStartRestrict`（Domestic / International / Greeze） | 10 条：`AurogonImmobulusMode#freezeActionForImmobulus` / `freezeActionForLaunchMode`、`GreezeManagerService#isAllowBroadcast` / `isNeedAllowRequest` / `isNeedCachedAlarmForAurogonInner`、`InternationalPolicyManager#isAllowUid` / `noteJobWork` / `getAutoStartApps` / `onOpChanged`×2 | 无（`isAutoStartRestrict` 本身无钩）；相邻的是 S2/S4/S5/S7/S12/S13/S19/S30 与 P12/P14/P16/P17，只把 **GMS** 摘出冻结/限网/限额名单，不干预勾选应用的策略判定 |
+| F | 预加载 | `MiuiAppLaunchPreloadImpl#checkIfAutoStartApp` → `AppOpsUtils#getApplicationAutoStart` | `ActivityTaskManagerServiceImpl#appAcquireAppLaunchPerfLock`；**不经 C 的 `isAllowAutoStart`** | 无 |
+| G | SmartPower / 内存清理 | `IAppState#isAutoStartApp`（`RunningProcess$1#run` 回填）→ `ProcessMemoryCleaner#isAutoStartProcess` | SmartPower 内部 | 无（S23 只覆盖 OS3 的 `SmartPowerService` 广播/服务拦截层，不涉及 `isAutoStartApp`） |
+
+由此三条结论，写文档时不宜省略：
+
+1. **S24 的改动性质不轻**。改答一次 `true`，对 B 的 5 条调用边而言等价于"该应用自启动已开"——不是"读得更宽松"，而是把厂商否决换成允许，并覆盖用户在手机管家手动关闭的档位。它是**语义级**干预，只是作用域有界（白名单、仅判否、不落盘、可逆）。
+2. **覆盖面不完整**。A、D、E、F、G 五面仍归 ROM，C 面在 S25 退役后也完全归 ROM。**但 C 面不是投递缺口**：c2dm 冷启动走 A 面（S9/S10/S17），C 面管的是重启、强停判定与快速启动资格，属于保活而不是投递。
+3. **因此"开了也不保证"是设计的一部分**。A 面之外的自启动判定仍可能拒绝，实验档默认关，开启依据应当是记录页出现对应命中日志，而不是"推送不通就全开"。
 
 ---
 
@@ -136,7 +158,7 @@ flowchart TD
 | S2 | OS3/OS4 | `com.miui.server.greeze.GreezeManagerService` | `isAllowBroadcast(int, String, int, String, String)` | 替换返回值 | `callee` 为 GMS 且 `action ∈ CN_DEFER_BROADCAST` → `true`；其余 `proceed` | 缺失 ERROR；arg 序：`callerUid, callerPkg, calleeUid, calleePkg, action` |
 | S4 | OS3/OS4 | `GreezeManagerService` | `triggerGMSLimitAction()` | 跳过方法体 | 直接返回 `null`，阻断息屏延迟消息（`what=10`）将 GMS 移出 Aurogon 白名单并触发快冻 | 缺失 INFO；✅ OS3/OS4 签名一致，由 `GreezeManagerService$12$1#run()` 在息屏触发 |
 | S5 | OS4 | `GreezeManagerService` | `updateGmsNetStatus(boolean)` | 改写参数 | 参数强制 `false`，关闭框架侧 GMS 网络限额 | 缺失跨代 DEBUG（✅ OS3 dump 实证无此方法） |
-| S7 | OS3/OS4 | `com.miui.server.greeze.DomesticPolicyManager` | `isRestrictNet(int)` | 替换返回值 | GMS uid → `false`；`greeze_net_release` 开且白名单包 → `false` | 缺失 INFO；极性 `true=限制`（`!mMessageApp.contains`），唯一调用点 `freezeUids` |
+| S7 | OS3/OS4 | `com.miui.server.greeze.DomesticPolicyManager` | `isRestrictNet(int)` | 替换返回值 | GMS uid → `false` | 缺失 INFO；极性 `true=限制`（`!mMessageApp.contains`），唯一调用点 `freezeUids` |
 | S8 | OS3/OS4 | `com.miui.server.greeze.power.ListAppsManager` | 构造器；字段 `mUseDataWhiteList` / `USE_DATA_WHITE_LIST` | 构造后置/集合修改 | 构造后将 GMS 加入 use-data 白名单，获得 `preCheckSystemApp` 的 `whiteapp` 豁免 | 字段缺失 ERROR；不再剪除 `SYSTEM_BLACK_LIST`（该表为充电免冻理由） |
 | S9 | OS3/OS4 | `BroadcastQueueModernStubImpl` | `checkApplicationAutoStart(BroadcastQueue, BroadcastRecord, ResolveInfo)` | 替换返回值 | `caller=GMS`（支持 `callingUid` 兜底）+ c2dm + 目标允许（支持 `activityInfo` 兜底）→ 入口返 `true` | 异常 ERROR + `proceed`；仅放行 GMS→c2dm |
 | S10 | OS3/OS4 | `GreezeManagerService` | `isRestrictReceiver(Intent, int, String, int, String)`、`isUidFrozen(int)`、`thawUidAsync(int, int, String)`、`tryDelayFreeze(int, long, boolean)`、`isJobRestrict(int)` | 替换返回值 + 显式调用 | c2dm 命中：记 10s 唤醒窗，先 `tryDelayFreeze(uid, 10000L, true)`，仅 `isUidFrozen` 为 true 时 `thawUidAsync`，再返 `false`；`isJobRestrict` 仅在 ROM 判 true 且 uid 处于 10s 窗内改答 `false` | 缺失 INFO/ERROR；`tryDelayFreeze` 内部取 `max` 不截断更长宽限；刻意不短接 `checkReceiverIfRestricted` |
@@ -151,8 +173,7 @@ flowchart TD
 | S21 | OS3/OS4 | `AlarmManagerServiceStubImpl` / `AlarmManagerServiceStub` | `checkAlarmIsAllowedSend(Context, Alarm)`、`alignAlarmLocked(Alarm)`、`adjustAlarmLocked(Alarm)`、`isExemptFromSsru(Alarm)` | 方法前/后置替换 | GMS/GSF uid：投递与 SSRU 判 `false` 时改答 `true`；`align` 入口返 `false`；`adjust` 清零 `POWER_PENDING_POLICY_INDEX`（`setPolicyElapsed`）并透传真实变更结果以触发重调度，同时 `deoptimize` 私有调用者 `proxyAlarm`/`-$$Nest$madjustAlarmLocked` | 缺失 INFO / 跨代 DEBUG；✅ OS3/OS4 签名一致，国行 `ADJUST_WHITE_LIST` 不含 GMS；`setPolicyElapsed` 不可用时安全回退返 `false` |
 | S22 | OS4（OS3 待验证） | `AmlMiuiThirdPartScorer` | `notifyScoreAndIsUsable()`；字段 `mLegacyIntScore` | 方法前后置/字段 | 弱 WiFi 开关开且 `50 > score ≥ floor`：临时置 `51`，调用后还原 | 解析失败跨代 DEBUG；位于 `miui-wifi-service.jar`，异步重试解析 |
 | S23 | OS3 | `SmartPowerService` / `SmartPowerPolicyManager` | `shouldInterceptBroadcast(ProcessRecord, BroadcastRecord)`、`shouldInterceptService(Intent, CallerInfo, ServiceInfo)` | 替换返回值 | 开关开 + GMS+c2dm/白名单 → `false` | OS4 跨代 DEBUG（OS4 无此拦截层） |
-| S24 | OS3/OS4 | `AutoStartManagerServiceStubImpl` | `isAllowStartService`（3 参 / 4 参重载） | 方法后置/替换 | 先 `proceed()`；仅 ROM 判 `false` 且 `autostart_service_release` 开 + 白名单包 → `true` | 缺失跨代 DEBUG；实为 bind/Job/重启门，先 `proceed()` 保留弹幕门与 `10008` 记账 |
-| S25 | OS3/OS4 | `ProcessManagerService` | `isAllowAutoStart(String, int)` | 方法后置/替换 | 先 `proceed()`；仅 ROM 判 `false` 且 `autostart_process_release` 开 + 白名单包 → `true` | 缺失 INFO；覆盖进程重启/预加载（非 c2dm 冷启动） |
+| S24 | OS3/OS4 | `AutoStartManagerServiceStubImpl` | `isAllowStartService`（3 参 / 4 参重载） | 方法后置/替换 | 先 `proceed()`；仅 ROM 判 `false` 且 `autostart_service_release` 开 + 白名单包 → `true` | 缺失跨代 DEBUG；实为 bind/Job 门，3 参还有账户同步、同步适配器、安全中心查询三个读取者（§3.1 B）。先 `proceed()` 只保住弹幕门与 `10008` 记账的副作用，返回值无法归因——服务解析、弹幕门、`10008` 任一路否决都会被改答，**包括用户在管家手动关闭的自启动档** |
 | S30 | OS3/OS4 | `GreezeManagerService` | `isAllowWakeUpList(int)` | 替换返回值 | GMS uid → `true`，防止缓存/冻结态 partial wakelock 被禁 | 缺失 INFO；每次 app partial wakelock 均会查询 |
 | S32 | OS3/OS4 | `com.android.server.power.PowerManagerServiceImpl` | `isWakelockDisabledByPolicy(WakeLock)`、`setUidPartialWakeLockDisabledState(int, String, boolean)`、`setUidPartialWakeLockDisabledState(int, String, boolean, String)` | 方法后置/前置替换 | `isWakelockDisabledByPolicy` 先 `proceed()`，仅 ROM 判 `true` 且 `PARTIAL_WAKE_LOCK` 全部 `getRealOwners` 均为 GMS 时改答 `false`；`setUidPartialWakeLockDisabledState` 仅忽略 GMS 的 `disabled=true` 请求（不翻转为 `false`） | 缺失 INFO；OS4 `PowerKeeperPolicy#isWakelockDisabledByPolicy` 仅由前者调用故不重复挂钩 |
 
@@ -186,8 +207,7 @@ flowchart TD
 | `sleep_keepalive` / `sleep_keepalive_data` | 关 | P19 / P20 | 睡眠进入时不关 WiFi / 移动数据（设备级耗电） |
 | `wechat_doze_keepout` | 关 | P18 | 阻止系统将微信写回 AOSP 未优化名单（需先手动设优化） |
 | `wifi_weak_signal_switch_relaxed` / `wifi_weak_signal_floor` | 关 / 45 | S22 | 评分处于 `[floor, 50)` 时临时 clamp 至 `51`（可选 `45/40/35/30`） |
-| `greeze_net_release` | 关 | S7 | 白名单应用冻结期间保持联网 |
-| `autostart_service_release` / `autostart_process_release` | 关 | S24 / S25 | 放行服务绑定门 / 进程重启门（仅改写 ROM 的拒绝） |
+| `autostart_service_release` | 关 | S24 | 放行服务绑定门：仅对已勾选应用、仅改写 ROM 的拒绝，会覆盖管家处已关闭的自启动档；**不等于 AOSP 等价**（见 §3 口径）。`autostart_process_release` 已退役（§6.2） |
 | `smartpower_release` | 关 | S23 | OS3 SmartPower 广播/服务拦截放行 |
 | `auto_check_new_apps` | 关 | `AllowlistGate` | 按 `allowlist ∪ (scan − baseline)` 自动放行新装 FCM 应用 |
 
@@ -222,7 +242,7 @@ flowchart TD
 - **一次性哨兵**：4.4.0 起已撤除 30min 周期计数与 `TrafficProbe`，改为每进程一次的哨兵行——**无声即该分支在本次启动未被 ROM 走到**：
   - `isRestrictReceiver: c2dm allowed for callee=…`（S10 放行真实推送）
   - `checkApplicationAutoStart: c2dm allowed …`（S9 冷启动放行）
-  - `autostart gate: re-allowed … after the ROM denied …`（S24 / S25 真正改答了拒绝）
+  - `autostart gate: re-allowed <pkg> (action=…, component=…, 3-arg|4-arg) after the ROM denied the service start`（S24 真正改答了拒绝）。按**包 × 入口**去重：同一入参只打一次，不同入口各打一次，因此 `action` / `component` 能区分这次命中到底走的是 FCM 消息服务绑定（`MESSAGING_EVENT`）、Job 判定（`JobService` 组件）还是账户同步 / 同步适配器。沉默只代表"该入口没被 ROM 拒绝过"，不代表钩子没生效
   - `no-restrict chain: isNoRestrictApp(GMS) answered true` / `Removed GMS from NoNetworkBlackUids`（S12 / S15 承重）
   - `sleep-mode sentinel: legacy path FIRED`（S16 旧代睡眠链被走到；OS4 上应静默）
 
@@ -299,8 +319,10 @@ adb shell am broadcast -a io.github.iamqwert.hypergreeze.ALLOWLIST_CHANGED  # �
 | **Domestic 强切 International 策略** | 否决 | `setCnModel` 影响整机地区模式，且 `onDeviceProvisionedChanged` 会打回；S7 已达成目标。 |
 | **`isRestrictBackgroundAction`（W2）** | 证伪（不做） | `services.jar` 四处调用全部丢弃返回值，结构上不是拒绝门而是解冻决策。 |
 | **放宽广播放行 action 集合（W9）** | 否决 | `MESSAGING_EVENT` 不在 GMS 发出；`INSTANCE_ID_EVENT` 仅 GMS 内部发；`RECEIVE_DIRECT_BOOT` 在 `RUNNING_LOCKED` 无第三方接收者。 |
-| **自启动三档中的 `canRestartServiceLocked`（S26）与 `AppOpsManager` 根门（S28）** | 2026-10-31 删除 | `restart DENIED` 不影响投递；不再拦截 `10008` 根查询，仅保留 S24（服务绑定门）与 S25（进程重启门）。 |
+| **自启动三档中的 `canRestartServiceLocked`（S26）与 `AppOpsManager` 根门（S28）** | 2026-10-31 删除 | 两条理由。① `restart DENIED` 不影响投递：该方法体（OS4 dex 实测）是 `isTestSuitSpecialIgnore` → 服务类白名单 → **`10008` 的 `checkOpNoThrow` / `noteOpNoThrow`** → `checkCtsProcess`，读的就是自启动开关本身，没有别的策略维度；调用边只有 `ActiveServiceManagementImpl#canRestartServiceLocked` / `signalStopProcessesLocked`（3 参重载仅以 `component=null, z=false` 转发 5 参），落在"已启动服务的重启"上，而 c2dm 投递走 A 面广播。② 正因为它等价于"打开手机管家自启动"，与 S28 根门同义，均越出模块"不写 AppOp、不动 ROM 名单"的边界。现只保留 S24（服务绑定门）；S25 当时保留，后于 2026-12-08 退役，见下表。 |
 | **`P8 / P10 / P11 / P13 / P15 / P21`** | 2026-10-30 删除 | P8 由 S5 承担；P10/P11 唯一出口为 P9；P13 在本机 doze 白名单恒 no-op；P15 命中实例 setter 无效；P21 降级分支结构性不可达且增加 `Settings$Secure` 全量开销。 |
 | **`/proc/net/tcp` 扫描 & `TrafficProbe`（S29）** | 2026-10-30 删除 | SELinux Enforcing 不可读且无法识别静默 DROP；GcmService dump 信息严格更完整。 |
 | **充电条件睡眠子开关 & `wechat_battery_shield`** | 已删除 | 充电夜不构成有效区分且 fail-closed 会丢保活；微信省电策略升格熔断只发生一次，改由 P18 守 AOSP doze 名单。 |
 | **扩展 P4 重连触发面（亮屏 / 投递前）** | 否决 | P4 会令 GMS 主动拆掉当前 MCS，属破坏性动作，仅在确有假死风险（睡眠退出/补写名单）时使用。 |
+| **实验「保持应用冻结期联网」（`greeze_net_release`）** | 2026-12-08 删除 | S7 的白名单分支只跳过 `closeSocketForAurogon` + 防火墙，但 `freezeUids` 只在 `needMonitorNet`（即 `mMessageApp`）时调 `monitorNet` 登记内核关注 uid，未登记者收包不会 `reportNet`、也不会 `thawUid("packet")`。因此该开关买不到"冻结期收包唤醒"，只剩"解冻后少一次重连"这一边际收益；主流 IM 本就在 `mMessageApp` 中（重复），FCM 应用由 S7 的 GMS 分支无条件覆盖（无关），quick/LM 冻结路径又完全不经过 `isRestrictNet`。真机印证：LM 冻结在 20:48:47 冻掉小红书时该开关无法阻止，进程被冻后音频即断。 |
+| **实验「进程重启门」（S25，`ProcessManagerService#isAllowAutoStart`）** | 2026-12-08 删除 | `isAllowAutoStart` 实体只是 `checkOpNoThrow(10008)`，c2dm 冷启动走广播路径（S9/S10/S17），不经过它。实测 10 条调用边，改答 `true` 的后果超出"放行一次启动"：`ProcessStarter#isAllowRestartProcessLock` 直接跳到放行出口，跳过 7 项后续判定（含相机场景拦截、频繁死亡限流）；`ProcessManagerService#isForceStopEnable` 会把勾选应用判成**不可强停**（与 S20 效果重叠）；`ProcessPolicy#isFastBootEnable` 是**授予**快速启动资格，而非解除否决。三项都与投递无关；预加载又是直读 10008 的独立链路（§3.1 F）。方法级钩子无法只对部分调用者生效，故撤除而非缩小。 |

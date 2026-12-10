@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -338,8 +339,13 @@ fun MiuixHomeShell(
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
             val backdrop = if (!useGlassRail) rememberMiuixSurfaceBackdrop(blurActive) else null
+            // Same bottom safe area the library bar pads itself with since 0.9.5-rc06:
+            // navigation bars, display cutout and caption bar, then its 24dp floor.
             val insetDp = with(density) {
-                WindowInsets.navigationBars.getBottom(this).toDp()
+                val navigationBar = WindowInsets.navigationBars.getBottom(this)
+                val displayCutout = WindowInsets.displayCutout.getBottom(this)
+                val captionBar = WindowInsets.captionBar.getBottom(this)
+                maxOf(navigationBar, displayCutout, captionBar).toDp()
             }
             val clearance = if (useGlassRail) {
                 0.dp

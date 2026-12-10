@@ -50,7 +50,7 @@ See the [User Guide (HELP_EN.md)](HELP_EN.md) for detailed configuration and tro
 | **Always-on GMS protection** | Keeps GMS in the no-restrict list, sets its battery saver policy to Unrestricted, skips fast freeze, and lets reconnect broadcasts/alarms through     |
 | **Records & diagnostics**    | View live FCM status and six event categories without root or shell; export a full diagnostic report (including hook-install summary) in one tap      |
 | **Everyday options**         | Sleep-mode Wi-Fi / mobile data keep-alive, block resetting WeChat to battery-unoptimized, config backup/restore, theme settings, hide launcher icon   |
-| **Experimental switches**    | All off by default, take effect immediately: allow app starts, stay connected on weak Wi-Fi, keep network while frozen, Smart Power bypass (OS3 only) |
+| **Experimental switches**    | All off by default, take effect immediately: allow app starts, stay connected on weak Wi-Fi, Smart Power bypass (OS3 only) |
 | **Privacy & permissions**    | `INTERNET` is used solely to check for updates                                                                                                        |
 
 ---

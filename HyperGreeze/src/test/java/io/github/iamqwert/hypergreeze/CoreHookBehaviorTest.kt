@@ -154,19 +154,17 @@ class CoreHookBehaviorTest {
     }
 
     @Test
-    fun domesticRestrictNetPolarityProtectsGmsAndRespectsExperimentSwitch() {
+    fun domesticRestrictNetPolarityProtectsGms() {
         val fw = FakeXposedFramework()
         val loader = MapClassLoader(
             mapOf("com.miui.server.greeze.DomesticPolicyManager" to FakeDomesticPolicyManager::class.java)
         )
-        var netRelease = false
         val env = fw.env(
             classLoader = loader,
             gmsUid = gmsUid,
-            isGmsUid = isGms,
-            allowlistPackageForUid = { uid -> if (uid == otherUid) "com.example.chat" else null }
+            isGmsUid = isGms
         )
-        GreezeHooks.hookDomesticPolicyManager(env) { netRelease }
+        GreezeHooks.hookDomesticPolicyManager(env)
 
         val method = FakeDomesticPolicyManager::class.java.getDeclaredMethod("isRestrictNet", Int::class.javaPrimitiveType)
         val hook = fw.hooks.getValue(method)
@@ -176,16 +174,10 @@ class CoreHookBehaviorTest {
         assertEquals(false, hook.intercept(gmsChain))
         assertEquals(0, gmsChain.proceedCount)
 
-        // Allowlisted app with experiment OFF -> proceeds to ROM.
-        val offChain = FakeChain(method, FakeDomesticPolicyManager(), true, otherUid)
-        assertEquals(true, hook.intercept(offChain))
-        assertEquals(1, offChain.proceedCount)
-
-        // Allowlisted app with experiment ON -> returns false.
-        netRelease = true
-        val onChain = FakeChain(method, FakeDomesticPolicyManager(), true, otherUid)
-        assertEquals(false, hook.intercept(onChain))
-        assertEquals(0, onChain.proceedCount)
+        // Every other uid proceeds to the ROM unchanged.
+        val otherChain = FakeChain(method, FakeDomesticPolicyManager(), true, otherUid)
+        assertEquals(true, hook.intercept(otherChain))
+        assertEquals(1, otherChain.proceedCount)
     }
 
     // ---------- GreezeHooks: ListAppsManager static vs instance field ----------
