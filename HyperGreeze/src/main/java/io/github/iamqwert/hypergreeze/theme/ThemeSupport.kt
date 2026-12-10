@@ -43,6 +43,16 @@ object ThemeSupport {
         // Sync the Compose-visible appearance state with disk before any
         // composable reads it — see [AppearanceState].
         AppearanceState.hydrate(activity)
+        // Same rule as [reapplyWindow] below: under a Miuix-dressed look the
+        // window background belongs to MiuixStyleTheme's side effect, which
+        // paints Miuix's own surface. Painting the M3 engine's page colour here
+        // would hand the cold start a pink-tinted band until the first frame
+        // repaints it; leaving the theme's static page colour (what the splash
+        // already wears) keeps the launch frame consistent instead. The bar-icon
+        // appearance still comes out right: the night theme declares
+        // `windowLightStatusBar=false`, and `attach` rewrites uiMode before the
+        // theme resolves.
+        if (UiStyle.of(ThemePrefs.uiStyle(activity)).isMiuixBased) return
         val palette = try {
             ThemeEngine.palette(activity)
         } catch (ignored: Throwable) {

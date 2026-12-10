@@ -19,7 +19,6 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -52,21 +51,6 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
  * 界面风格 re-skins in place exactly as changing a colour does: no window rebuild,
  * no jump.
  */
-/**
- * The Miuix look's **light-mode** primary, published apart from the active
- * palette.
- *
- * HyperOS does not mute a floating-action plate when the theme turns dark —
- * the FAB's blue is one colour all day — but the palette the active
- * [MiuixTheme] hands out in the dark is the dark one, so a surface that keeps
- * its light dress cannot read its colour from `MiuixTheme.colorScheme` without
- * shifting shade at dusk. [MiuixStyleTheme] derives the light palette's primary
- * for exactly one consumer and provides it here; the fallback is the library's
- * own light primary, so a @Preview with no prefs behind it still renders the
- * plate the look defaults to.
- */
-val LocalMiuixLightPrimary = staticCompositionLocalOf { Color(0xFF3482FF) }
-
 @Composable
 fun HyperGreezeTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -296,30 +280,13 @@ private fun MiuixStyleTheme(style: UiStyle, content: @Composable () -> Unit) {
         paletteStyle = miuixPaletteStyle(variant)
     )
 
-    // The light anchor: this look's own colour derivation run once more with
-    // the light mode forced. The active palette cannot serve surfaces that
-    // keep their light dress in the dark (the FAB plate — see
-    // [LocalMiuixLightPrimary]), and there is no shortcut: the light primary
-    // is a product of keyColor, spec and style, so it is derived, not stored.
-    // Same inputs, same derivation, one mode pinned — and the anchor is a
-    // colour source, never mounted as a theme.
-    val lightAnchor = ThemeController(
-        colorSchemeMode = if (monet) ColorSchemeMode.MonetLight else ColorSchemeMode.Light,
-        isDark = false,
-        keyColor = keyColor,
-        colorSpec = if (spec == ThemePrefs.SPEC_2025) {
-            ThemeColorSpec.Spec2025
-        } else {
-            ThemeColorSpec.Spec2021
-        },
-        paletteStyle = miuixPaletteStyle(variant)
-    )
-
     MiuixTheme(controller = controller) {
         val colors = MiuixTheme.colorScheme
         // Which ramp the surfaces are dressed in follows 颜色规格 as well — hidden,
-        // but read, for the reason argued above.
-        val expressive = spec == ThemePrefs.SPEC_2025
+        // but read, for the reason argued above. Spec 2026 counts as expressive,
+        // exactly as it does in the Material branch: only its colour layer (CMF)
+        // is Material-only.
+        val expressive = spec == ThemePrefs.SPEC_2025 || spec == ThemePrefs.SPEC_2026
         // Both Material bridges are rebuilt whenever this scope runs, and that is
         // deliberate. Miuix's `Colors` is a singleton whose roles mutate in place
         // (state-backed fields, updated by updateColorsFrom), so its object
@@ -377,7 +344,6 @@ private fun MiuixStyleTheme(style: UiStyle, content: @Composable () -> Unit) {
                 // hover and focus alpha tokens), so the press feedback stays
                 // identical to Miuix's own spring-dimmed overlay.
                 LocalIndication provides miuixIndication,
-                LocalMiuixLightPrimary provides lightAnchor.lightColors.primary,
                 LocalAppShapes provides appShapes,
                 LocalAppSurfaces provides appSurfaces,
                 LocalUiStyle provides style
