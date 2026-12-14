@@ -240,7 +240,7 @@ flowchart TD
   HyperGreeze active in com.miui.powerkeeper: <N> hook(s) installed, <M> target(s) absent on this ROM, <K> cross-generation (expected)
   ```
 - **一次性哨兵**：4.4.0 起已撤除 30min 周期计数与 `TrafficProbe`，改为每进程一次的哨兵行——**无声即该分支在本次启动未被 ROM 走到**：
-  - `isRestrictReceiver: c2dm allowed for callee=…`（S10 放行真实推送）
+  - `isRestrictReceiver: c2dm allowed for callee=… (…, matchedBy=…, s17Flag=…)`（S10 放行真实推送；`s17Flag` 是同一 `Intent` 上 `FLAG_INCLUDE_STOPPED_PACKAGES` 的瞬时值，仅用于观察 S17 是否在这条广播上跑过，不参与放行判定。`false` 可能是 S17 未装/未跑、Intent 无显式包名，或 GMS 自行设过该位）
   - `checkApplicationAutoStart: c2dm allowed …`（S9 冷启动放行）
   - `autostart gate: re-allowed <pkg> (action=…, component=…, 3-arg|4-arg) after the ROM denied the service start`（S24 真正改答了拒绝）。按**包 × 入口**去重：同一入参只打一次，不同入口各打一次，因此 `action` / `component` 能区分这次命中到底走的是 FCM 消息服务绑定（`MESSAGING_EVENT`）、Job 判定（`JobService` 组件）还是账户同步 / 同步适配器。沉默只代表"该入口没被 ROM 拒绝过"，不代表钩子没生效
   - `no-restrict chain: isNoRestrictApp(GMS) answered true` / `Removed GMS from NoNetworkBlackUids`（S12 / S15 承重）

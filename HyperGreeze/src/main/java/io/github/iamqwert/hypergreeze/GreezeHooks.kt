@@ -802,7 +802,8 @@ internal object GreezeHooks {
                                 Log.INFO, HookerSupport.TAG,
                                 "isRestrictReceiver: c2dm allowed for callee=$calleePackage " +
                                     "(callerUid=$callerUid, callerPkg=$callerPackage, " +
-                                    "matchedBy=${if (callerPkgIsGms) "callerPkg" else "callerUid"})"
+                                    "matchedBy=${if (callerPkgIsGms) "callerPkg" else "callerUid"}, " +
+                                    "s17Flag=${(intent.flags and Intent.FLAG_INCLUDE_STOPPED_PACKAGES) != 0})"
                             )
                         }
                         if (powerStrategyModeField != null &&
