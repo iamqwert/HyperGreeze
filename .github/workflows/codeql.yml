@@ -1,4 +1,4 @@
-# CodeQL —— 高级设置（advanced setup），Java/Kotlin 用显式构建步骤。
+# CodeQL —— 高级设置（advanced setup）。java-kotlin 原本用显式手动构建（见下方 workaround）。
 #
 # 为什么不能用默认设置（default setup）：
 #   仓库含 Kotlin 代码（HyperGreeze/.../UnsafeUtils.kt）。CodeQL 对 Kotlin 只支持
@@ -7,6 +7,12 @@
 #   GradleException（防止用公开 debug 密钥签出「正式包」，见 HyperGreeze/build.gradle 的
 #   签名守护），干净 runner 上没有 local.properties —— autobuild 必然失败。
 #   这里改为手动构建，只编 debug 变体：不触碰签名守护，也不需要任何密钥。
+#
+# ⚠ 当前仅分析 actions 语言（临时 workaround，见 issue #86）：
+#   CodeQL 2.27.x 拒绝 Kotlin 2.5.0 ——
+#   "Kotlin version 2.5.0 is too recent. CodeQL currently supports versions below 2.4.30"。
+#   因此 java-kotlin 矩阵条目及其 JDK / Gradle / 手动构建步骤被暂时移除；
+#   CodeQL 支持 Kotlin 2.5.0 后，按 issue #86 的步骤恢复（含上面「手动构建 debug 变体」的约定）。
 #
 # 注意：本仓库当前启用的是「默认设置」，它会禁用仓库中的 CodeQL 工作流文件并阻止其结果上传。
 #   启用本工作流前，请先到 Settings → Advanced Security → CodeQL analysis → ⋯ →
@@ -46,8 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - language: java-kotlin
-            build-mode: manual
+          # java-kotlin（build-mode: manual）待 CodeQL 支持 Kotlin 2.5.0 后加回，见 issue #86
           - language: actions
             build-mode: none
 
@@ -55,30 +60,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21
-        if: matrix.language == 'java-kotlin'
-        uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        if: matrix.language == 'java-kotlin'
-        uses: gradle/actions/setup-gradle@v6
-
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
-
-      # Kotlin 不支持 build-mode: none，必须真正编译一次供 CodeQL 抽取。
-      # 只编 debug：不涉及 release 签名，GitHub runner 上无需配置任何密钥。
-      # （若希望分析 R8 混淆后的产物，可改为
-      #   ./gradlew --no-daemon -PallowDebugSignedRelease :HyperGreeze:assembleRelease）
-      - name: Build (manual)
-        if: matrix.language == 'java-kotlin'
-        run: ./gradlew --no-daemon :HyperGreeze:assembleDebug
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
