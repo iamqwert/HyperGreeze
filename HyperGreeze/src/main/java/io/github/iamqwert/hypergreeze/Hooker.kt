@@ -157,9 +157,6 @@ class Hooker : XposedModule() {
             Group("hook", "BroadcastQueueModernStubImpl") {
                 GreezeHooks.hookBroadcastQueueModernStubImpl(env)
             },
-            Group("hook", "SmartPower intercept") {
-                SmartPowerHooks.hookSmartPowerIntercept(env, ::isSmartPowerReleaseEnabled)
-            },
             Group("hook", "ProcessPolicy") {
                 GreezeHooks.hookProcessPolicy(env)
             },
@@ -179,12 +176,6 @@ class Hooker : XposedModule() {
             },
             Group("hook", "ProcessCleanerBase") {
                 ProcessCleanerHooks.hookProcessCleanerBase(env)
-            },
-            Group("hook", "autostart gate") {
-                AutostartGate.hookAutostartGate(
-                    env,
-                    ::isAutostartServiceReleaseEnabled
-                )
             },
             Group("hook", "alarm gate") {
                 AlarmGate.hookAlarmGate(env)
@@ -404,17 +395,6 @@ class Hooker : XposedModule() {
     private companion object {
         private const val GMS_APP_ID_TTL_MS = 60_000L
     }
-
-    /**
-     * Experiment switch: release OS3 SmartPower intercepts for checked apps.
-     * Served from [AllowlistGate]'s broadcast-refreshed snapshot (fail-closed
-     * default off). On OS4 the hooks never install (targets absent).
-     */
-    private fun isSmartPowerReleaseEnabled(): Boolean =
-        AllowlistGate.isSmartPowerReleaseEnabled(this)
-
-    private fun isAutostartServiceReleaseEnabled(): Boolean =
-        AllowlistGate.isAutostartServiceReleaseEnabled(this)
 
     /**
      * The allowlisted package a uid belongs to, if any.

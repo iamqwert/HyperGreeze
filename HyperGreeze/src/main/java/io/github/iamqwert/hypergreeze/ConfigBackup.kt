@@ -6,7 +6,6 @@ import io.github.iamqwert.hypergreeze.mcu.Scheme
 import io.github.iamqwert.hypergreeze.theme.AppearanceState
 import io.github.iamqwert.hypergreeze.theme.ThemeEngine
 import io.github.iamqwert.hypergreeze.theme.ThemePrefs
-import io.github.iamqwert.hypergreeze.ui.isOs3Generation
 import java.util.Locale
 
 /**
@@ -385,21 +384,6 @@ internal object ConfigBackup {
                 Prefs::readLocalWifiWeakSignalFloor,
                 valid = { Prefs.isValidWeakSignalFloor(it) }
             ) { c, floor -> Prefs.writeWifiWeakSignalFloor(c, remote, floor) },
-            toggle(
-                "Experiments",
-                Prefs.KEY_AUTOSTART_SERVICE_RELEASE,
-                Prefs::readLocalAutostartServiceRelease
-            ) { c, on -> Prefs.writeAutostartServiceRelease(c, remote, on) },
-            toggle(
-                "Experiments",
-                Prefs.KEY_SMARTPOWER_RELEASE,
-                Prefs::readLocalSmartPowerRelease,
-                // OS3-only: the interception targets are absent on OS4, where the
-                // settings page hides this row. Keeping it out of the file means
-                // an OS3 backup cannot leave an invisible `true` behind on an
-                // OS4 device — a value the user could not see or turn off.
-                available = { isOs3Generation() }
-            ) { c, on -> Prefs.writeSmartPowerRelease(c, remote, on) },
 
             toggle(
                 "Debugging",

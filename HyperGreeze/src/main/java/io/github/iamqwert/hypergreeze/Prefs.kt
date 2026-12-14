@@ -48,9 +48,9 @@ import java.util.concurrent.Executors
  * The remaining pair is `wifi_weak_signal_relaxed` ⊃ `wifi_weak_signal_floor`.
  * `wake_write_autostart` used to be the sub-switch of `wake_autostart_relaxed`
  * and later a switch of its own; it is retired now (see [RETIRED_CONFIG_KEYS])
- * and the experiment screen carries a plain entry into 手机管家's autostart
- * management instead, with the boot-time migration backfilling the ops older
- * builds left half-written. `wake_stopped_packages` is gone for the same
+ * and the settings page carries a plain entry into 手机管家's autostart
+ * management in a 自启动 section of its own, with the boot-time migration
+ * backfilling the ops older builds left half-written. `wake_stopped_packages` is gone for the same
  * reason: the flag it added to a broadcast is the same flag the shipped hop
  * adds for the GMS→c2dm call, so
  * what it reached beyond that hop was never an FCM broadcast at all. It keeps a
@@ -122,7 +122,7 @@ object Prefs {
      * Default **off**, like every other experiment:
      * keeping a radio up all night defeats the power saving the user turned
      * sleep mode on for, and the effect is device-wide rather than scoped to
-     * the apps the module watches. It is opt-in on the experiment screen,
+     * the apps the module watches. It is opt-in on the settings page,
      * where the cost is spelled out.
      */
     const val KEY_SLEEP_KEEPALIVE = "sleep_keepalive"
@@ -241,30 +241,6 @@ object Prefs {
     const val WIFI_WEAK_SIGNAL_FLOOR_DEFAULT = 45
 
     /**
-     * Experiment: answer the MIUI **service-bind** autostart checkpoint for a
-     * checked app (`AutoStartManagerServiceStubImpl#isAllowStartService`, whose
-     * record is the same entry `MIUIOP 10008` gates at the root).
-     *
-     * The name says "start", but the 3-arg overload is read by four outside
-     * callers — `ActiveServiceManagementImpl#canBindService`,
-     * `AccountManagerServiceImpl#canBindService`, `SyncManagerStubImpl#canBindService`
-     * and `SecurityManagerService#isAllowStartService` — and the 4-arg shape by
-     * `JobServiceContextImpl#checkIfCancelJob`; `startServiceLocked` has no MIUI
-     * call edge, so this is not the `startService` gate. The hook sits on the
-     * method and cannot tell those callers apart, so all five are answered —
-     * see [AutostartGate].
-     *
-     * Nothing is written to the ROM's own state. The switch only exists while
-     * the module is loaded.
-     *
-     * Default **off**, like every other experiment.
-     */
-    const val KEY_AUTOSTART_SERVICE_RELEASE = "autostart_service_release"
-    /** UI-only: set while the mirror holds a service-rung change the module never saw. */
-    private const val KEY_AUTOSTART_SERVICE_RELEASE_PENDING_PUSH =
-        "autostart_service_release_pending_push"
-
-    /**
      * Remote + local: "show debug logs".
      *
      * Off — the default — the module's log goes quiet unless something is
@@ -328,24 +304,6 @@ object Prefs {
      * behaviour this app has always had at the edge.
      */
     const val KEY_PREDICTIVE_BACK = "predictive_back"
-
-    /**
-     * Remote + local: "Smart Power 拦截放行"（OS3 世代实验功能）。
-     *
-     * Read inside system_server by [SmartPowerHooks]: when on, a c2dm
-     * broadcast to a checked app (and the checked app's own service starts)
-     * is answered "not intercepted" instead of being dropped by the OS3
-     * SmartPower engine. The read happens on every qualifying decision, so
-     * flipping the switch lands on the next broadcast — no reboot. On OS4
-     * the target methods do not exist at all (verified against the live
-     * services.jar/miui-services.jar), so the hooks never install and this
-     * key is inert; the experiment screen hides the row there.
-     *
-     * Default **off**, like every other experiment.
-     */
-    const val KEY_SMARTPOWER_RELEASE = "smartpower_release"
-    /** UI-only: set while the mirror holds a smart-power change the module never saw. */
-    private const val KEY_SMARTPOWER_RELEASE_PENDING_PUSH = "smartpower_release_pending_push"
 
     /**
      * Remote + local: "auto-check newly installed FCM apps".
@@ -463,7 +421,7 @@ object Prefs {
 
     /**
      * Sleep-keepalive value as the UI last left it; the mirror is what the
-     * experiment screen shows.
+     * settings page shows.
      */
     @JvmStatic
     fun readLocalSleepKeepalive(context: Context): Boolean {
@@ -553,7 +511,7 @@ object Prefs {
 
     /**
      * WeChat-doze-keepout value as the UI last left it; the mirror is what the
-     * experiment screen shows.
+     * settings page shows.
      */
     @JvmStatic
     fun readLocalWechatDozeKeepout(context: Context): Boolean {
@@ -714,65 +672,6 @@ object Prefs {
         }
     }
 
-    /** Service-rung value as the UI last left it. */
-    @JvmStatic
-    fun readLocalAutostartServiceRelease(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_AUTOSTART_SERVICE_RELEASE, false)
-    }
-
-    /** Service-rung counterpart of [hasPendingPush]. */
-    @JvmStatic
-    fun hasPendingAutostartServiceReleasePush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(
-            KEY_AUTOSTART_SERVICE_RELEASE_PENDING_PUSH, false
-        )
-    }
-
-    @JvmStatic
-    fun writeAutostartServiceRelease(
-        context: Context,
-        remotePrefs: SharedPreferences?,
-        enabled: Boolean
-    ) {
-        writeAutostartRung(
-            context, remotePrefs,
-            KEY_AUTOSTART_SERVICE_RELEASE,
-            KEY_AUTOSTART_SERVICE_RELEASE_PENDING_PUSH,
-            enabled
-        )
-    }
-
-    /**
-     * Shared body of the autostart switch: mirror the value locally, push it
-     * into the remote group the hooks read, and keep the pending marker the
-     * next service bind repairs ([MainActivity]) — the shape every other
-     * experiment switch in this file uses.
-     */
-    private fun writeAutostartRung(
-        context: Context,
-        remotePrefs: SharedPreferences?,
-        key: String,
-        pendingKey: String,
-        enabled: Boolean
-    ) {
-        val app = appContext(context)
-        localPrefs(app).edit().putBoolean(key, enabled).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit().putBoolean(pendingKey, true).apply()
-            broadcastAllowlistChanged(app)
-            return
-        }
-        localPrefs(app).edit().putBoolean(pendingKey, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putBoolean(key, enabled).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit().putBoolean(pendingKey, true).apply()
-            }
-            broadcastAllowlistChanged(app)
-        }
-    }
-
     /** Debug-log switch value as the UI last left it. */
     @JvmStatic
     fun readLocalDebugLog(context: Context): Boolean {
@@ -881,53 +780,6 @@ object Prefs {
         localPrefs(appContext(context)).edit().putBoolean(KEY_PREDICTIVE_BACK, enabled).apply()
     }
 
-    /** Smart Power 放行开关在 UI 侧留下的最近值。 */
-    @JvmStatic
-    fun readLocalSmartPowerRelease(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_SMARTPOWER_RELEASE, false)
-    }
-
-    /** Smart-Power 放行开关的 [hasPendingPush] 对应物。 */
-    @JvmStatic
-    fun hasPendingSmartPowerReleasePush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_SMARTPOWER_RELEASE_PENDING_PUSH, false)
-    }
-
-    /**
-     * Write the Smart Power switch and make it live.
-     *
-     * Same shape as [writeDebugLog]: the write announces the ordinary
-     * reload broadcast, and the system_server-side hook reads the remote
-     * group on each qualifying decision, so the value takes effect on the
-     * next broadcast without a reboot.
-     */
-    @JvmStatic
-    fun writeSmartPowerRelease(
-        context: Context,
-        remotePrefs: SharedPreferences?,
-        enabled: Boolean
-    ) {
-        val app = appContext(context)
-        localPrefs(app).edit().putBoolean(KEY_SMARTPOWER_RELEASE, enabled).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit()
-                .putBoolean(KEY_SMARTPOWER_RELEASE_PENDING_PUSH, true).apply()
-            broadcastAllowlistChanged(app)
-            return
-        }
-        localPrefs(app).edit()
-            .putBoolean(KEY_SMARTPOWER_RELEASE_PENDING_PUSH, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putBoolean(KEY_SMARTPOWER_RELEASE, enabled).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit()
-                    .putBoolean(KEY_SMARTPOWER_RELEASE_PENDING_PUSH, true).apply()
-            }
-            broadcastAllowlistChanged(app)
-        }
-    }
-
     /** Auto-check switch value as the UI last left it. */
     @JvmStatic
     fun readLocalAutoCheckNew(context: Context): Boolean {
@@ -974,7 +826,7 @@ object Prefs {
      * present in the remote group.
      *
      * Callers pass the baseline to persist along with the new state: the scan
-     * taken at the moment the switch turns on (see the experiment screen), or
+     * taken at the moment the switch turns on (see the settings page), or
      * — on the way off — the baseline unchanged, since the materialized
      * allowlist now carries the state and the history must survive a later
      * re-enable.
@@ -1099,9 +951,18 @@ object Prefs {
      * two peer switches — one per ROM checkpoint — with no master above them.
      * Its value is dropped rather than copied into either new key: one old flag
      * covered two checkpoints, so there is no honest way to split it, and both
-     * new switches started off. The process-restart rung
-     * ([KEY_AUTOSTART_PROCESS_RELEASE]) is retired as well since 2026-12-08, so
-     * only the service-bind rung remains as a live key.
+     * new switches started off. The process-restart rung was retired on
+     * 2026-12-08, and the service-bind rung (`autostart_service_release`) on
+     * 2026-12-14: 目前没找到该开关能改善 FCM 推送的证据 — c2dm 冷启动走广播
+     * 路径（S9/S10/S17），这道 bind/Job 门不在这条路径上。No autostart rung
+     * remains a live key.
+     *
+     * `smartpower_release` was retired the same day (2026-12-14): OS4 never
+     * carried the two target methods, and on OS3 the broadcast side was a
+     * narrower copy of the c2dm conditions S9/S10 already answer — no GMS-uid
+     * or ResolveInfo fallback, and the mainline thaws the uid with a 10s
+     * anti-refreeze grace before delivery — while the service side ran after
+     * delivery and never had a hit sentinel. See FCM_HOOK_TECH_DOC.md §6.2.
      *
      * Add to this list when a switch is removed. There is no expiry: the entry
      * has to outlast every version that could still read the key.
@@ -1141,7 +1002,18 @@ object Prefs {
         // flipped the force-stop verdict and granted fast boot — see
         // FCM_HOOK_TECH_DOC.md §3.1 for why none of that is delivery.
         "autostart_process_release",
-        "autostart_process_release_pending_push"
+        "autostart_process_release_pending_push",
+        // Service-bind rung, retired 2026-12-14: 目前没找到该开关能改善 FCM 推送
+        // 的证据。它改答的是 bind / 账户同步 / Job 判定，而 c2dm 冷启动走广播
+        // 路径（S9/S10/S17），并不经过 `isAllowStartService`。
+        "autostart_service_release",
+        "autostart_service_release_pending_push",
+        // OS3 SmartPower 拦截放行, retired 2026-12-14: OS4 上两个目标方法不存在；
+        // OS3 上广播侧条件比主线 S9/S10 更窄（无 GMS uid 与 ResolveInfo 兜底），
+        // 且主线已先解冻并挂 10s 免再冻宽限；服务侧发生在投递之后。退役前也没有
+        // 任何命中哨兵，无法证明它曾改答过判定。
+        "smartpower_release",
+        "smartpower_release_pending_push"
     )
 
     /**

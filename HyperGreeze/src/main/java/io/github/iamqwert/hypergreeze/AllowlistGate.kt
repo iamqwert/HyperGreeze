@@ -73,12 +73,6 @@ internal object AllowlistGate {
     // WiFi scorer). All default fail-closed (disabled / narrowest floor).
 
     @Volatile
-    private var sSmartPowerRelease = false
-
-    @Volatile
-    private var sAutostartServiceRelease = false
-
-    @Volatile
     private var sWifiWeakSignalSwitchRelaxed = false
 
     @Volatile
@@ -156,8 +150,6 @@ internal object AllowlistGate {
     }
 
     private fun loadExperimentSwitchSnapshots(prefs: SharedPreferences) {
-        sSmartPowerRelease = prefs.getBoolean(Prefs.KEY_SMARTPOWER_RELEASE, false)
-        sAutostartServiceRelease = prefs.getBoolean(Prefs.KEY_AUTOSTART_SERVICE_RELEASE, false)
         sWifiWeakSignalSwitchRelaxed =
             prefs.getBoolean(Prefs.KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED, false)
         sWifiWeakSignalFloor = Prefs.sanitizeWeakSignalFloor(
@@ -178,16 +170,6 @@ internal object AllowlistGate {
         ) {
             requestAllowlistReload(module)
         }
-    }
-
-    internal fun isSmartPowerReleaseEnabled(module: XposedInterface): Boolean {
-        maybeScheduleStaleConfigReload(module)
-        return sSmartPowerRelease
-    }
-
-    internal fun isAutostartServiceReleaseEnabled(module: XposedInterface): Boolean {
-        maybeScheduleStaleConfigReload(module)
-        return sAutostartServiceRelease
     }
 
     internal fun isWifiWeakSignalSwitchRelaxed(module: XposedInterface): Boolean {
