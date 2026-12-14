@@ -53,26 +53,24 @@ The **Records** tab reads GMS's own FCM diagnostics directly from the system pro
 
 ---
 
-## 4. Settings & Experimental Features
+## 4. Settings & Experimental Switches
 
 > Three lists are distinct throughout this guide: **this app's "FCM wake-up allowlist"**, the Security app's **"battery saver policy"**, and AOSP **"battery optimization"**.
 
 ### Everyday settings
 
-- **Sleep mode (Keep Wi-Fi / Keep mobile data)**: off by default. HyperOS cuts Wi-Fi and mobile data device-wide when sleep mode is entered or exited, without per-app control. Enable Wi-Fi or both if you need overnight push delivery (increases overnight battery use).
+- **Battery & Background → Keep Wi-Fi On at Night / Keep Mobile Data On at Night**: off by default. HyperOS cuts Wi-Fi and mobile data device-wide when sleep mode is entered or exited, without per-app control. Enable Wi-Fi or both if you need overnight push delivery (increases overnight battery use).
 - **Stop the system from putting WeChat back on the battery-unoptimized list**: HyperOS repeatedly resets WeChat to "Not optimized" on power-mode changes, bypassing the normal cached-process FCM path. Turn this switch on first, then tap **AOSP App Battery Usage** below to set WeChat to **Optimized** manually.
 - **Backup & restore**: export or import your allowlist and switch settings as a plain text file.
 - **Hide launcher icon**: once hidden, open the module from LSPosed Manager. When visible, long-press the icon for shortcuts (Settings, Help, FCM diagnostics).
 
-### Experimental features (Settings → Experiments & Debugging)
+### Experimental switches (settings-page sections)
 
-All switches are **off by default** and take effect immediately without rebooting or reloading:
+All switches are **off by default** and take effect immediately without rebooting or reloading. They now live in their own settings-page sections: **Battery & Background**, **Network Connection**, **Auto Check** and **Experiments & Debugging**:
 
 | Switch | What it does | Notes |
 | --- | --- | --- |
-| **Service-bind gate** | Re-answers "allowed" when the ROM denies a checked app at bind, account/sync-adapter bind, or Job verdicts | Only overrides the ROM's denial and writes no settings, but it **does override autostart you switched off in Security app**, and it is not an AOSP restore |
 | **Stay connected on weak Wi-Fi** | Reduces automatic switching to mobile data on weak Wi-Fi (thresholds: `45 / 40 / 35 / 30`) | Keeps you on poor Wi-Fi; **does not improve Wi-Fi quality** |
-| **Bypass Smart Power blocking** | Allows FCM broadcasts and messaging service starts | **HyperOS 3 only** (removed in HyperOS 4) |
 
 ---
 

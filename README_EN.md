@@ -49,8 +49,8 @@ See the [User Guide (HELP_EN.md)](HELP_EN.md) for detailed configuration and tro
 | **FCM wake-up allowlist**    | Lifts push restrictions only for selected apps                                                                                                        |
 | **Always-on GMS protection** | Keeps GMS in the no-restrict list, sets its battery saver policy to Unrestricted, skips fast freeze, and lets reconnect broadcasts/alarms through     |
 | **Records & diagnostics**    | View live FCM status and six event categories without root or shell; export a full diagnostic report (including hook-install summary) in one tap      |
-| **Everyday options**         | Sleep-mode Wi-Fi / mobile data keep-alive, block resetting WeChat to battery-unoptimized, config backup/restore, theme settings, hide launcher icon   |
-| **Experimental switches**    | All off by default, take effect immediately: allow app starts, stay connected on weak Wi-Fi, Smart Power bypass (OS3 only) |
+| **Everyday options**         | Battery & Background (overnight Wi-Fi / mobile data keep-alive, WeChat battery-optimization guard), config backup/restore, theme settings, hide launcher icon   |
+| **Experimental switches**    | All off by default, spread across the settings page's Battery & Background, Network Connection, Auto Check and Experiments & Debugging sections |
 | **Privacy & permissions**    | `INTERNET` is used solely to check for updates                                                                                                        |
 
 ---
@@ -68,7 +68,7 @@ Good to know before using:
 
 - **Unselected apps stay untouched**: unselected apps keep stock behavior and are force-stopped when swiped from Recents
 - **No keep-alive**: apps woken by push may be frozen or reclaimed afterward; this is normal and does not affect the next push
-- **Sleep mode is untouched by default**: HyperOS cuts networking device-wide during sleep; enable the Sleep mode options in Settings if you want overnight connectivity
+- **Sleep mode is untouched by default**: HyperOS cuts networking device-wide during sleep; enable "Keep Wi-Fi On at Night" or "Keep Mobile Data On at Night" under Battery & Background in Settings if you want overnight connectivity
 - **Proxies are outside module control**: if you use a VPN or proxy, set the `mtalk` domains to direct per [FCM's network configuration docs](https://firebase.google.com/docs/cloud-messaging/network-configuration) (see the [User Guide](HELP_EN.md))
 
 For hook details and ROM internals, see [Technical Docs (FCM_HOOK_TECH_DOC.md)](FCM_HOOK_TECH_DOC.md).

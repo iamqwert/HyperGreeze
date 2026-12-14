@@ -44,11 +44,6 @@
     {
       "host": "system_server",
       "verb": "hook",
-      "name": "SmartPower intercept"
-    },
-    {
-      "host": "system_server",
-      "verb": "hook",
       "name": "ProcessPolicy"
     },
     {
@@ -75,11 +70,6 @@
       "host": "system_server",
       "verb": "hook",
       "name": "ProcessCleanerBase"
-    },
-    {
-      "host": "system_server",
-      "verb": "hook",
-      "name": "autostart gate"
     },
     {
       "host": "system_server",
@@ -291,17 +281,6 @@
       "os4": true,
       "methods": [
         "notifyScoreAndIsUsable"
-      ]
-    },
-    {
-      "id": "S23",
-      "host": "system_server",
-      "generation": "OS3",
-      "os3": true,
-      "os4": false,
-      "methods": [
-        "shouldInterceptBroadcast",
-        "shouldInterceptService"
       ]
     },
     {
