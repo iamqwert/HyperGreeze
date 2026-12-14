@@ -380,8 +380,11 @@ private fun StatusHero(
     }
     val badgeShape = when {
         !expressive -> CircleShape
+        // 同族饼干形：激活是九瓣 Cookie9，未激活取瓣数更少的 Cookie6。
+        // 状态由容器色（primary/error）与图标承载，形状只负责两态同一种
+        // M3E 气质；原先的 Slanted 是平行四边形，与激活态毫无形状亲缘。
         active -> MaterialShapes.Cookie9Sided.toShape()
-        else -> MaterialShapes.Slanted.toShape()
+        else -> MaterialShapes.Cookie6Sided.toShape()
     }
     val ink = if (active) {
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -429,7 +432,7 @@ private fun StatusHero(
             ) {
                 Icon(
                     painter = painterResource(
-                        if (active) R.drawable.ic_status_enabled else R.drawable.ic_status_disabled
+                        if (active) R.drawable.ic_status_enabled else R.drawable.ic_status_not_active
                     ),
                     contentDescription = null,
                     tint = badgeInk,

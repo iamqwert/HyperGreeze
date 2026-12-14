@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols "cancel" (fill1, outlined family). Path data verbatim from
+     fonts.gstatic.com (Apache-2.0); the source canvas is 960x960 with a -960 y
+     origin, shifted down via the group.
+
+     激活卡片「未激活」专用：与 ic_status_enabled 的 check_circle 同轮廓
+     （实心圆盘），盘内是叉而不是勾，一眼读作「不可用 / 未激活」，不会像空心
+     圆环那样被看成「⭕ 正确」。
+     注意：列表行的未勾选态仍用 ic_status_disabled（radio_button_unchecked
+     的空心圆环），那是「未勾选」的语义，两枚图标不要合并。
+     -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="m336-280 144-144 144 144 56-56-144-144 144-144-56-56-144 144-144-144-56 56 144 144-144 144 56 56ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" />
+    </group>
+</vector>

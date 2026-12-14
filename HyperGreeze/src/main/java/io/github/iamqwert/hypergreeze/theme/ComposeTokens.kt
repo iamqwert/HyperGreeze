@@ -35,7 +35,9 @@
  *   involved any more.
  *   Where a Symbols glyph's fill1 form is itself a ring
  *   (`radio_button_unchecked`), that is the glyph — do not "fix" it into a
- *   disc.
+ *   disc. The one exception is the activation card's 未激活 badge: that is a
+ *   verdict, not a checkbox, and uses its own disc-with-cross
+ *   (`ic_status_not_active`, Symbols `cancel`) so it cannot read as "correct".
  * - Settings-shaped screens (Settings, Experiment, Privacy, Licenses) are laid
  *   out as **sectioned settings over a segmented list**, and a new one must
  *   follow the same structure rather than invent its own:
