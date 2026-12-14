@@ -10,7 +10,7 @@
   3. 睡眠相关一律写「进入或退出」睡眠模式，不要只写「进入」。
   4. powerkeeper 的中文正式名是「电量和性能」。
   5. 实验性开关默认全部关闭，且只描述功能，不附加「已开启／已关闭」这类状态描述。
-  6. 危险开关只放在实验性功能页（ExperimentScreen）。
+  6. 危险开关放在设置页各自分区（如「网络连接」），默认全关；独立实验页已删除（2026-12-14）。
 -->
 <resources>
     <string name="app_name">HyperGreeze</string>
@@ -43,12 +43,11 @@
     <string name="about_section_display">显示</string>
     <string name="about_section_theme">主题</string>
     <string name="about_section_backup">数据</string>
-    <string name="about_section_battery">电池优化</string>
+    <string name="about_section_battery">电池与后台</string>
     <string name="about_battery_aosp_usage">AOSP 应用电池使用情况</string>
     <string name="about_battery_aosp_usage_desc">管理应用后台的电池使用情况</string>
     <string name="about_battery_aosp_usage_missing">未找到应用电池使用情况页面，当前系统可能不适用</string>
     <string name="about_section_experiment_debug">实验与调试</string>
-    <string name="about_sub_experiment">实验性开关入口，默认不启用</string>
     <string name="about_sub_hide_icon_on">已隐藏，可从 LSPosed 打开</string>
     <string name="about_sub_hide_icon_off">已显示，点击后隐藏</string>
     <string name="dynamic_launcher_icon">桌面图标使用动态取色</string>
@@ -474,38 +473,28 @@
          帮助图标与「帮助」快捷方式都用浏览器打开 AboutDelegate.helpUrl。
          动了 Hooker 的行为时同步改 HELP.md，不要在这里补回帮助文案。 -->
 
-    <!-- 实验功能页：危险开关集中在此，主界面只留入口 -->
-    <string name="experiment">实验功能</string>
+    <!-- 实验性开关分散在设置页各区（电池与后台 / 网络连接 / 自动勾选 / 实验与调试），
+         默认全关；开关行为的说明只写在 HELP.md，不要在这里补帮助文案。 -->
     <string name="experiment_wechat_doze_keepout">禁止恢复微信电池未优化状态</string>
     <string name="experiment_wechat_doze_keepout_desc">需自行调整微信为电池优化</string>
 
-    <string name="experiment_section_network">网络</string>
+    <string name="experiment_section_network">网络连接</string>
     <string name="experiment_wifi_weak_signal_relaxed">弱 WiFi 信号下保持连接</string>
     <string name="experiment_wifi_weak_signal_relaxed_desc">减少 WiFi 与移动数据之间的频繁切换；此功能不改善 WiFi 质量</string>
     <string name="experiment_wifi_weak_signal_floor">调整 WiFi 弱信号标准</string>
     <string name="experiment_wifi_weak_signal_floor_desc">当 WiFi 质量评分低于所选数值时，仍按系统默认策略切换网络</string>
     <string name="experiment_wifi_weak_signal_floor_item">%1$d</string>
 
-    <string name="experiment_section_sleep">睡眠模式</string>
-    <string name="experiment_sleep_keepalive">保护 WiFi 不断网</string>
+    <!-- 睡眠模式两路保网开关，现位于设置页「电池与后台」区第 2、3 行 -->
+    <string name="experiment_sleep_keepalive">WiFi 夜间不断网</string>
     <string name="experiment_sleep_keepalive_desc">不断开 WiFi 以保持推送通畅</string>
-    <string name="experiment_sleep_keepalive_data">保护移动数据不断网</string>
+    <string name="experiment_sleep_keepalive_data">移动数据夜间不断网</string>
     <string name="experiment_sleep_keepalive_data_desc">不断开移动数据以确保推送通畅</string>
 
-    <!-- 自启动单列一节：一个 ROM 检查点 + 管家自启动管理入口（进程重启门已于 2026-12-08 退役） -->
-    <string name="experiment_section_autostart">自启动</string>
-    <string name="experiment_autostart_service_release">服务绑定门</string>
-    <string name="experiment_autostart_service_release_desc">已勾选应用在绑定服务、账户/同步适配器绑定或 Job 判定被自启动检查拒绝时，改答允许</string>
+    <!-- 「自启动管理」入口并入设置页「电池与后台」区，只跳转手机管家，不再单列一节 -->
     <string name="experiment_wake_autostart_write">自启动管理</string>
     <string name="experiment_wake_autostart_write_desc">查看与调整各应用的自启动开关</string>
-    <string name="experiment_autostart_empty_list">当前白名单为空，开关只作用于已勾选应用，请先配置白名单</string>
     <string name="experiment_autostart_entry_missing">未找到自启动管理页面，当前系统可能不适用</string>
-
-    <!-- Smart Power 单列一节：OS3 世代实验功能。OS4 已移除 SmartPower 的拦截
-         决策（真机 services.jar/miui-services.jar 验证），整节只在 OS3 上渲染 -->
-    <string name="experiment_section_smart_power">Smart Power</string>
-    <string name="experiment_smart_power_release">Smart Power 拦截放行</string>
-    <string name="experiment_smart_power_release_desc">放行应用 FCM 广播与消息服务启动</string>
 
     <!-- 「自动勾选新装应用」：开关与基线的语义见 Prefs.KEY_AUTO_CHECK_NEW /
          _BASELINE 与 AllowlistGate 的注释。 -->

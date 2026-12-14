@@ -20,7 +20,7 @@ import io.github.libxposed.api.XposedInterface
  * group is opened anyway — at both module entries, the allowlist reload
  * (which every config write reaches through the reload broadcast), and the
  * per-call reads the PowerKeeper-side hooks already do. A flip on the
- * experiment screen therefore lands without a reboot, on the next config
+ * settings page therefore lands without a reboot, on the next config
  * reload, and a process that never opens the remote prefs simply keeps its
  * last snapshot — which for a fresh process is the default (off), the same
  * value the hook would read anyway.

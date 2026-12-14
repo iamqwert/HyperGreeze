@@ -432,7 +432,7 @@ internal object SleepModeGate {
      * `Prefs.KEY_SLEEP_KEEPALIVE_DATA`. Both keys are read lazily at each cutoff
      * call, so a flip lands on the next sleep entry without a reboot, and
      * neither key gates the other — a night that keeps exactly one radio up is
-     * a configuration the user can ask for, which is why the experiment screen
+     * a configuration the user can ask for, which is why the settings page
      * draws the two switches as peers rather than as a master and a sub. Who
      * may actually use the restored network is still decided by Doze's per-uid
      * chain, which this hook leaves alone.

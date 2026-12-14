@@ -300,7 +300,7 @@ fun Modifier.listScrollEndHaptic(): Modifier = composed {
  * The library's [overScrollVertical] answers the drag itself (a damped
  * translation of the whole list, settled by a spring), so it has to be mounted
  * by hand on exactly the pages where "fits on one screen" is the normal case —
- * 模块页 and 实验页 here.
+ * 模块页 and 设置页 here.
  *
  * It is the effect *instead of* the factory, never beside it, which is why it
  * comes with a second half: the list must also be handed

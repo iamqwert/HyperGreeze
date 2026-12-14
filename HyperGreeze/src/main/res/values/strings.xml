@@ -8,7 +8,7 @@
   2. 钩子返回值是 ROM 的读取值，不是「请求」；值 = 1 表示 ROM 内建的「需保持可达」。
   3. 睡眠相关一律写「进入或退出」睡眠模式，不要只写「进入」。
   4. 实验性开关默认全部关闭，且只描述功能，不附加「已开启／已关闭」这类状态描述。
-  5. 危险开关只放在实验性功能页（ExperimentScreen）。
+  5. Risky switches live in their own settings-page sections (e.g. Network Connection), off by default; the standalone experiments page was removed (2026-12-14).
   6. 英文要求地道、符合母语者习惯，禁止逐字硬翻；UI 术语以 Android 官方表述为准。
 -->
 <resources>
@@ -43,12 +43,11 @@
     <string name="about_section_display">Display</string>
     <string name="about_section_theme">Theme</string>
     <string name="about_section_backup">Data</string>
-    <string name="about_section_battery">Battery Optimization</string>
+    <string name="about_section_battery">Battery &amp; Background</string>
     <string name="about_battery_aosp_usage">AOSP App Battery Usage</string>
     <string name="about_battery_aosp_usage_desc">Manage how apps use battery in the background</string>
     <string name="about_battery_aosp_usage_missing">Couldn\'t open the battery usage page; this system may not support it</string>
     <string name="about_section_experiment_debug">Experiments &amp; Debugging</string>
-    <string name="about_sub_experiment">Experimental toggles, off by default</string>
     <string name="about_sub_hide_icon_on">Hidden — open the app from LSPosed</string>
     <string name="about_sub_hide_icon_off">Visible — tap to hide</string>
     <string name="dynamic_launcher_icon">Dynamic Launcher Icon</string>
@@ -483,40 +482,33 @@
          帮助图标与「帮助」快捷方式都用浏览器打开 AboutDelegate.helpUrl。
          动了 Hooker 的行为时同步改 HELP.md，不要在这里补回帮助文案。 -->
 
-    <!-- 实验功能页：危险开关集中在此，主界面只留入口 -->
-    <string name="experiment">Experimental Features</string>
+    <!-- Experimental switches live in their own settings-page sections (Battery &
+         Background / Network Connection / Auto Check / Experiments & Debugging), all
+         off by default; behaviour notes belong to HELP.md only. -->
     <string name="experiment_wechat_doze_keepout">Keep WeChat Out of Battery Optimization</string>
     <string name="experiment_wechat_doze_keepout_desc">You\'ll need to set WeChat to \"Not optimized\" yourself</string>
 
-    <string name="experiment_section_network">Network</string>
+    <string name="experiment_section_network">Network Connection</string>
     <string name="experiment_wifi_weak_signal_relaxed">Stay Connected on Weak Wi-Fi</string>
     <string name="experiment_wifi_weak_signal_relaxed_desc">Reduces frequent switching between Wi-Fi and mobile data; this doesn\'t improve Wi-Fi quality itself</string>
     <string name="experiment_wifi_weak_signal_floor">Adjust the Weak Wi-Fi Threshold</string>
     <string name="experiment_wifi_weak_signal_floor_desc">When the Wi-Fi quality score drops below the chosen value, the system still switches networks under its default policy</string>
     <string name="experiment_wifi_weak_signal_floor_item">%1$d</string>
 
-    <string name="experiment_section_sleep">Sleep Mode</string>
-    <string name="experiment_sleep_keepalive">Keep Wi-Fi Connected</string>
+    <!-- Sleep-mode keepalive switches now sit in the settings page's Battery &
+         Background section (rows 2 and 3). -->
+    <string name="experiment_sleep_keepalive">Keep Wi-Fi On at Night</string>
     <string name="experiment_sleep_keepalive_desc">Keeps Wi-Fi on so push notifications keep coming through</string>
-    <string name="experiment_sleep_keepalive_data">Keep Mobile Data Connected</string>
+    <string name="experiment_sleep_keepalive_data">Keep Mobile Data On at Night</string>
     <string name="experiment_sleep_keepalive_data_desc">Keeps mobile data on so push notifications keep coming through</string>
 
-    <!-- A section of its own: one ROM checkpoint plus the manager entry (the restart gate was retired 2026-12-08) -->
-    <string name="experiment_section_autostart">Autostart</string>
-    <string name="experiment_autostart_service_release">Service Bind Gate</string>
-    <string name="experiment_autostart_service_release_desc">Denials at bind, account/sync-adapter bind, or job verdicts are re-answered as allowed for a checked app</string>
+    <!-- The manager entry now sits in the settings page's Battery & Background
+         section; it only opens Security app's autostart page. -->
     <string name="experiment_wake_autostart_write">Autostart Manager</string>
     <string name="experiment_wake_autostart_write_desc">Review and adjust each app\'s autostart switch</string>
-    <string name="experiment_autostart_empty_list">The allowlist is empty. These switches only affect the apps you\'ve selected — set up the allowlist first</string>
     <string name="experiment_autostart_entry_missing">Couldn\'t open the autostart manager; this system may not support it</string>
 
-    <!-- Smart Power 单列一节：OS3 世代实验功能。OS4 已移除 SmartPower 的拦截
-         决策（真机 services.jar/miui-services.jar 验证），整节只在 OS3 上渲染 -->
-    <string name="experiment_section_smart_power">Smart Power</string>
-    <string name="experiment_smart_power_release">Bypass Smart Power Blocking</string>
-    <string name="experiment_smart_power_release_desc">Allows the app\'s FCM broadcasts and messaging service to start</string>
-
-    <!-- 「自动勾选新装应用」在实验功能页的新增区：开关与基线的语义见
+    <!-- 「自动勾选新装应用」在设置页的新增区：开关与基线的语义见
          Prefs.KEY_AUTO_CHECK_NEW / _BASELINE 与 AllowlistGate 的注释。 -->
     <string name="experiment_section_auto_check">Auto Check</string>
     <string name="experiment_auto_check_new">Auto-check new FCM apps</string>

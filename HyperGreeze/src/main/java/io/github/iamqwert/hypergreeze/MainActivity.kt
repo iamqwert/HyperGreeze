@@ -48,7 +48,6 @@ import io.github.iamqwert.hypergreeze.ui.AboutScreen
 import io.github.iamqwert.hypergreeze.ui.AboutTabScreen
 import io.github.iamqwert.hypergreeze.ui.AppListStore
 import io.github.iamqwert.hypergreeze.ui.DefaultTopAppBarTitleAlpha
-import io.github.iamqwert.hypergreeze.ui.ExperimentScreen
 import io.github.iamqwert.hypergreeze.ui.ThemeSettingsScreen
 import io.github.iamqwert.hypergreeze.ui.HomeShell
 import io.github.iamqwert.hypergreeze.records.RecordsScreen
@@ -649,7 +648,6 @@ class MainActivity : ComponentActivity() {
                                 }
                                 entry<Route.About>(swipeDismiss = swipeBackDirection) { AboutPage(pages) }
                                 entry<Route.Licenses>(swipeDismiss = swipeBackDirection) { LicensesScreen(onBack = { pages.pop() }) }
-                                entry<Route.Experiment>(swipeDismiss = swipeBackDirection) { ExperimentScreen(onBack = { pages.pop() }) }
                                 entry<Route.ThemeSettings>(swipeDismiss = swipeBackDirection) {
                                     ThemeSettingsScreen(
                                         onBack = { pages.pop() },
@@ -838,7 +836,6 @@ class MainActivity : ComponentActivity() {
         onHelp = { UiUtils.openUrl(this, AboutDelegate.helpUrl(this)) },
         onLicense = { aboutDelegate.openLink(AboutDelegate.GPL3_URL) },
         onLicenses = { pages.push(Route.Licenses) },
-        onExperiment = { pages.push(Route.Experiment) },
         onThemeSettings = { pages.push(Route.ThemeSettings) },
         onExport = aboutDelegate::exportConfig,
         onImport = aboutDelegate::importConfig,
@@ -870,7 +867,6 @@ class MainActivity : ComponentActivity() {
                 onHelp = { UiUtils.openUrl(this, AboutDelegate.helpUrl(this)) },
                 onLicense = { aboutDelegate.openLink(AboutDelegate.GPL3_URL) },
                 onLicenses = { pages.push(Route.Licenses) },
-                onExperiment = {},
                 onExport = {},
                 onImport = {},
                 onCheckUpdate = {},
@@ -1656,25 +1652,12 @@ class MainActivity : ComponentActivity() {
                 this, prefs, Prefs.readLocalSleepKeepaliveData(this)
             )
         }
-        if (Prefs.hasPendingAutostartServiceReleasePush(this)) {
-            // Same repair for the service-bind switch.
-            Prefs.writeAutostartServiceRelease(
-                this, prefs, Prefs.readLocalAutostartServiceRelease(this)
-            )
-        }
         if (Prefs.hasPendingDebugLogPush(this)) {
             // Same repair for the debug-log switch; without it a flip made
             // before the service bound would never reach the gate in
             // system_server, which would keep logging (or staying silent)
             // against what the screen shows.
             Prefs.writeDebugLog(this, prefs, Prefs.readLocalDebugLog(this))
-        }
-        if (Prefs.hasPendingSmartPowerReleasePush(this)) {
-            // Same repair for the Smart Power switch; the system_server-side
-            // hook reads the remote group per decision, so a flip made before
-            // the service bound would leave the ROM intercepting against what
-            // the screen shows until the next app-side write.
-            Prefs.writeSmartPowerRelease(this, prefs, Prefs.readLocalSmartPowerRelease(this))
         }
         if (Prefs.hasPendingAutoCheckPush(this)) {
             // Same repair for the auto-check switch — with one rule kept
@@ -1719,7 +1702,7 @@ class MainActivity : ComponentActivity() {
         sortApps()
         filterApps(currentQuery)
         // Refresh the widening mirror: the switch may have been flipped on the
-        // experiment screen since the last pass (the fields above were seeded
+        // settings page since the last pass (the fields above were seeded
         // at create time), and a row the hook now serves must draw checked
         // before the user asks why. The FCM half of the answer comes from the
         // package manager, so it runs off the main thread; until it lands the
@@ -1972,7 +1955,7 @@ class MainActivity : ComponentActivity() {
         private const val TAG_UI = "HyperGreeze"
 
         /**
-         * The experiment screen's auto-check toggle. Lives on the companion
+         * The settings page's auto-check toggle. Lives on the companion
          * because the flip happens with the 应用 page (and its instance
          * state) out of sight — the screen talks to prefs and the package
          * manager directly, and this page re-derives its rows on the next

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -151,7 +152,6 @@ data class AboutActions(
     /** Opens the GPL-3.0 licence text — the 「许可证」 row. */
     val onLicense: () -> Unit,
     val onLicenses: () -> Unit,
-    val onExperiment: () -> Unit,
     val onThemeSettings: () -> Unit = {},
     val onExport: () -> Unit,
     val onImport: () -> Unit,
@@ -1021,6 +1021,18 @@ private fun AboutBody(
     var sleepKeepaliveData by remember {
         mutableStateOf(Prefs.readLocalSleepKeepaliveData(context))
     }
+    // 网络连接：弱 WiFi 保持连接 + 其阈值子项。读数一次，写入走 [Prefs]，
+    // system_server 侧的下一次评分更新即生效。
+    var wifiWeakSignalRelaxed by remember {
+        mutableStateOf(Prefs.readLocalWifiWeakSignalSwitchRelaxed(context))
+    }
+    var wifiWeakSignalFloor by remember {
+        mutableIntStateOf(Prefs.readLocalWifiWeakSignalFloor(context))
+    }
+    val wifiFloorLabels = Prefs.WIFI_WEAK_SIGNAL_FLOORS.map {
+        stringResource(R.string.experiment_wifi_weak_signal_floor_item, it)
+    }
+    val motion = MaterialTheme.motionScheme
     // 自动勾选新装应用：它不作用于某个 ROM 门，而是扩展应用页勾选状态的来源
     // （见 MainActivity.handleAutoCheckToggle 与 AllowlistGate 的虚拟成员合并），
     // 所以从实验页搬到设置页后依旧没有空白名单提示。
@@ -1182,13 +1194,11 @@ private fun AboutBody(
         }
 
         item {
-            // The battery switch is a plain runtime switch like any appearance
-            // toggle — it never qualified as an experiment (no probe, no gate,
-            // one hook reading one flag), so it lives on this page instead of
-            // behind the experiment gateway. Beside it sits a plain entry into
-            // the AOSP battery-usage page: the switch above moves WeChat out of
-            // the optimization whitelist, and this is where the user checks the
-            // state that page shows.
+            // 电池与后台：微信电池优化保活、睡眠模式的两路保网开关，再加两个
+            // 跳转（系统电池用量、自启动管理）。都不是实验——无探测、无门，
+            // hook 各读一个开关；自启动入口只做跳转，模块不写 ROM 的设置。
+            // 睡眠两档原先单开一节，2026-12-15 并入本区第 2、3 行；自启动入口
+            // 同日并入，同属省电与后台行为。
             SectionTitle(R.string.about_section_battery)
             SettingsGroup {
                 SettingsSwitchCard(
@@ -1201,6 +1211,32 @@ private fun AboutBody(
                         wechatDozeKeepout = checked
                     },
                     first = true,
+                    last = false
+                )
+                // 睡眠模式的两路保网：两个射频各一档，无主开关——哪路开着，
+                // 哪路就整夜保留，另一路仍交给 ROM，所以两行恒在。
+                SettingsSwitchCard(
+                    iconRes = R.drawable.ic_signal_wifi_3_bar_lock,
+                    title = stringResource(R.string.experiment_sleep_keepalive),
+                    description = stringResource(R.string.experiment_sleep_keepalive_desc),
+                    checked = sleepKeepalive,
+                    onCheckedChange = { checked ->
+                        Prefs.writeSleepKeepalive(context, Prefs.remote(), checked)
+                        sleepKeepalive = checked
+                    },
+                    first = false,
+                    last = false
+                )
+                SettingsSwitchCard(
+                    iconRes = R.drawable.ic_network_locked,
+                    title = stringResource(R.string.experiment_sleep_keepalive_data),
+                    description = stringResource(R.string.experiment_sleep_keepalive_data_desc),
+                    checked = sleepKeepaliveData,
+                    onCheckedChange = { checked ->
+                        Prefs.writeSleepKeepaliveData(context, Prefs.remote(), checked)
+                        sleepKeepaliveData = checked
+                    },
+                    first = false,
                     last = false
                 )
                 NavCard(
@@ -1224,40 +1260,30 @@ private fun AboutBody(
                         }
                     },
                     first = false,
-                    last = true
-                )
-            }
-        }
-
-        item {
-            // Same rationale as the battery row: two runtime switches, one
-            // hook flag each, no probe and no gate — sleep mode's network
-            // cutoff is a user-facing behaviour, not an experiment. Two
-            // radios, two switches, no master: whichever is on is the half of
-            // the network that survives the night, and the other half is left
-            // to the ROM either way, so both rows are always on screen.
-            SectionTitle(R.string.experiment_section_sleep)
-            SettingsGroup {
-                SettingsSwitchCard(
-                    iconRes = R.drawable.ic_signal_wifi_3_bar_lock,
-                    title = stringResource(R.string.experiment_sleep_keepalive),
-                    description = stringResource(R.string.experiment_sleep_keepalive_desc),
-                    checked = sleepKeepalive,
-                    onCheckedChange = { checked ->
-                        Prefs.writeSleepKeepalive(context, Prefs.remote(), checked)
-                        sleepKeepalive = checked
-                    },
-                    first = true,
                     last = false
                 )
-                SettingsSwitchCard(
-                    iconRes = R.drawable.ic_network_locked,
-                    title = stringResource(R.string.experiment_sleep_keepalive_data),
-                    description = stringResource(R.string.experiment_sleep_keepalive_data_desc),
-                    checked = sleepKeepaliveData,
-                    onCheckedChange = { checked ->
-                        Prefs.writeSleepKeepaliveData(context, Prefs.remote(), checked)
-                        sleepKeepaliveData = checked
+                // 自启动管理入口：只跳转手机管家的自启动页，模块不在这里写任何
+                // 设置。它原先与已退役的服务绑定门（S24）同组，门删除后先单开
+                // 一节，2026-12-15 并入本区——同属省电与后台行为。
+                NavCard(
+                    iconRes = R.drawable.ic_autostart_manage,
+                    title = stringResource(R.string.experiment_wake_autostart_write),
+                    subtitle = stringResource(R.string.experiment_wake_autostart_write_desc),
+                    onClick = {
+                        try {
+                            context.startActivity(
+                                Intent().setClassName(
+                                    "com.miui.securitycenter",
+                                    "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                                )
+                            )
+                        } catch (ignored: ActivityNotFoundException) {
+                            Toast.makeText(
+                                context,
+                                R.string.experiment_autostart_entry_missing,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     },
                     first = false,
                     last = true
@@ -1266,10 +1292,88 @@ private fun AboutBody(
         }
 
         item {
-            // Moved down from the experiment page: this switch changes which apps
-            // count as checked, so it sits next to the allowlist's own behaviour
-            // rather than behind the experiment entry. No empty-allowlist hint —
-            // it is the source of that list's virtual members.
+            // 「网络连接」区：弱 WiFi 保持连接，以及它自己的阈值子项。原先在实验
+            // 页，实验页最后一节搬走后整页已删除（2026-12-14），开关的行为与
+            // hook 读点均未改动。
+            SectionTitle(R.string.experiment_section_network)
+            Column {
+                SettingsSwitchCard(
+                    iconRes = R.drawable.ic_network_manage,
+                    title = stringResource(R.string.experiment_wifi_weak_signal_relaxed),
+                    description = stringResource(R.string.experiment_wifi_weak_signal_relaxed_desc),
+                    checked = wifiWeakSignalRelaxed,
+                    onCheckedChange = { checked ->
+                        Prefs.writeWifiWeakSignalSwitchRelaxed(context, Prefs.remote(), checked)
+                        wifiWeakSignalRelaxed = checked
+                    },
+                    // 下面的阈值行是本行的同组伙伴：它出现的整段时间里，主行让出
+                    // 底角，两张卡读作一个块。
+                    last = !wifiWeakSignalRelaxed
+                )
+                CapturedAnimatedVisibility(
+                    visible = wifiWeakSignalRelaxed,
+                    enter = expandVertically(
+                        expandFrom = Alignment.Top,
+                        animationSpec = motion.defaultSpatialSpec()
+                    ) + fadeIn(animationSpec = motion.defaultEffectsSpec()),
+                    exit = shrinkVertically(
+                        shrinkTowards = Alignment.Top,
+                        animationSpec = motion.defaultSpatialSpec()
+                    ) + fadeOut(animationSpec = motion.defaultEffectsSpec())
+                ) {
+                    Column {
+                        GroupRowGap()
+                        // 档位在两个观感里不是一个控件：Miuix 照系统设置用带档位点
+                        // 的滑杆，Material 用菜单。
+                        if (LocalUiStyle.current.isMiuixBased) {
+                            MiuixSliderCard(
+                                title = stringResource(R.string.experiment_wifi_weak_signal_floor),
+                                summary = stringResource(
+                                    R.string.experiment_wifi_weak_signal_floor_desc
+                                ),
+                                entries = wifiFloorLabels,
+                                currentIndex = Prefs.WIFI_WEAK_SIGNAL_FLOORS
+                                    .indexOf(wifiWeakSignalFloor)
+                                    .coerceAtLeast(0),
+                                onPick = { index ->
+                                    val picked = Prefs.WIFI_WEAK_SIGNAL_FLOORS[index]
+                                    Prefs.writeWifiWeakSignalFloor(context, Prefs.remote(), picked)
+                                    wifiWeakSignalFloor = picked
+                                },
+                                first = false,
+                                last = true
+                            )
+                        } else {
+                            SettingsMenuCard(
+                                iconRes = R.drawable.ic_tune,
+                                title = stringResource(R.string.experiment_wifi_weak_signal_floor),
+                                description = stringResource(
+                                    R.string.experiment_wifi_weak_signal_floor_desc
+                                ),
+                                entries = wifiFloorLabels,
+                                currentIndex = Prefs.WIFI_WEAK_SIGNAL_FLOORS
+                                    .indexOf(wifiWeakSignalFloor)
+                                    .coerceAtLeast(0),
+                                onPick = { index ->
+                                    val picked = Prefs.WIFI_WEAK_SIGNAL_FLOORS[index]
+                                    Prefs.writeWifiWeakSignalFloor(context, Prefs.remote(), picked)
+                                    wifiWeakSignalFloor = picked
+                                },
+                                // 选项是纯数字，菜单按数字宽度收窄。
+                                menuMinWidth = MENU_NUMERIC_MIN_WIDTH,
+                                first = false,
+                                last = true
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            // 自动勾选：它改变的是「哪些应用算已勾选」，所以贴着白名单自己的
+            // 行为，而不是某个 ROM 门。没有空白名单提示——它就是那份名单虚拟
+            // 成员的来源。
             SectionTitle(R.string.experiment_section_auto_check)
             SettingsGroup {
                 SettingsSwitchCard(
@@ -1288,9 +1392,8 @@ private fun AboutBody(
         item {
             // One merged section: the debug switch on top (a pure emission
             // toggle — nothing here changes what a hook decides, only whether
-            // the log line describing it is written out), the experiment
-            // gateway below. No confirm dialog, no allowlist dependency in
-            // either row.
+            // the log line describing it is written out), the records cap
+            // below. No confirm dialog, no allowlist dependency in either row.
             SectionTitle(R.string.about_section_experiment_debug)
             SettingsGroup {
                 SettingsSwitchCard(
@@ -1324,20 +1427,12 @@ private fun AboutBody(
                         .takeIf { it >= 0 }
                         ?: Prefs.RECORD_ROWS_CHOICES.indexOf(Prefs.DEFAULT_RECORD_ROWS),
                     first = false,
-                    last = false,
+                    last = true,
                     onPick = { index ->
                         val rows = Prefs.RECORD_ROWS_CHOICES[index]
                         Prefs.writeRecordRows(context, rows)
                         recordRows = rows
                     }
-                )
-                NavCard(
-                    iconRes = R.drawable.ic_science,
-                    title = stringResource(R.string.experiment),
-                    subtitle = stringResource(R.string.about_sub_experiment),
-                    onClick = actions.onExperiment,
-                    first = false,
-                    last = true
                 )
             }
         }
@@ -1439,7 +1534,6 @@ private fun AboutScreenPreview() {
                     onViewSource = {},
                     onLicense = {},
                     onLicenses = {},
-                    onExperiment = {},
                     onExport = {},
                     onImport = {},
                     onCheckUpdate = {},
