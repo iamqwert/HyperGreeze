@@ -121,37 +121,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 class MainActivity : ComponentActivity() {
 
     private val allApps = ArrayList<AppListStore.AppEntry>()
-    /**
-     * What the list draws. A snapshot list rather than a plain ArrayList: the
-     * rows are composed from it, so the mutations here are what recomposes them.
-     */
+    /** Snapshot list the rows compose from; mutate here to recompose. */
     private val filteredApps = mutableStateListOf<AppListStore.AppEntry>()
 
-    /**
-     * Row icons keyed by package, filled asynchronously by [store]. A per-package
-     * snapshot map (not a field on the entry) so an icon landing during a scroll
-     * recomposes only its own row instead of rebuilding the whole visible list.
-     */
+    /** Per-package row icons loaded off-thread; each landing recomposes only its row. */
     private val iconsByPkg = androidx.compose.runtime.mutableStateMapOf<String, android.graphics.drawable.Drawable?>()
     private var allowlist: Set<String> = HashSet()
 
-    // ---- Auto-check experiment (Prefs.KEY_AUTO_CHECK_NEW / _BASELINE) ----
-    //
-    // The hook serves FCM packages that are neither checked nor baseline when
-    // the switch is on; these three fields mirror that state so the 应用
-    // page's checkboxes answer exactly what system_server answers. The virtual
-    // set is recomputed from the package manager (same shared scan as the
-    // hook) on every list load and every allowlist reload — the screen owns no
-    // state of its own here.
+    // Auto-check mirror of the hook's widen rule; recomputed on load/reload.
     private var autoCheckEnabled = false
     private var autoCheckBaseline: Set<String> = emptySet()
 
-    /**
-     * FCM apps served by the widening but not on the allowlist: the rows the
-     * switch checks "by itself". Kept apart from [allowlist] so a manual
-     * uncheck of one of them can pin it into the baseline instead of
-     * silently reverting on the next scan.
-     */
+    /** Virtually checked FCM apps; separate from [allowlist] so unchecking pins them into the baseline. */
     private var autoCheckedVirtual: Set<String> = emptySet()
 
     /** Row icons: the only piece of the old adapter that survived. */
@@ -165,39 +146,19 @@ class MainActivity : ComponentActivity() {
     private var multiSelectUi by mutableStateOf(false)
     private var selectedUi by mutableStateOf<Set<String>>(emptySet())
 
-    /**
-     * The M3 feedback line. Owned here because every message on this screen
-     * originates here; handed to the tree, which is what actually draws it.
-     */
+    /** M3 feedback line; owned here since every message originates here. */
     private val snackbarHostState = SnackbarHostState()
 
-    /**
-     * True while the Compose tree is wearing the Miuix shell.
-     *
-     * Read in composition ([installContent]) and refreshed on every style
-     * change; [showMessage] is a plain function, so this field is its one
-     * bridge to the current look. Without it the Miuix look would swallow
-     * every message: that shell hosts no snackbar, so the M3 bar silently
-     * never appears.
-     */
+    /** Mirrors the current look for non-composable [showMessage]; Miuix hosts no snackbar. */
     private var miuixFeedbackNow = false
 
-    /**
-     * Scope for the one asynchronous thing this screen owns outside the tree:
-     * showing a message. Cancelled with the Activity, so a line that is still
-     * queued cannot outlive the window it was going to be drawn in.
-     */
+    /** Coroutine scope for queued messages, cancelled with the Activity. */
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Pull-to-refresh is showing its indicator; the scan owns when it stops. */
     private var refreshing by mutableStateOf(false)
 
-    /**
-     * The live search text. Compose state, not a plain field: the search field
-     * reads it directly, so the text survives the field leaving composition —
-     * which is what exit and multi-select do — and a restore re-composes the
-     * field already holding it. Clearing it is just an assignment.
-     */
+    /** Live search text; Compose state so it survives the field leaving composition. */
     private var currentQuery by mutableStateOf("")
     /** The Compose host; TalkBack announcements need a real View. */
     private var appListHost: View? = null
@@ -205,11 +166,7 @@ class MainActivity : ComponentActivity() {
     private var searching = false
     private var multiSelectMode = false
 
-    /**
-     * Set once the multi-select gesture is known — either because the tip below
-     * was shown, or because the user already used multi-select. Either way the
-     * gesture needs no advertising again, so the tip can never nag.
-     */
+    /** Once multi-select is shown or used, the tip never nags again. */
     private var multiSelectKnown = false
 
     /** Start of the current burst of adds, and how many it holds (see RAPID_CHECK_*). */
@@ -250,71 +207,33 @@ class MainActivity : ComponentActivity() {
      */
     private var moduleActive by mutableStateOf(boundService != null)
 
-    /**
-     * The libxposed service's API level once bound, zero before. The status
-     * tab wears it as a badge; zero keeps the badge off — a pill with nothing
-     * behind it is decoration, not information.
-     */
+    /** Bound service API level; 0 hides the status badge. */
     private var moduleApiVersion by mutableIntStateOf(boundService?.apiVersion ?: 0)
 
-    /**
-     * "x.y.z (build)" as the bound service reports its framework, or empty
-     * while no service is bound. The home shows it in the device rows.
-     */
+    /** Framework version string shown in the home device rows; empty when unbound. */
     private var moduleManagerVersion by mutableStateOf(boundService.let { service ->
         if (service == null) "" else runCatching {
             "${service.frameworkVersion} (${service.frameworkVersionCode})"
         }.getOrDefault("")
     })
 
-    /**
-     * The bottom-nav selection, shared by both looks. The tab survives every
-     * way the system can rebuild this screen while the user is still "in" the
-     * app: an in-place rebuild (language switch) reads the process-level
-     * [retainedTab], and a process death while backgrounded reads the saved
-     * instance state — returning to a backgrounded app is not an entry, and
-     * resetting the tab on it read as the app having lost the user's place.
-     * Only a genuine cold start — or a swipe-away from Recents, which discards
-     * both channels — lands on the home tab.
-     */
+    /** Bottom-nav selection; survives config rebuilds and background process death. */
     private var homeTab by mutableStateOf(HomeTab.Modules)
 
-    /**
-     * 预测性返回: whether a sub-page may be dragged back from the middle of the
-     * screen, the picture following the finger (see [Prefs.KEY_PREDICTIVE_BACK]).
-     *
-     * Compose state rather than a plain field because the reader is [AppPages]:
-     * the swipe direction is per-entry metadata on the `NavDisplay`, so flipping
-     * the switch has to re-stamp the entries. The switch writes the pref and
-     * hands the value here in one step; this field is what the display reads.
-     */
+    /** Compose state because [AppPages] re-stamps entries when this flips. */
     private var predictiveBack by mutableStateOf(true)
 
-    /**
-     * The one write path for [homeTab]: the property AND the process-level
-     * [retainedTab] holder, so a system-driven recreation in-place (language
-     * switch) can re-enter on the tab the user was reading.
-     */
+    /** The single write path for [homeTab] plus the process-level [retainedTab]. */
     private fun selectTab(tab: HomeTab) {
         homeTab = tab
         retainedTab = tab
     }
 
-    /**
-     * The settings tab's feedback line and its Activity-bound capabilities —
-     * the update check, the release opening — in one [AboutDelegate]. Created
-     * in [onCreate] so it exists before the window is STARTED.
-     */
+    /** Settings tab feedback host and its Activity-bound capabilities. */
     private val settingsSnackbarHostState = SnackbarHostState()
     private lateinit var aboutDelegate: AboutDelegate
 
-    /**
-     * The live page stack, for the one path that is not composition: a launcher
-     * shortcut relaunch names a home tab, so a sub-page left over from last time
-     * has to be dropped before the tab is switched. Written from composition
-     * (see [AppPages]), where the stack is remembered and therefore saved — which
-     * is also why it cannot simply be built here.
-     */
+    /** Live page stack, used by non-composition paths (shortcut relaunch drops sub-pages). */
     private var navigator: Navigator? = null
 
     /** The module's own version, for the status tab's hero card. */
@@ -334,15 +253,7 @@ class MainActivity : ComponentActivity() {
     private val uiHandler = Handler(Looper.getMainLooper())
     private var pendingFilter: Runnable? = null
 
-    /**
-     * Which scan is the newest one.
-     *
-     * Every [loadApps] call used to race its own thread, and a slow
-     * earlier scan could finish after a fast later one and overwrite the list
-     * with stale contents — the visible symptom is a refresh that appears to
-     * revert. Each scan now claims a number and anything it posts afterwards is
-     * dropped unless it is still the latest.
-     */
+    /** Scan generation; stale scans finishing late are dropped. */
     private val appScanGeneration = AtomicInteger()
 
     override fun attachBaseContext(newBase: Context) {
@@ -351,10 +262,7 @@ class MainActivity : ComponentActivity() {
 
     private var lastConfigLocales: android.os.LocaleList? = null
 
-    // Language picks and foldable / freeform window resizes land here instead of
-    // destroying and recreating the Activity (configChanges in the manifest):
-    // Compose recomposes in place via LocalContainerSize / LocalConfiguration
-    // with no black flash, while AppLocale is only bumped when locales actually change.
+    // Handled in place (configChanges): only bump AppLocale when locales changed.
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         val newLocales = newConfig.locales
@@ -386,11 +294,7 @@ class MainActivity : ComponentActivity() {
         }
         ThemeSupport.onCreate(this)
         appliedPalette = ThemeEngine.palette(this)
-        // Land back on the tab the user was reading (see [homeTab]): the
-        // saved instance state — what a backgrounded process death hands
-        // back — is authoritative; without a bundle, the process-level
-        // [retainedTab] covers an in-place rebuild. A cold start reads null
-        // from both and opens the user-configured startup tab.
+        // Saved state first, then process-level retainedTab, then configured start tab.
         val savedTab = savedInstanceState?.getString(KEY_STATE_TAB)
             ?.let { name -> HomeTab.entries.firstOrNull { it.name == name } }
         val configuredStartTab = HomeTab.entries.getOrElse(ThemePrefs.startTab(this)) {
@@ -410,8 +314,7 @@ class MainActivity : ComponentActivity() {
         }
         settingsVersionLine = aboutDelegate.versionLine()
         settingsVersionTag = aboutDelegate.versionTag()
-        // Row icons are loaded off-thread by the store; each coalesced batch
-        // lands in the per-package map, recomposing only the rows that got one.
+        // Icons arrive off-thread in coalesced batches, each recomposing only its rows.
         store = AppListStore(this) { batch ->
             batch.forEach { (pkg, drawable) -> iconsByPkg[pkg] = drawable }
         }
@@ -468,20 +371,7 @@ class MainActivity : ComponentActivity() {
         startUpdateCheck()
     }
 
-    /**
-     * Host the whole page in one Compose tree.
-     *
-     * Everything it shows comes from state and everything it does comes back
-     * through these callbacks — so none of the multi-select / search logic
-     * below had to change to feed it. The search text is `currentQuery` itself:
-     * the field reads it, and every keystroke lands back in [onQueryTextChange].
-     *
-     * The list's `LazyListState` is deliberately not built here. Compose only
-     * saves what a composition created, so a state handed in from the outside
-     * is never restored — the list came back at the top after a rotation, the
-     * opposite of what building it here was meant to achieve. The screen
-     * remembers its own.
-     */
+    /** Host the page in one Compose tree; all state in, all events out. */
     private fun installContent() {
         val host = ComposeView(this)
         appListHost = host
@@ -499,26 +389,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Every page of the app, in one stack, at one composition location.
-     *
-     * The home and whatever is open on top of it are entries in the same
-     * [NavDisplay], so the page underneath stays composed and drawn instead of
-     * being a stopped window — which is exactly what the back gesture and the
-     * settle after its release move. One *location* matters as much as one stack:
-     * the appearance switches what is composed around this, and rebuilding the
-     * display there would drop the page the user is on.
-     *
-     * The transition is the library's own preset in both looks — the slide, the
-     * quarter-width parallax and the settle the library ships — and the effects
-     * are the ones KernelSU's manager passes with it (the clip radius read off the
-     * device's screen corner, everything else at the library's defaults). KernelSU
-     * is the reference for this: its manager hands `NavDisplay` no transition at
-     * all and takes the default in *both* of its looks, so the look this display
-     * wears no longer changes how a page moves.
-     *
-     * The two knobs that do still differ are not the motion: the colour behind the
-     * layers is the surface of whichever theme is in force, and input is closed for
-     * the duration of a transition under Miuix only.
+     * Every page in one [NavDisplay] stack, so the page underneath stays drawn
+     * during back gestures and the settle. One location so an appearance switch
+     * does not rebuild the display and drop the current page.
      */
     @Composable
     private fun AppPages() {
@@ -600,11 +473,8 @@ class MainActivity : ComponentActivity() {
         val topLayer = remember { TopLayerState() }
         val blurActive = miuix && isMiuixBlurActive()
         val sidebarBackdrop = if (useGlassRail) rememberMiuixSurfaceBackdrop(blurActive) else null
-        // Keep NavDisplay at a single unconditional slot inside the root MiuixScaffold
-        // (avoiding a nested movableContentOf across MiuixScaffold's SubcomposeLayout
-        // boundary, which crashes Compose Runtime when ComposeTheme moves AppPages across
-        // Miuix <-> Material in the same frame). Under Material, the scaffold is transparent
-        // with zero insets and empty popupHost/overlays, leaving M3E untouched.
+        // Keep NavDisplay at one unconditional slot inside the root scaffold: moving it
+        // across the Miuix/Material SubcomposeLayout boundary crashes Compose Runtime.
         MiuixScaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -686,20 +556,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // 「预测性返回」开关只关这一件事：系统的返回手势还要不要**跟手预览**。
-        // NavDisplay 内部的 `PredictiveBackHandlerWithSessions(enabled =
-        // backStack.size > 1)` 是库写死的，没有参数能关；能改的只有「谁先拿到这次
-        // 手势」——navigationevent 的仲裁规则是「最后 compose 的启用 handler 优先」，
-        // 所以在 NavDisplay 之后（页面 content 之后）再挂一个普通 handler：关闭时它
-        // 站到最上面，库的 handler 收不到 started/progressed ⇒ 画面不跟手指走，
-        // 松手时它自己 pop / 退出，转场照常播。
-        //
-        // 根层也一并接管：那里「跟手」的对象是系统退到桌面的预览，同属这个开关该管的
-        // 范围；不接管就会出现「关了开关、在主页面按返回仍在跟手」的观感。
-        //
-        // 无条件调用是库的要求（条件调用会改变 compose 顺序，进而改变仲裁结果），
-        // 开关只通过 `isBackEnabled` 表达。分支顺序照抄 [handleBack]：多选 → 搜索 →
-        // 页面栈 → 退出应用。
+        // 预测性返回 only toggles the follow-finger preview: the library's back handler
+        // has no off switch, so when disabled a plain handler composed after the NavDisplay
+        // takes the gesture first. Must be called unconditionally (composition order matters).
         val plainBackState = rememberNavigationEventState(NavigationEventInfo.None)
         NavigationBackHandler(
             state = plainBackState,
@@ -715,13 +574,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /**
-     * The whole home, in whichever shape the current look wears: the bottom
-     * navigation with its three tabs, on the library's own bar under the Miuix
-     * look and on the M3 Expressive bar under the Material one. The tab
-     * content is shared — both shells host the same three pages, and a style
-     * switch re-skins in place.
-     */
+    /** The home in whichever look: bottom navigation with three shared tab pages. */
     @Composable
     private fun HomeRoot(pages: Navigator) {
         val tabContent: @Composable (HomeTab) -> Unit = { tab ->
@@ -808,12 +661,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /**
-     * The settings page as the home's「设置」tab: [AboutScreen] without the
-     * back control — a tab is a top-level destination, not a page to leave —
-     * and minus the「关于」
-     * section, which on this home is the「关于」tab's whole page.
-     */
+    /** Settings tab: [AboutScreen] without back or the「关于」section (its own tab). */
     @Composable
     private fun SettingsTab(pages: Navigator) {
         AboutScreen(
@@ -825,11 +673,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /**
-     * The [AboutActions] both settings pages share: the callbacks need the
-     * [AboutDelegate] and this Activity, and the two pages open the same
-     * destinations — only where the「关于」card lives differs.
-     */
+    /** Shared [AboutActions] for both settings pages. */
     private fun aboutActions(pages: Navigator): AboutActions = AboutActions(
         onViewSource = { aboutDelegate.openLink(AboutDelegate.REPO_URL) },
         onHelp = { UiUtils.openUrl(this, AboutDelegate.helpUrl(this)) },
@@ -846,15 +690,7 @@ class MainActivity : ComponentActivity() {
         onPredictiveBackChange = { enabled -> predictiveBack = enabled }
     )
 
-    /**
-     * [Route.About]: the page the home's「关于」row opens, which is [AboutScreen]
-     * cut down to the hero and the project rows — the appearance rows and the
-     * update rows only exist on the settings tab itself.
-     *
-     * Its feedback line is the settings tab's, not one of its own: the messages
-     * this page can raise come from [aboutDelegate], which writes to that state,
-     * and the page hosting it is what puts them on screen.
-     */
+    /** [Route.About]: [AboutScreen] cut down to hero + project rows; shares the settings feedback line. */
     @Composable
     private fun AboutPage(pages: Navigator) {
         AboutTabScreen(
@@ -877,16 +713,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /**
-     * One transient line of feedback, in whichever shell the app is wearing.
-     *
-     * Every message this screen produced used to be a `Toast`: a second
-     * feedback stack that no theme could reach, raised outside this window and
-     * invisible to the tree around it. A snackbar is drawn by the page it
-     * belongs to and follows that page's palette, which is the whole point —
-     * but only the Material shell hosts one, so the Miuix shell acknowledges
-     * with the system toast, the way the About and Licences pages already do.
-     */
+    /** Feedback line: Material snackbar or Miuix system toast (Miuix hosts no snackbar). */
     private fun showMessage(text: String) {
         if (miuixFeedbackNow) {
             Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
@@ -899,13 +726,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * The settings tab's feedback line — the [AboutDelegate] for the home
-     * lands its link-error messages here, drawn by the tab's own host. Under
-     * Miuix this delegate is never driven (the settings page lives in
-     * AboutActivity there), but the style can flip while an Activity result is
-     * in flight, so the toast branch stands anyway.
-     */
+    /** Settings tab feedback line for [AboutDelegate] messages. */
     private fun showSettingsMessage(text: String) {
         if (miuixFeedbackNow) {
             Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
@@ -917,11 +738,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Publish everything the Compose half reads, after every change to the flags
-     * below. Replaces what used to be per-View visibility calls: one state
-     * object now decides what the bar looks like.
-     */
+    /** Push UI flags into the one bar state object the Compose half reads. */
     private fun pushUiState() {
         multiSelectUi = multiSelectMode
         selectedUi = HashSet(selectedPkgs)
@@ -942,12 +759,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /**
-     * Re-emit the visible rows so they recompose with a changed allowlist state.
-     * `AppEntry.checked` is a plain field, so nothing else can tell the rows it
-     * changed — this replaces the `notifyDataSetChanged` the adapter used to send.
-     * Icons no longer route through here; they land in [iconsByPkg] per row.
-     */
+    /** Re-emit visible rows so they recompose with a changed allowlist state. */
     private fun refreshVisibleRows() {
         if (filteredApps.isEmpty()) {
             return
@@ -959,10 +771,7 @@ class MainActivity : ComponentActivity() {
 
     /** Normal-mode tap toggles the allowlist; a multi-select tap only stages. */
     private fun handleRowTap(app: AppListStore.AppEntry) {
-        // An exempt row has no state to toggle — it is always acted for — so a
-        // tap on it is swallowed here as well as being drawn inert. Guarding the
-        // handler rather than only the composable keeps the rule true for every
-        // caller, including anything added later.
+        // Exempt rows are always acted for, so taps are swallowed here too.
         if (app.exempt) {
             return
         }
@@ -1074,17 +883,9 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    /**
-     * Predictive back (Android 13+, opt-in via enableOnBackInvokedCallback):
-     * register only while there is an internal state to unwind. In the idle
-     * state no callback is registered, which is what lets the system run its
-     * own "back to home" preview animation instead of a plain activity finish.
-     * Call this whenever `searching` or `multiSelectMode` changes.
-     */
+    /** Register the predictive-back callback only while an internal state is open. */
     private fun updateBackCallback() {
-        // Predictive back is always on: the gesture is only intercepted while
-        // an internal state (search / multi-select) needs unwinding; otherwise
-        // the system shows its own back-to-home preview animation.
+        // Idle: no callback registered, so the system shows its own back-to-home preview.
         val intercept = multiSelectMode || searching
         try {
             if (intercept && backInvokedCallback == null) {
@@ -1102,11 +903,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Search: first back closes IME (system), next back exits search — not home.
-     * Only reached when the callback is registered, i.e. an internal state is
-     * active; the idle case is handled by the system default (finish).
-     */
+    /** Back in search: first close IME (system), then exit search. */
     private fun handleBack() {
         when {
             multiSelectMode -> exitMultiSelect()
@@ -1117,12 +914,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Appearance settings may have changed while the settings page was on
-        // top (palette style, theme mode, seed color...). The Compose tree
-        // follows ThemeEngine's generation counter and re-skins on its own;
-        // what recomposes nowhere is the View-side window chrome. Repaint that
-        // here instead of rebuilding the whole activity — the old `recreate()`
-        // read as a jump on return from the settings screen.
+        // Repaint View-side window chrome; the Compose tree re-skins via ThemeEngine.
         val palette = ThemeEngine.palette(this)
         if (appliedPalette != null && palette !== appliedPalette) {
             ThemeSupport.reapplyWindow(this)
@@ -1145,12 +937,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Re-apply what a rebuild would otherwise drop. Rotation and the
-     * theme/language rebuild both recreate this screen, and losing a batch
-     * selection the user just made is exactly the kind of thing that reads as
-     * "the app is broken" rather than "the screen rotated".
-     */
+    /** Restore search text and pending batch selection after recreation. */
     private fun restoreUiState(saved: Bundle?) {
         if (saved == null) {
             return
@@ -1175,12 +962,7 @@ class MainActivity : ComponentActivity() {
         filterApps(currentQuery)
     }
 
-    /**
-     * Reuse the previous package scan after a configuration change instead of
-     * re-running the push queries. Returns false when there is nothing to reuse
-     * (first open, or the system-app filter changed since the scan), which is
-     * when a real scan runs.
-     */
+    /** Reuse the previous scan cache after a config change; false means rescan. */
     private fun restoreAppListFromCache(): Boolean {
         val cached = sAppScanCache ?: return false
         if (sAppScanCacheShowSystemApps != showSystemApps) {
@@ -1191,12 +973,7 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    /**
-     * Post to the UI thread only while this activity can still be used. Both the
-     * Xposed service callback and the package scan outlive a screen the user has
-     * already left; running them against a destroyed activity touches dead views
-     * and pins the whole hierarchy for nothing.
-     */
+    /** Post to the UI thread only while the Activity is alive. */
     private fun runOnUiThreadSafe(action: Runnable) {
         runOnUiThread {
             if (isFinishing || isDestroyed) {
@@ -1249,13 +1026,7 @@ class MainActivity : ComponentActivity() {
         filterApps("")
     }
 
-    /**
-     * Advertise the long-press multi-select gesture when the user is visibly
-     * checking apps one at a time: [RAPID_CHECK_HINT_AT] apps added
-     * inside [RAPID_CHECK_WINDOW_MS] is exactly the manual work
-     * multi-select does in one go. Shown at most once per visit — and never
-     * again once the gesture has been used.
-     */
+    /** After several quick manual checks, advertise multi-select once. */
     private fun perhapsAdvertiseMultiSelect() {
         if (multiSelectKnown) {
             return
@@ -1327,11 +1098,7 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    /**
-     * One control, two states: select-all → tap selects every visible row; when
-     * all are selected the icon flips to deselect-all. Both the icon and its
-     * description come from `allVisibleSelected` in [MainTopBarState].
-     */
+    /** Select-all / deselect-all toggle for visible rows. */
     private fun toggleSelectAllVisible() {
         if (!multiSelectMode) {
             return
@@ -1354,13 +1121,7 @@ class MainActivity : ComponentActivity() {
         pushUiState()
     }
 
-    /**
-     * Save the batch edit in the reconcile ("what you see is what you get")
-     * model. The staging set is the *desired* membership: for every non-exempt
-     * app, a checked row that was off is added and an unchecked row that was on
-     * is removed. An empty set is a valid "remove all". The stored allowlist
-     * changes only here, on save.
-     */
+    /** Save batch edit: staging set is the desired membership; allowlist changes only here. */
     private fun saveBatchAllowlist() {
         if (!multiSelectMode) {
             return
@@ -1395,12 +1156,7 @@ class MainActivity : ComponentActivity() {
         exitMultiSelect()
     }
 
-    /**
-     * The search field's text callback. Coalesce: one pass walks every app
-     * twice, and the list cannot usefully change faster than the user reads
-     * it, so a burst of keystrokes costs one filter instead of one per
-     * character.
-     */
+    /** Search text callback; coalesces keystrokes into one filter pass. */
     private fun onQueryTextChange(newText: String?) {
         currentQuery = newText ?: ""
         // Coalesce: one pass walks every app twice, and the list cannot usefully
@@ -1442,14 +1198,7 @@ class MainActivity : ComponentActivity() {
         pushUiState()
     }
 
-    /**
-     * Empty list after a full package scan (no search query), where the MiPush
-     * filter is what emptied it.
-     *
-     * The toast is delayed: a rescan finishing an empty query first would say
-     * "no apps" before the real list lands. Cancelled when a later snapshot
-     * fills the list.
-     */
+    /** Empty list after a full scan with the MiPush filter on; delayed so a rescan can cancel. */
     private fun maybeShowNoFcmApps() {
         cancelEmptyListMessage()
         if (!packagesReady) {
@@ -1511,14 +1260,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        // Only a shortcut relaunch names a home tab, and a tab is only reachable
-        // from the home — so a sub-page left open from last time goes first,
-        // rather than burying the tab the shortcut asked for.
-        //
-        // A plain MAIN intent is what the launcher delivers when it reuses this
-        // singleTask (e.g. returning from the desktop): it names no tab, so it
-        // must leave the page stack alone. Popping here on every intent was
-        // resetting an open 关于/许可/实验 page to 主页.
+        // A shortcut names a home tab, so any open sub-page is dropped first;
+        // a plain launcher-intent reuse names no tab and leaves the stack alone.
         val action = intent.action
         if (action != ACTION_FCM_DIAGNOSTICS && action != ACTION_OPEN_SETTINGS) return
         navigator?.popToMain()
@@ -1668,16 +1411,14 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (Prefs.hasPendingPush(this)) {
-            // A check made before the service bound is newer than the remote set:
-            // push it up (the write broadcasts, so system_server re-reads too)
-            // instead of adopting the stale value, which used to silently revert
-            // the user's selection.
+            // The mirror is newer than the remote copy: push it up instead of
+            // adopting the stale value.
             Prefs.writeAllowlist(this, prefs, allowlist)
         } else {
             var next = Prefs.readAllowlist(prefs)
             // Remote is authoritative, but an empty remote with a populated local
-            // mirror means the allowlist was imported before the service bound
-            // (About screen): push the mirror up instead of wiping it.
+            // mirror means the allowlist was written before the service bound: push
+            // the mirror up instead of wiping it.
             if (next.isEmpty()) {
                 val local = Prefs.readLocalAllowlist(this)
                 if (local.isNotEmpty()) {
@@ -1688,9 +1429,6 @@ class MainActivity : ComponentActivity() {
                 Prefs.writeLocalAllowlist(this, next)
             }
             allowlist = next
-            // This runs on every app open, so it also repairs a system_server copy
-            // that missed its broadcast (e.g. one sent during early boot).
-            Prefs.broadcastAllowlistChanged(this)
         }
         for (app in allApps) {
             app.checked = effectiveChecked(app.packageName)
@@ -1722,11 +1460,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateAllowlist() {
-        // Remote prefs are what the hooks read, so this write plus the broadcast it
-        // sends is the whole point: a check takes effect immediately, with no
-        // refresh and no restart. When the module service is not bound yet,
-        // writeAllowlist keeps the change in the mirror and flags it so the next
-        // bind pushes it up rather than losing it.
+        // Remote prefs are what the hooks read, so the write takes effect
+        // immediately with no refresh and no restart. When the module service is
+        // not bound yet, writeAllowlist keeps the change in the mirror and flags
+        // it so the next bind pushes it up rather than losing it.
         Prefs.writeAllowlist(this, remotePrefs(), allowlist)
     }
 

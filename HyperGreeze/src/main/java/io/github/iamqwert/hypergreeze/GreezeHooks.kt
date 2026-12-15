@@ -9,35 +9,7 @@ import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 
-/**
- * The greeze freeze / broadcast-policy subsystem, extracted verbatim from
- * `Hooker` (zero-behaviour refactor). Everything the ROM's
- * `com.miui.server.greeze.*` surface touches lives here:
- * [hookGreezeManagerService], [hookDomesticPolicyManager] (with the
- * `isRestrictNet` defence), [hookUdpPackageRestrict], [hookListAppsManager],
- * [hookBroadcastQueueModernStubImpl] (with the warm-receiver gate),
- * [hookProcessPolicy] and [hookAwareResourceControl].
- *
- * `Hooker`'s instance capabilities are injected at the call sites, the same way
- * [GmsSupport] receives them: `module` is the
- * [XposedInterface] the module entry object is (`log` / `deoptimize` /
- * `getInvoker`), `hookE` is `Hooker#hookE` (the counted, `setId`-deduplicated
- * hook builder — its `hooksInstalled` counter feeds the end-of-install summary
- * that stays with `Hooker`), `logSkip` is the absent-target report (the counter
- * stays with `Hooker`), `findMethod` is the null-returning lookup helper,
- * `isGmsUid` / `gmsUid` are the shared GMS uid gates (cachedGmsAppId stays with
- * `Hooker` — several subsystems consult them), `forceBooleanArg` is `Hooker`'s
- * shared boolean-arg rewriter (it routes its own misses through
- * `logSkip` / `logSkipOtherGeneration`), `allowlistPackageForUid` reads the
- * shared allowlist state, and `systemContext` feeds
- * [AllowlistGate.moduleAppliesTo].
- *
- * Observability policy (2026-10-30): this file carries **one-shot** lines only.
- * A hook that fired prints once, per process; silence means the branch was
- * never taken. The per-tick counters and the 30-min broadcast-gate summary were
- * removed with the probe layer — nothing consumed them, and the counters made
- * every hook look like an observation post instead of a fix.
- */
+/** Freeze / broadcast-policy subsystem (greeze, DomesticPolicy, UDP restrict, ListApps, broadcast queue). */
 internal object GreezeHooks {
 
     /** One-shot: first c2dm allow decided by the isRestrictReceiver gate. */
@@ -125,40 +97,10 @@ internal object GreezeHooks {
     }
 
     /**
-     * greeze (`com.miui.server.greeze.GreezeManagerService`): the ROM's freeze /
-     * broadcast-policy engine, and this module's largest system_server surface.
-     *
-     * The findings every decision below rests on (OS4 V816, each one read back
-     * from the running device, not from the disassembly alone):
-     *
-     * - `adb shell dumpsys greezer` is the one command worth running first: it
-     *   prints the live Settings (enable / fz_timeout / monitor),
-     *   `mCurrentCNPolicy`, `mGmsLimitEnabled`, the frozen process list, the
-     *   greeze history, **and the real contents of `mBroadcastTargetWhiteList`**
-     *   — 8 entries on this device, all Tencent / Feishu / Rimet. GMS is not one
-     *   of them, which is the whole reason the broadcast gates below exist.
-     * - Policy dispatch is Domestic here (`mCurrentCNPolicy: 1`, region CN).
-     *   `isPushApp` is declared **only** in `InternationalPolicyManager` (not in
-     *   the `PolicyManager` interface, not in `DomesticPolicyManager`), and that
-     *   class is never instantiated here — the hook on it was removed on
-     *   2026-10-30 rather than kept "for international ROMs": those do not need
-     *   this module at all, so there is no machine on which it could ever run.
-     * - GMS does not enter the freeze path at all: per-uid accounting reads
-     *   `uid=10133 frozen=0s` after 15h and `noControl` reports
-     *   `no_freeze:invisible`. The network hooks in this file are therefore
-     *   dormant, not the fix — but they are load-bearing peers of the freeze
-     *   chain, not redundancy: S12 answers at the chain's first gate (see the
-     *   reason map in [hookDomesticRestrictNet]), and the moment a caller
-     *   bypasses PolicyMaker, these are what keep GMS's network alive.
-     * - The real MIUI network engine is netd's
-     *   `OemNetdListener.setMiuiFirewallRule` (0 rules installed at runtime
-     *   here). The older `enablemiuistandby enable` standby chain is a dead
-     *   letter on this ROM — dnsproxyd answers `500 Command not recognized` — and
-     *   is intercepted only as an OTA hedge.
-     *
-     * A quiet night proves nothing on its own; FCM_HOOK_TECH_DOC.md §6.9
-     * fixes the wording for that case ("not observed in this window", never
-     * "not needed").
+     * greeze engine (`GreezeManagerService`). On OS4/V816 GMS never enters the
+     * freeze path (`dumpsys greezer`: GMS absent from `mBroadcastTargetWhiteList`),
+     * so the gates below are dormant peers of the chain; the real restrict-net
+     * answer is the first gate in [hookDomesticRestrictNet].
      */
     internal fun hookGreezeManagerService(env: HookEnv) {
         val module = env.module
@@ -189,13 +131,8 @@ internal object GreezeHooks {
             } else {
                 val uidLookup = getPackageNameFromUidMethod
                 env.hookE(isAllowBroadcastMethod).intercept { chain: XposedInterface.Chain ->
-                    // Argument order taken from the disassembly of the only caller
-                    // (GreezeManagerService, offset 00f4), not from the parameter
-                    // names, because everything below depends on it:
-                    //   arg0 = callerUid, arg1 = callerPkgName,
-                    //   arg2 = calleeUid, arg3 = calleePkgName, arg4 = action
-                    // The caller inverts the result: true ⇒ thawUidAsync(calleeUid)
-                    // and deliver, false ⇒ isNeedCachedBroadcast (defer).
+                    // Arg order from the caller's disassembly: callerUid, callerPkg,
+                    // calleeUid, calleePkg, action. true ⇒ thaw and deliver, false ⇒ defer.
                     var calleePkgName: String? = chain.getArg(3) as? String
                     if (uidLookup != null) {
                         try {
@@ -216,34 +153,19 @@ internal object GreezeHooks {
                         val callerUid = chain.getArg(0)
                         val callerPkg = chain.getArg(1) as? String
                         val callerPkgIsGms = HookerSupport.GMS_PACKAGE_NAME == callerPkg
-                        // P1 (2026-10-02): callerPkgName is not always populated in
-                        // the caller's Slog output, but callerUid always is. Same
-                        // gate, sturdier key — the two paths are counted separately
-                        // so the log shows which one actually carried the decision.
+                        // callerPkgName can be empty; callerUid is the sturdier key.
                         val callerUidIsGms = callerUid is Int && env.isGmsUid(callerUid)
                         val calleeIsGms = HookerSupport.GMS_PACKAGE_NAME == calleePkgName ||
                             HookerSupport.GMS_PERSISTENT_PROCESS_NAME == calleePkgName
-                        // The c2dm allow lives in isRestrictReceiver (S10). The
-                        // fallback that used to sit here was removed on
-                        // 2026-10-30 after the OS3 dump settled S10's targets:
-                        // `isRestrictReceiver(Intent,int,String,int,String)` and
-                        // `thawUidAsync(int,int,String)` exist with identical
-                        // signatures in both supported dexes, so S10 installs on
-                        // every generation this module supports. If it ever
-                        // fails, it reports through the install summary and the
-                        // ROM's freeze policy takes over, as on a device
-                        // without this module.
+                        // The c2dm allow lives in isRestrictReceiver, which installs on
+                        // both supported dexes; if it ever fails the ROM policy takes over.
                         if (calleeIsGms && HookerSupport.CN_DEFER_BROADCAST.contains(action)) {
                             return@intercept true
                         }
                         if (HookerSupport.ACTION_REMOTE_INTENT == action &&
                             (callerPkgIsGms || callerUidIsGms)
                         ) {
-                            // Reachable with the callee off the user's list.
-                            // Counted so "an unselected app is treated
-                            // exactly like a phone without the module" is an
-                            // observation rather than a claim — this is the path P0
-                            // hands back to the ROM.
+                            // Unselected callee: treated as if the module were absent.
                             if (!broadcastGateSkippedLogged) {
                                 broadcastGateSkippedLogged = true
                                 module.logGated(
@@ -267,22 +189,8 @@ internal object GreezeHooks {
         } catch (e: Exception) {
             module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to hook GreezeManagerService#isAllowBroadcast", e)
         }
-        // S3 (`deferBroadcastForMiui` → false for CN actions) was removed on
-        // 2026-10-30. Reachability on OS4 needs three things at once: the callee
-        // FULLY_FROZEN (isRestrictReceiver is the only caller of isAllowBroadcast),
-        // the cloud list `mAllowBroadcast` (or an important-app callee) admitting
-        // the action, and — for the GMS callee case that matters here — a pass
-        // through the frame where S2 already answers the same four actions at
-        // isAllowBroadcast's entry. No sample ever existed; the residual face is
-        // cloud-gated, which is the module's own exemption rule for keeping a hook.
-
-        // S4 (`triggerGMSLimitAction()V`): restored after verifying that
-        // `GreezeManagerService$12$1#run()` sends `mHandler.sendEmptyMessageDelayed(10, 10000L)`
-        // when `isGmsApp(uid) && !mScreenOn`, and `H#handleMessage` what=10 invokes
-        // `triggerGMSLimitAction()` directly on both OS3 and OS4. When `mGmsLimitEnabled`
-        // is true, the method calls `removeAurogonAllowList("com.google.android.gms")`
-        // before `triggerQuickFreeze(uid, 0)` — suppressing the entry prevents GMS from
-        // being stripped out of the Aurogon allowlist as well as skipping quick-freeze.
+        // S4 (triggerGMSLimitAction): without suppressing it, GMS gets removed from the
+        // Aurogon allowlist and quick-frozen when mGmsLimitEnabled and the screen is off.
         try {
             val triggerGmsLimitMethod =
                 GreezeManagerServiceClass.getDeclaredMethod("triggerGMSLimitAction")
@@ -306,10 +214,7 @@ internal object GreezeHooks {
             env.logSkip("GreezeManagerService#triggerGMSLimitAction absent, skip")
         }
 
-        // S5's target is OS4-only: the OS3 dex has no `updateGmsNetStatus`
-        // (verified 2026-10-30), so a miss there is a cross-generation fact,
-        // not a same-generation gap — hence DEBUG, which keeps the OS3 install
-        // summary's "absent on this ROM" count honest.
+        // S5 target is OS4-only; a miss on OS3 is a cross-generation fact (DEBUG).
         env.forceBooleanArg(
             GreezeManagerServiceClass,
             "updateGmsNetStatus",
@@ -318,11 +223,7 @@ internal object GreezeHooks {
             Log.DEBUG
         )
 
-        // Post-c2dm job window: during LaunchMode / ImmobulusMode, Greeze's
-        // `isJobRestrict(uid)` can block WorkManager/JobScheduler jobs scheduled
-        // right after an FCM broadcast arrives. Narrowed strictly to allowlisted
-        // uids within the 10s window recorded by `checkApplicationAutoStart` /
-        // `isRestrictReceiver`; outside that window the ROM's verdict is untouched.
+        // Post-c2dm job window: relax isJobRestrict only for allowlisted uids within 10s.
         try {
             val isJobRestrictMethod = GreezeManagerServiceClass.getDeclaredMethod(
                 "isJobRestrict",
@@ -367,57 +268,15 @@ internal object GreezeHooks {
     internal fun hookDomesticPolicyManager(env: HookEnv) {
         val DomesticPolicyManagerClass =
             env.classLoader.loadClass("com.miui.server.greeze.DomesticPolicyManager")
-        // S6 (`DomesticPolicyManager#deferBroadcast` counter) was removed on
-        // 2026-10-30: a c2dm reaching the ROM deferral policy is already visible
-        // as "not allowed upstream", and the counter had no consumer after the
-        // broadcast-gate summary went away.
+        // S6 (deferBroadcast counter) removed: already visible as "not allowed upstream".
 
         hookDomesticRestrictNet(env, DomesticPolicyManagerClass)
     }
 
     /**
-     * P0 #1 (action list 2.1): `DomesticPolicyManager#isRestrictNet(I)Z` → false for GMS.
-     *
-     * Polarity matters and was wrong in every earlier round, so it is recorded
-     * here from the bytecode instead of from the method names:
-     *
-     *   isNeedRestictNetworkPolicy(uid) == mMessageApp.contains(pkg)   // @16cc44
-     *   isRestrictNet(uid)               == !isNeedRestictNetworkPolicy(uid)   // @172c90
-     *
-     * `mMessageApp` is therefore the **exempt** list (544 entries on this ROM,
-     * probed at runtime: GMS absent), and the only caller of `isRestrictNet` is
-     * inside `GreezeManagerService.freezeUids(...)`:
-     *
-     *   if (isRestrictNet(uid)) { flags |= 0x0C00; closeSocketForAurogon(uid);
-     *                             updateAurogonUidRule(uid, true); }
-     *
-     * So true really means "restrict this uid's network", and GMS — being absent
-     * from the exempt list — would get its sockets torn if it were ever frozen.
-     *
-     * Not applicable today: `dumpsys greezer` shows GMS never entering the freeze
-     * path on this device (E7-3 closed, negative), so the hook does not fire in
-     * normal use. Settled 2026-10-30 — where S12 actually answers inside
-     * `AurogonFilterManager#filter` (the `0x40` bit) and where it does not:
-     *
-     *   0x40 SET   PolicyMaker#checkFilterWhitelist   0x20026a40  ← isAllowFreeze
-     *              main chain, FIRST gate (S13 pins isAllowFreeze above it, and
-     *              CANNOT_FREEZE=0, so the pin is correct)
-     *   0x40 SET   BigData…triggerHighCpuLoadFreeze   0x237eafa
-     *   0x40 SET   GMS#triggerIdleAppAction           0x23feefe
-     *   no 0x40    GMS#freezeAction (both gates)      0x50000000 / 0x20000000
-     *   no 0x40    PolicyMaker#checkStatePolicy       0x2000004  (second gate,
-     *              only reached when the first said FREEZE_ABLE)
-     *   no 0x40    GMS#preCheckInterest               0x1521c00 (+0x20|0x200|0x2000
-     *              when the screen is on)
-     *   no 0x40    BgCpuHighLoadManager#checkAllExemptions 0x378ab2
-     *
-     * So S12 stops GMS at the first gate of the main freeze chain; the branches
-     * below only matter for callers that bypass PolicyMaker. This hook shares
-     * the freeze path's fate: if GMS ever freezes, this is what keeps its
-     * network alive.
-     *
-     * Every other uid proceeds unchanged, so the instant-messaging apps that
-     * *are* on the exempt list keep their existing policy.
+     * `DomesticPolicyManager#isRestrictNet(uid)` → false for GMS. `mMessageApp`
+     * is the exempt list (GMS absent), and `isRestrictNet == !isNeedRestrictNetworkPolicy`,
+     * so true means "restrict this uid's network" (sockets torn on freeze).
      */
     private fun hookDomesticRestrictNet(
         env: HookEnv,
@@ -455,33 +314,9 @@ internal object GreezeHooks {
     }
 
     /**
-     * Action list 3.6: keep GMS off the ROM's UDP packet filter.
-     *
-     * Eight rounds judged `updateAurogonUidRule` dead because the Domestic
-     * implementation is an empty method — but that only covers the policy
-     * dispatch. Both branches of the *host* method end in the same private tail:
-     *
-     *   GreezeManagerService.updateAurogonUidRule(uid, allow)          @18bf08
-     *     ├─ CN:      PolicyManager.updateAurogonUidRule(...)   // Domestic = empty
-     *     └─ non-CN:  reflect ConnectivityManager#updateAurogonUidRule
-     *     ⇒ both fall through to udpPackageRestrict(uid, allow) @18ba14
-     *          allow=true  → PowerInsightService.setUidNetworkFilter(uid)
-     *          allow=false → PowerInsightService.clearUidNetworkFilter(uid)
-     *
-     * The freeze callers pass `true`, the thaw / binderDied / appDied callers pass
-     * `false`, so this mirrors 3.1: filtering is applied on freeze and withdrawn on
-     * thaw. Unlike 3.1 the tail is **not** an empty method on this device (CN model,
-     * `mPowerMilletEnable` true, `FilterEnablePolicy.isSupportPacketFilter()` true),
-     * so it is the more defensible of the two defence hooks.
-     *
-     * Only the `allow=true` direction is skipped. Skipping `allow=false` too would
-     * strand an already-installed filter and leave GMS permanently filtered.
-     *
-     * Not applicable today: E7-3 shows GMS never entering the freeze path, so
-     * this does not fire in normal use. It shares the freeze path's fate; S12's
-     * answer point inside `filter` is mapped in [hookDomesticRestrictNet]
-     * (0x40 set on the main chain's first gate, absent from `freezeAction`'s
-     * own two gates).
+     * Skip `updateAurogonUidRule(uid, true)` for GMS so the UDP packet filter
+     * stays off. Only the allow=true direction is skipped; allow=false must run
+     * or an installed filter would be stranded.
      */
     internal fun hookUdpPackageRestrict(env: HookEnv) {
         val module = env.module
@@ -522,19 +357,8 @@ internal object GreezeHooks {
         val module = env.module
         val ListAppsManagerClass =
             env.classLoader.loadClass("com.miui.server.greeze.power.ListAppsManager")
-        // SYSTEM_BLACK_LIST is deliberately NOT touched any more (2026-10-30).
-        // The OS4 dex settles the polarity the earlier revision could only
-        // guess at:
-        //
-        //   ListAppsManager.<init>  → SYSTEM_BLACK_LIST.addAll(array/greezer_power_black_list)
-        //                             if (!PolicyManager.isCnModel()) SYSTEM_BLACK_LIST.remove("com.google.android.gms")
-        //   PolicyMaker#checkStatePolicy      → isIncludeSystemBlack && plugged → CANNOT_FREEZE ("systemblack")
-        //   PolicyMaker#preCheckSystemApp     → isIncludeSystemBlack && plugged → "sysblack_plugged"
-        //
-        // So the set is an *exemption* list, and the ROM removes GMS from it only
-        // on non-CN builds — on this CN device `com.google.android.gms` is in
-        // `greezer_power_black_list` on purpose. Pruning it was the opposite of
-        // the module's goal (it removed a charging-time freeze exemption).
+        // SYSTEM_BLACK_LIST is an exemption list: on CN builds GMS is in it on
+        // purpose (charging-time freeze exemption) — do not prune it.
         val useDataField = findFirstField(
             ListAppsManagerClass, "mUseDataWhiteList", "USE_DATA_WHITE_LIST"
         )
@@ -544,13 +368,7 @@ internal object GreezeHooks {
                 "Failed to find ListAppsManager.mUseDataWhiteList or ListAppsManager.USE_DATA_WHITE_LIST"
             )
         }
-        // The use-data set is what `PolicyMaker#preCheckSystemApp` reads for the
-        // "whiteapp" exemption, and the ROM does not seed GMS into it on CN.
-        // The edit is idempotent, so one post-construction hook suffices.
-        // The use-data half used to sit on isInWhiteList, i.e. on every use-data
-        // query for every package: the set is process-wide and the entry only
-        // ever has to appear once, so a reflective field read per query bought
-        // nothing after the first call.
+        // Add GMS to the use-data set once after construction (the ROM does not on CN).
         if (useDataField != null) {
             for (constructor in ListAppsManagerClass.declaredConstructors) {
                 env.hookE(constructor).intercept { chain: XposedInterface.Chain ->
@@ -567,16 +385,6 @@ internal object GreezeHooks {
                 module.deoptimize(constructor)
             }
         }
-        // The isInWhiteList re-add backstop was removed on 2026-10-30 (second
-        // pass). OS4 dex: the only mutators of USE_DATA_WHITE_LIST are
-        // updateSleepMode(Z) — removeAll/addAll of SLEEP_MODE_CTRL_LIST, whose
-        // seed resource `greezer_sleep_mode_control_list` (0x1103013e) holds
-        // seven Xiaomi packages and never GMS — and dealCloudWhiteList(String),
-        // which only adds. Nothing on this generation can remove GMS from the
-        // set after the constructor injection above, so a per-query re-add hook
-        // had no reachable trigger. If a future ROM adds GMS to that resource,
-        // re-check here; the constructor hook alone does not survive a
-        // updateSleepMode(true) sweep in that case.
     }
 
     /** First declared field that exists, made accessible. Both ROM spellings are tried. */
@@ -602,12 +410,7 @@ internal object GreezeHooks {
         }
     }
 
-    /**
-     * The use-data set, resolved once when the field is static (it is on OS4:
-     * `USE_DATA_WHITE_LIST`), read per instance otherwise. Cached so the hot
-     * query path stops paying a reflective field read for a set that only ever
-     * needs one membership answer.
-     */
+    /** The use-data set, cached so hot queries avoid a reflective field read. */
     @Volatile
     private var useDataWhiteListCache: MutableSet<String>? = null
 
@@ -688,13 +491,8 @@ internal object GreezeHooks {
                     return@intercept true
                 }
                 // The only autostart gate this module answers is the branch
-                // above. A second branch used to drop its caller restriction
-                // and answer any push broadcast from the intent alone, the way
-                // the two reference modules do; it is gone because it never ran
-                // on anything the shipped GMS→c2dm hop had not answered already
-                // — real FCM calls always come from GMS, so `callerPackage` is
-                // GMS on every broadcast the module cares about, and with all
-                // four experiment switches off push still arrived.
+                // above. A broader second branch was removed: real FCM pushes
+                // always come from GMS, so it never ran on shipped devices.
             } catch (e: Exception) {
                 module.logGated(
                     Log.ERROR, HookerSupport.TAG,
@@ -705,22 +503,8 @@ internal object GreezeHooks {
         }
         module.deoptimize(checkApplicationAutoStartMethod)
 
-        // Second greeze gate. checkApplicationAutoStart only covers the cold-start
-        // (ResolveInfo) path; a warm but frozen receiver goes through this one, which
-        // asks GreezeManagerService#isRestrictReceiver. An earlier revision
-        // short-circuited BroadcastQueueModernStubImpl#checkReceiverIfRestricted, which
-        // skipped the thawUidAsync("bc_action") that isRestrictReceiver performs on its
-        // native pass-through path: the broadcast was dispatched to a still-frozen
-        // process, no one ever thawed it, and GMS retried the same message forever
-        // ("No response to broadcast"). Hook isRestrictReceiver itself instead — answer
-        // false (not restricted) and reproduce the native thaw before delivering.
-        //
-        // ponytail: checkReceiverIfRestricted is deliberately left unhooked, even
-        //   though every comparable external module still short-circuits it —
-        //   short-circuiting skips the thaw above. Cost: one extra
-        //   isRestrictReceiver round-trip per c2dm broadcast. Condition to add it
-        //   back: a real sample that is allowed here yet still ends in
-        //   "No response to broadcast", with proof the thaw is not what saved it.
+        // Warm-receiver gate: isRestrictReceiver. Short-circuiting its caller instead
+        // would skip the native thawUidAsync("bc_action") and leave GMS retrying forever.
         try {
             val GreezeManagerServiceClass =
                 classLoader.loadClass("com.miui.server.greeze.GreezeManagerService")
@@ -745,12 +529,7 @@ internal object GreezeHooks {
                 "isUidFrozen",
                 Int::class.javaPrimitiveType
             )?.also { it.isAccessible = true }
-            // OS3/OS4 anti-refreeze grace helper: Greeze's own thawUidAsync only
-            // grants 2000ms via ActionExecute#tryDelayFreeze(uid, 2000L, false).
-            // Extending to 10s (aligned with GMS's 10s Doze temp_allowlist) lets
-            // the target app finish TLS handshake / message fetch after wake.
-            // tryDelayFreeze takes max(existing, now + delay), so it never
-            // truncates a longer ROM-granted grace window.
+            // Extend the 2s anti-refreeze grace to 10s (aligned with GMS temp_allowlist).
             val powerStrategyModeField = try {
                 GreezeManagerServiceClass.getDeclaredField("mPowerStrategyMode")
                     .also { it.isAccessible = true }
@@ -847,12 +626,7 @@ internal object GreezeHooks {
                             true
                         }
                         if (frozen) {
-                            // Caller uid 1000 and a reason string follow the ROM's own
-                            // thawUidAsync calls. The native allowed path thaws with
-                            // "broadcast"; this hook deliberately keeps "bc_action"
-                            // (what the ROM's cached-broadcast early exits use) so a
-                            // module-triggered thaw stays distinguishable in greeze
-                            // history from a native one.
+                            // Keep reason "bc_action" so module-triggered thaws are distinguishable.
                             thawUidAsyncMethod.invoke(chain.thisObject, calleeUid, 1000, "bc_action")
                         }
                         return@intercept false

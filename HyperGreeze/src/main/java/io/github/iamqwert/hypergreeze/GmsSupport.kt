@@ -11,10 +11,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The GMS support / observation subsystem (P1–P4), extracted verbatim from
- * `Hooker` (zero-behaviour refactor). `Hooker`'s instance capabilities are
- * injected at the call sites: `module` is the [XposedInterface] the module
- * entry object is (`log` / `deoptimize`), `hookE` is `Hooker#hookE` (the
+ * The GMS support / observation subsystem (P1–P4). `Hooker`'s instance
+ * capabilities are injected at the call sites: `module` is the
+ * [XposedInterface] the module entry object is (`log` / `deoptimize`), `hookE` is `Hooker#hookE` (the
  * counted, `setId`-deduplicated hook builder — its `hooksInstalled` counter
  * feeds the end-of-install summary that stays with `Hooker`), `logSkip` /
  * `logSkipOtherGeneration` are the two absent-target reports (the counters and
@@ -101,14 +100,11 @@ internal object GmsSupport {
             } catch (e: NoSuchMethodException) {
                 env.logSkipOtherGeneration("NetdExecutor#initGmsChain")
             }
-            // P2 (`NetdExecutor#setGmsDnsBlockerState` → false) was removed on
-            // 2026-10-30. The method still resolves on OS4, but a full-dex scan
-            // of PowerKeeper finds **no caller at all** — and no reflective
-            // lookup either (the name appears in no string pool entry), so the
-            // old "dead on OS4, kept because resolving is free" note was
-            // describing a hook that could never execute. `NetdExecutor#execute`
-            // below still covers the DNS half for any generation that does call
-            // it, because `setuiddnsrule` for the GMS uid is rewritten there.
+            // P2 (`NetdExecutor#setGmsDnsBlockerState` → false) is not hooked:
+            // a full-dex scan of PowerKeeper finds no caller and no reflective
+            // lookup, so it could never execute on OS4. `NetdExecutor#execute`
+            // below still covers the DNS half by rewriting `setuiddnsrule` for
+            // the GMS uid.
             // OS3-only (cross-generation): the gms_wall chain toggle has no
             // OS4 counterpart, so this reports absent there via
             // logSkipOtherGeneration (DEBUG). See hookGmsObserver's header.
@@ -121,7 +117,7 @@ internal object GmsSupport {
                     val args = chain.args.toTypedArray()
                     // NetdExecutor.setGmsChainState(chain, enable): enable==true 下发
                     // "set_chain_state <chain> enable"，配合 initGmsChain(gms_wall, uid, "REJECT")
-                    // 即 true=开墙阻断 GMS（与已删除的 P2 `setGmsDnsBlockerState` 同极性）。
+                    // 即 true=开墙阻断 GMS（与 P2 `setGmsDnsBlockerState` 同极性）。
                     if (args.size > 1) {
                         args[1] = false
                     }

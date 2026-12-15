@@ -77,26 +77,11 @@ import kotlinx.coroutines.job
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * The three tabs of the M3 home's bottom navigation.
- *
- * 「设置」 reuses the settings page's own string: two copies of one label would
- * only be a drift waiting to happen. The about page is NOT a tab — it is a
- * second-level page reached from the module tab's about card.
- *
- * Each tab carries both fill states of its Material Symbol: the bar renders
- * the outlined (fill=0) cut for the tab at rest and the filled (fill=1) cut
- * for the selected one — the spec's way of marking selection, on top of the
- * indicator pill the item draws.
- */
+/** The three bottom-nav tabs; each carries fill=0 at rest and fill=1 selected. */
 enum class HomeTab(val titleRes: Int, val iconRes: Int, val iconFilledRes: Int) {
     Modules(R.string.nav_modules, R.drawable.ic_home, R.drawable.ic_home_filled),
     Apps(R.string.nav_apps, R.drawable.ic_apps_outline, R.drawable.ic_apps),
-    /**
-     * GCM's own event log, read through the module's system_server half (see
-     * [io.github.iamqwert.hypergreeze.records.RecordsScreen]). Sits
-     * between the whitelist and settings: it is a read-out, not a control.
-     */
+    /** GCM's event log read via the module's system_server half. */
     Records(R.string.nav_records, R.drawable.ic_records, R.drawable.ic_records),
     Settings(R.string.settings, R.drawable.ic_settings_outline, R.drawable.ic_settings)
 }
@@ -119,36 +104,9 @@ internal val HomeTab.miuixGlassIcon: ImageVector
     }
 
 /**
- * The Material 3 Expressive home frame: one [ShortNavigationBar] docked at the
- * screen's foot, the selected tab filling the rest — the plain bottom
- * navigation the spec describes, not a floating pill.
- *
- * The bar is the *short* bar, the expressive cut: the toolkit's baseline
- * [androidx.compose.material3.NavigationBar] is the pre-2025 component and the
- * M3 site no longer recommends it for new work, while `ShortNavigationBar` is
- * the one bar the library ships marked expressive. Its container height is the
- * same `NavigationBarTokens.ContainerHeight` token (64dp in this release — the
- * "80dp" the old comment here carried was stale), so the frame's geometry is
- * unchanged — what differs is the item: the indicator is the full-corner pill
- * the expressive spec draws, sized to the icon rather than to the item's cell.
- *
- * The bar sits in a plain [Column], not a Scaffold slot: every tab is itself a
- * full Scaffold (the app list's search bar, the settings page's collapsing
- * title), and a nested `bottomBar` would make each of them pad for a bar they
- * cannot see. Stacked as siblings, each tab's Scaffold fills the space above
- * the bar on its own.
- *
- * Two details keep that stacking honest:
- *  - `consumeWindowInsets` marks the navigation-bar inset spent inside the
- *    content box. The bar's own background already reaches under the gesture
- *    strip; without this, each tab's Scaffold would read the same inset again
- *    and leave a dead band of page background above the bar.
- *  - Each tab composes under its own [androidx.compose.runtime.saveable.SaveableStateProvider]
- *    key, so a page's scroll position (and everything else the saveable
- *    registry holds) survives a round trip to another tab.
- *
- * M3 only — the Miuix home keeps its single-page layout, so this composable
- * is never composed under that look.
+ * Material home frame: [ShortNavigationBar] in a plain [Column] (each tab is its
+ * own full Scaffold, so no nested bottomBar). The content box consumes the
+ * nav-bar inset; each tab keeps a SaveableStateProvider key.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -163,17 +121,14 @@ fun HomeShell(
     val widthDp = with(platformDensity) { containerSize.width.toDp() }
     val heightDp = with(platformDensity) { containerSize.height.toDp() }
     val useWideRail = widthDp >= 600.dp
-    // Phone landscape (heightDp < 480dp) stays Collapsed so the rail doesn't eat a third of the screen;
-    // tablets / unfolded large screens (widthDp >= 840dp && heightDp >= 480dp, or >= 1200dp) expand.
+    // Landscape phones stay collapsed; large/unfolded screens expand the rail.
     val expandWideRail = widthDp >= 1200.dp || (widthDp >= 840.dp && heightDp >= 480.dp)
     val stateHolder = rememberSaveableStateHolder()
     val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
 
     val tabHost: @Composable (Modifier) -> Unit = { hostModifier ->
         Box(modifier = hostModifier) {
-            // Standard Material 3 top-level navigation transition: Fade Through
-            // (fast, critically-damped cross-fade with a subtle 0.98 -> 1.0 scale)
-            // so tab switches are immediately interactive with zero pager hold.
+            // M3 fade-through transition with no pager hold.
             AnimatedContent(
                 targetState = selected,
                 transitionSpec = {
@@ -238,12 +193,7 @@ fun HomeShell(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // The bar below is a reserved row here, so a page's viewport already
-        // stops at the bar's top edge — but the last row of a list would still
-        // land flush against it, which is the crowding the app page showed. The
-        // clearance gives the list the same air at its foot that its search box
-        // has at the top; it is the pages' business to spend it (see
-        // [LocalFloatingBarClearance]), and every page does.
+        // Clearance at the list's foot above the bar; pages spend it themselves.
         CompositionLocalProvider(LocalFloatingBarClearance provides FLOATING_BAR_GAP) {
             tabHost(
                 Modifier
@@ -252,15 +202,7 @@ fun HomeShell(
                     .consumeWindowInsets(ShortNavigationBarDefaults.windowInsets)
             )
         }
-        // The bar, on the expressive cut: [ShortNavigationBar] pads the
-        // gesture inset INSIDE itself off the same container token the
-        // baseline bar reads (NavigationBarTokens.ContainerHeight, 64dp), so
-        // the ruled height and the stock M3 footing both survive the swap. The
-        // content box above consumes the navigation-bar inset (see its
-        // consumeWindowInsets, which now reads the short bar's default so both
-        // sides reference one value), so pages still stop at the bar's top
-        // edge; at large font scales the bar grows the same way the default
-        // always did.
+        // Short bar pads the gesture inset inside itself (64dp container height).
         ShortNavigationBar {
             HomeTab.entries.forEach { tab ->
                 ShortNavigationBarItem(
@@ -271,9 +213,7 @@ fun HomeShell(
                         onSelect(tab)
                     },
                     icon = {
-                        // fill=0 at rest, fill=1 selected — the symbol's two
-                        // cuts swap on selection, so the glyph itself marks
-                        // the tab as much as the pill under it does.
+                        // Glyph swaps fill=0/fill=1 on selection.
                         Icon(
                             painter = painterResource(
                                 if (tab == selected) tab.iconFilledRes else tab.iconRes
@@ -289,36 +229,8 @@ fun HomeShell(
 }
 
 /**
- * The Miuix home frame — the same three tabs as [HomeShell]. What the foot
- * looks like is decided by the look and, under the Miuix look, by one switch:
- *
- *  - Miuix look, 悬浮底栏 off: the library's own docked [MiuixNavigationBar],
- *    frosted — the standard HyperOS bottom bar.
- *  - Miuix look, 悬浮底栏 on: the same bar lifted into a floating capsule,
- *    its glass the Example's textureBlur recipe over the recorded pages.
- *  - SoftGlass look: always floating, and the bar is MIUIX's glass navigation
- *    bar ([SoftGlassNavigationBar]) on this app's material — the look's
- *    defining chrome, so it is not a switch but a certainty.
- *
- * The skeleton mirrors [HomeShell] exactly, for the same reasons: the bar is a
- * plain sibling below the content box (each tab is itself a full
- * [top.yukonga.miuix.kmp.basic.Scaffold], which must not pad for a bar it
- * cannot see), and each tab composes under its own SaveableStateProvider key
- * so a page's scroll position survives a round trip to another tab.
- *
- * The docked bar's inset bookkeeping: the library bar pads itself with the
- * navigation-bar inset INSIDE its own surface (its background reaches the
- * screen edge), so the content box consumes that inset — the same
- * `consumeWindowInsets` pass [HomeShell] runs — and each tab's Scaffold reads
- * a zero bottom inset instead of padding a dead band of page background above
- * the bar. The floating frames keep the same consume: nothing reserves the
- * bar's height, so the page content scrolls under the glass.
- *
- * The tab glyphs are the library's own icon set (see [miuixIcon]) under every
- * floating chrome; selection is the chrome's own ink treatment, never a fill
- * swap between two cuts.
- *
- * Miuix-dressed looks only — never composed under the Material look.
+ * Miuix home frame: the same three tabs as [HomeShell], with the floating glass
+ * bar (or rail on wide screens) and the content consuming the nav-bar inset.
  */
 @Composable
 fun MiuixHomeShell(
@@ -339,8 +251,7 @@ fun MiuixHomeShell(
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
             val backdrop = if (!useGlassRail) rememberMiuixSurfaceBackdrop(blurActive) else null
-            // Same bottom safe area the library bar pads itself with since 0.9.5-rc06:
-            // navigation bars, display cutout and caption bar, then its 24dp floor.
+            // Bottom safe area the library bar uses since 0.9.5-rc06.
             val insetDp = with(density) {
                 val navigationBar = WindowInsets.navigationBars.getBottom(this)
                 val displayCutout = WindowInsets.displayCutout.getBottom(this)
@@ -401,27 +312,13 @@ fun MiuixHomeShell(
  */
 private val FLOATING_BAR_GAP = 16.dp
 
-/**
- * The air the SoftGlass bar keeps off each side of the screen — MIUIX's own
- * inset for its glass navigation bar (the library's doc and its example both
- * pass 24dp). The bar itself owns its foot margin (MIUIX's floating margin over
- * the navigation inset); only the sides are the page shell's business.
- */
+/** Side inset of the glass bar (MIUIX's own 24dp); its foot margin is its own. */
 private val SOFTGLASS_BAR_SIDE_INSET = 24.dp
 
 /**
- * The tabs under whichever frame is in use, as a real pager — the reference's
- * container (KernelSU's MainScreen uses a HorizontalPager), and the reason its
- * tab switches never flash: pages are laid out adjacently and the swipe moves
- * the strip, so a switch never disposes one page before the next is drawn, and
- * a tap that lands mid-swipe simply re-aims the strip from wherever it is. The
- * old AnimatedContent slide did dispose the loser mid-transition, which is what
- * let a frame of nothing through on fast switches.
- *
- * Swiping the page itself switches tabs too, as the reference allows. Each tab
- * still composes under its own [SaveableStateProvider] key, and the pager keeps
- * every tab's neighbour composed, so a page's scroll position survives a round
- * trip either way.
+ * Pager-backed tabs. Pages stay composed side by side, so switches never
+ * dispose the outgoing page mid-transition (no blank frame), and swiping the
+ * page also switches tabs. Each tab's state is keyed so scroll positions survive.
  */
 @Composable
 private fun AnimatedTabContent(
@@ -435,14 +332,8 @@ private fun AnimatedTabContent(
         pageCount = { HomeTab.entries.size }
     )
     val scope = rememberCoroutineScope()
-    // The example's MainPagerState, folded into effect-shaped code: a tap aims
-    // the strip with the look's own navigation spring (Miuix's
-    // [PagerState.springAnimateToPage] under Miuix/SoftGlass, or
-    // `MaterialTheme.motionScheme.defaultSpatialSpec()` under Material) under a
-    // cancelling job, and WHILE that runs the page→selection sync is gated off —
-    // the strip slides THROUGH intermediate pages, and an ungated sync flips the
-    // bar's selection as each one crosses (the icon flicker two-finger tapping
-    // produced; the example gates it with `isNavigating` for exactly that).
+    // Tap animates the strip with the look's spring; gate page→selection sync while
+    // it runs so intermediate pages do not flip the bar's selection.
     var isNavigating by remember { mutableStateOf(false) }
     val navJob = remember { mutableStateOf<Job?>(null) }
     // The tab a swipe has just reported upward, still waiting for `selected` to

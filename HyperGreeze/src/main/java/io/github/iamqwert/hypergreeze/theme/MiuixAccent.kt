@@ -1,19 +1,13 @@
 package io.github.iamqwert.hypergreeze.theme
 
 /**
- * The 强调色 candidates offered under the Miuix look while 莫奈颜色 is on.
+ * Accent colours offered under the Miuix look while 莫奈颜色 is on: Material
+ * 500 tones plus a sakura pink. The first menu entry ("跟随壁纸") is not a
+ * colour; it is the stored 0 meaning no pick, so the menu builds it in front
+ * of this array.
  *
- * The list is the same set KernelSU's colour palette offers for its own Monet
- * derivation — the Material 500 tones plus its sakura — because that manager is
- * where the pick-a-key-colour row was borrowed from, and a reader moving
- * between the two apps should meet the same swatches in the same order. The
- * first menu entry ("跟随壁纸") is not a colour: it is the stored 0 that tells
- * [ThemePrefs] no pick has been made, and the menu builds it in front of this
- * array rather than the array carrying it.
- *
- * Consumed in two places that must stay in step: the appearance page builds
- * the menu from it, and [MiuixStyleTheme] feeds the picked value to Miuix's
- * Monet engine as its key colour.
+ * Used by the appearance page (menu entries) and [MiuixStyleTheme] (key colour
+ * fed to Miuix's Monet engine), which must stay in the same order.
  */
 val MIUIX_ACCENT_OPTIONS: IntArray = intArrayOf(
     0xFFF44336.toInt(), // red

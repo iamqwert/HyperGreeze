@@ -33,7 +33,7 @@ object UpdateChecker {
             updateAvailable: Boolean,
             latestVersion: String,
             downloadUrl: String,
-            releaseNotes: String = ""
+            releaseNotes: String
         )
 
         /**
@@ -62,11 +62,10 @@ object UpdateChecker {
     private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
     /**
-     * Network checks run here. Each check used to be a raw `Thread`; the scope
-     * changes nothing about the semantics (fire-and-forget, unbounded, one
-     * network call at a time in practice) but keeps them off the caller's
-     * thread and cancellable by process death exactly as before. Callbacks are
-     * still delivered on the main thread via [Handler], as the UI expects.
+     * Network checks run here: off the caller's thread, unbounded, one network
+     * call at a time in practice, and cancellable only by process death.
+     * Callbacks are delivered on the main thread via [Handler], as the UI
+     * expects.
      */
     private val checkScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

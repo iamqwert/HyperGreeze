@@ -1,8 +1,7 @@
 <!--
   Icons.Rounded.CheckCircleOutline from androidx.compose.material:material-icons-extended
-  1.7.8 (Apache-2.0, Copyright 2025 The Android Open Source Project) — the same
-  mark the reference status card wears as its watermark. M3 resource; the Miuix
-  home's status card paints it through tint.
+  1.7.8 (Apache-2.0, Copyright 2025 The Android Open Source Project) — watermark
+  for the Miuix status card, painted through tint.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

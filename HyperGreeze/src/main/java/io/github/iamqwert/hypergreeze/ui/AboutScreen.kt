@@ -130,22 +130,7 @@ import io.github.iamqwert.hypergreeze.theme.UiStyle
 import io.github.iamqwert.hypergreeze.theme.ThemePrefs
 import kotlinx.coroutines.launch
 
-/**
- * Settings: appearance, links, update check.
- *
- * Everything that used to be a hand-built View lives here now — the three
- * appearance menus were a ~190 line in-window overlay (positioned, outlined and
- * animated by hand because a popup window clipped its own overshoot), and the
- * seed swatches a custom [android.graphics.drawable.Drawable]. Compose has a
- * menu and a canvas, so both collapse to a few lines each.
- *
- * Side effects the screen cannot own stay in [AboutActions]: the update check
- * opens its release through the Activity, and the theme's View-side half —
- * window chrome and the back-preview snapshot — is the Activity's
- * `applyAppearanceChange`. The palette itself never reaches the Activity: the
- * appearance rows write through [AppearanceState], whose setters invalidate
- * the engine, and the theme re-skins in place.
- */
+/** Settings screen: appearance, per-feature sections, links and update check. */
 data class AboutActions(
     val onViewSource: () -> Unit,
     val onHelp: () -> Unit = {},
@@ -159,34 +144,15 @@ data class AboutActions(
     val onUpdateOpen: () -> Unit,
     /** Version line, read from PackageManager — the update check's own source. */
     val versionLine: String,
-    /**
-     * The hero's release tag, read from PackageManager in the reference about
-     * page's format ("v4.2.0 (54)").
-     */
+    /** Hero release tag: version name plus the version code, e.g. "v4.2.0 (54)". */
     val versionTag: String,
-    /**
-     * Repaints the View-side chrome a theme change must move but no
-     * recomposition reaches: the window background and the back-preview
-     * snapshot. The palette itself is invalidated by the [AppearanceState]
-     * setters — this callback never touches it.
-     */
+    /** Repaint View-side chrome (window background, back-preview snapshot). */
     val onAppearanceChange: () -> Unit,
-    /**
-     * The 预测性返回 switch, carried up because the page stack it governs is
-     * the Activity's composition and not this screen's: the switch writes the
-     * pref (through [Prefs]) and this hands the new value to whatever owns the
-     * `NavDisplay`, which re-stamps the swipe direction on its entries.
-     */
+    /** Hands the new 预测性返回 value to the owner of the `NavDisplay`. */
     val onPredictiveBackChange: (Boolean) -> Unit
 )
 
-/**
- * What a manual update check answered, in the terms the screen shows it.
- *
- * Three answers, not two: "no newer release" and "the check itself failed" read
- * very differently to someone who is wondering whether they are up to date, and
- * a failed check must not be allowed to look like a clean bill of health.
- */
+/** Three distinct manual update-check answers: available, none, failed. */
 sealed interface UpdateOutcome {
     /** Already on the newest release. */
     data object None : UpdateOutcome
@@ -212,13 +178,7 @@ fun AboutScreen(
     modifier: Modifier = Modifier,
     /** False hides the back control: the bottom-nav tab hosts this page. */
     showBack: Boolean = true,
-    /**
-     * False drops the「关于」section (update check, source, licences)
-     * from the page. On the M3 home that section lives on its own「关于」tab
-     * ([AboutTabScreen]) — carrying it on both tabs would be two copies of one
-     * card; the Miuix AboutActivity keeps it, because there is no other home
-     * for it there.
-     */
+    /** False drops the「关于」section (it lives on the M3 home's own 关于 tab). */
     showProjectSection: Boolean = true,
     /**
      * The M3 feedback surface. Owned by the caller — the messages come from
@@ -232,9 +192,7 @@ fun AboutScreen(
         modifier = modifier,
         showBack = showBack,
         snackbarHostState = snackbarHostState,
-        // A bare bar on both looks: the help entry used to sit here as a lone
-        // Material icon, but on the M3 home it now lives on the about page
-        // with the project rows; the Miuix branch never had a bar icon.
+        // Bar carries no action icon.
         actions = {}
     ) { innerPadding ->
         // Hoisted out of [AboutBody] for the indicator: the bar has to ride the
@@ -251,11 +209,7 @@ fun AboutScreen(
             topPadding = innerPadding.calculateTopPadding(),
             bottomPadding = innerPadding.calculateBottomPadding()
         )
-        // The same indicator the about page wears — this page IS a settings
-        // list, and HyperOS draws a thumb on every one of them. It was missing
-        // here for a reading error, not for a reason: the bar that already
-        // existed belongs to [AboutTabScreen], a different body, and the tab
-        // host reaches [AboutBody] instead.
+        // Miuix scroll indicator.
         MiuixScrollBar(
             listState = listState,
             modifier = Modifier.align(Alignment.CenterEnd),
@@ -265,13 +219,7 @@ fun AboutScreen(
     }
 }
 
-/**
- * The about page: the project section pulled out of the settings page and
- * given a page of its own — source, licence, the component list, and the
- * user guide that used to ride the M3 settings bar. Reached from the module
- * tab's about card; the settings tab drops the same section, so the card
- * exists exactly once either way.
- */
+/** About page: source, licence, component list and user guide. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalScrollBarApi::class)
 @Composable
 fun AboutTabScreen(
@@ -286,25 +234,11 @@ fun AboutTabScreen(
 ) {
     val miuix = LocalUiStyle.current.isMiuixBased
     val blurEnabled = isMiuixBlurActive()
-    // The page's dynamic background is also what its glass is made of: the
-    // gradient is recorded into this layer, the background fills it, and
-    // everything drawn on top of it samples it — the hero's wordmark, the
-    // section's cards. Respecting the global blur toggle mirrors the reference's
-    // `rememberBlurBackdrop()`: when blur is off, cards and wordmark fall back
-    // to their plain surfaces and ink.
+    // Shared backdrop for the hero and glass cards; blur off falls back to plain surfaces.
     val glassBackdrop = rememberLayerBackdrop()
     val activeBackdrop = if (miuix && blurEnabled) glassBackdrop else null
-    // The reference page's layout (the Example's AboutPage), element for
-    // element: the hero is NOT a list item — it is the content box's first
-    // child, drawn beneath the list and never moving, while the list above it
-    // carries a transparent spacer (the reference's `logoSpacer`, keyed and
-    // measured the same way) and then the cards. Scrolling slides the cards up
-    // OVER the standing hero; the hero answers with the reference's own fade
-    // clock — one [scrollProgress] over the spacer's height, the release tag
-    // leaving first (0.05–0.20), then the wordmark (0.20–0.35), then the mark
-    // (0.35–0.50), each with a 5% shrink. The card item then fills the rest of
-    // the viewport (`fillParentMaxHeight`), which is what makes the page
-    // scrollable on every screen even though it carries only two cards.
+    // Fixed hero sits behind the list; a transparent spacer lets cards scroll
+    // over it while scrollProgress drives the staged fade (tag → wordmark → mark).
     val listState = rememberPageListState()
     val scrollProgress by remember {
         computedStateOf {
@@ -324,9 +258,7 @@ fun AboutTabScreen(
             }
         }
     }
-    // The fixed hero's logo column, measured live — the spacer's base (the
-    // reference's `logoHeightDp`, the same 300dp stand-in until the first
-    // layout pass reports).
+    // Height of the logo column, measured after first layout.
     var logoHeightDp by remember { mutableStateOf(300.dp) }
 
     CompositionLocalProvider(
@@ -337,10 +269,7 @@ fun AboutTabScreen(
             onBack = onBack,
             modifier = modifier,
             snackbarHostState = snackbarHostState,
-            // The look's own dynamic background — the OS3 mesh the system paints
-            // behind its about pages, Miuix look only. It fades out with the
-            // hero, the reference's own ramp: the mesh and the mark are one
-            // picture, and the picture is the hero.
+            // Miuix-only mesh background, fading out with the hero.
             background = if (miuix) {
                 {
                     MiuixBgEffectBackground(
@@ -355,12 +284,7 @@ fun AboutTabScreen(
             } else {
                 null
             },
-            // Miuix only, and only because the hero above IS this page's title:
-            // the compact bar, its title walking in as the hero walks out.
-            // A provider, not a value: the Example hands its hero travel to the
-            // bar as `scrollProgressProvider` for the same reason — reading the
-            // frame-rate number here would recompose this whole page body every
-            // frame of scroll, where the bar's slot alone is the right scope.
+            // Provider so scroll frames recompose only the bar's title slot.
             barScrollProgress = if (miuix) {
                 { scrollProgress }
             } else {
@@ -373,9 +297,7 @@ fun AboutTabScreen(
         ) { innerPadding ->
             val barTop = innerPadding.calculateTopPadding()
             Box(modifier = Modifier.fillMaxSize()) {
-                // The reference's standing hero, drawn as the box's first child:
-                // beneath the list, fixed for the life of the page. The list
-                // slides its cards up over it; the hero's own fade clock answers.
+                // Fixed hero under the scrolling list.
                 if (miuix) {
                     AboutHeroMiuix(
                         versionTag = actions.versionTag,
@@ -389,29 +311,19 @@ fun AboutTabScreen(
                         .fillMaxSize()
                         .listScrollEndHaptic()
                         .pageOverscroll()
-                        // The reference leaves the list inset-free — its cards
-                        // carry the page's 12dp margin themselves (the [GlassCard]s
-                        // below). The Material look keeps its own inset at the
-                        // list, whose rows are full-width group members.
+                        // Miuix cards carry their own 12dp inset; Material insets the list.
                         .padding(
                             start = if (miuix) 0.dp else pageHorizontalInset(),
                             end = if (miuix) 0.dp else pageHorizontalInset()
                         ),
                     state = listState,
                     overscrollEffect = rememberPageOverscrollEffect(),
-                    // No bottom padding: the card column below owns its own foot
-                    // (and the floating-bar clearance), the way the reference
-                    // does — putting it on the list would double it.
+                    // The card column owns the bottom gap, including floating-bar clearance.
                     contentPadding = PaddingValues(top = barTop)
                 ) {
                     if (miuix) {
-                        // The reference's transparent spacer — the list's first
-                        // item, holding the standing hero's air open: its own
-                        // measured height plus the 40+52dp over the logo column
-                        // (the reference's `logoPaddingTop − scrollPaddingTop`
-                        // term, with the bar's height cancelling) and the 126dp
-                        // under the release tag. The fade clock measures this
-                        // item; the cards scroll over the hero through it.
+                        // Transparent spacer keeping the standing hero's height;
+                        // its measured height also drives the fade clock.
                         item(key = LOGO_SPACER_KEY) {
                             Box(
                                 Modifier
@@ -420,18 +332,13 @@ fun AboutTabScreen(
                             )
                         }
                     } else {
-                        // The Material hero stays an ordinary item: this look has
-                        // its own collapsing large title, no compact-bar trick.
+                        // Material hero is an ordinary item under its own large title.
                         item {
                             AboutHeroMaterial(versionTag = actions.versionTag)
                         }
                     }
-                    // One viewport of column under the cards: the guarantee that
-                    // the list is the hero taller than the viewport on any
-                    // screen, so the collapse is always reachable. On the Miuix
-                    // look the cards are made of the page's own gradient —
-                    // [textureBlur] blurs the recorded backdrop through each
-                    // card instead of covering it, the reference's about page.
+                    // One viewport of column under the cards keeps the list
+                    // scrollable on every screen and makes the collapse reachable.
                     item(key = ABOUT_SECTION_KEY) {
                         Box {
                             Spacer(Modifier.fillParentMaxHeight())
@@ -451,7 +358,6 @@ fun AboutTabScreen(
                     }
                 }
                 if (miuix) {
-                    // The reference's scroll indicator, riding the same list.
                     VerticalScrollBar(
                         adapter = rememberScrollBarAdapter(listState),
                         modifier = Modifier
@@ -469,36 +375,10 @@ fun AboutTabScreen(
 }
 
 /**
- * The about hero under the Miuix look — the reference Miuix app's about page
- * composition (the Example's AboutPage), element for element: the full-colour
- * launcher icon at 88dp (no plate behind it — the app's icon is full-bleed,
- * unlike the reference's inset one), the app name in 35sp bold (12dp over, 5dp
- * under) and the release tag in 14sp beneath, centred. No card, no section
- * title, no subtitle.
- *
- * The hero STANDS — it is the content box's first child, beneath the scrolling
- * list, and never moves; the cards slide up over it through the transparent
- * spacer item, and it answers with the reference's fade clock. The fades
- * themselves are this page's own zero-layer pipeline, though — NOT the
- * reference's deferred `graphicsLayer` lambdas: every layer-bearing node this
- * hero ever wore mis-drew (the mark offset left, then absent until a scroll
- * forced a redraw), while ink-alpha fades have never missed a frame. The tag
- * leaves first (0.05–0.20), then the wordmark (0.20–0.35), then the mark
- * (0.35–0.50) of the spacer's height; the 5% shrink rides the layer and is
- * gone with it — five percent during a fade is beyond noticing.
- *
- * The wordmark is made of the page's own dynamic gradient: [textureBlur] with
- * `DstIn` keeps the blurred backdrop where the text's alpha is, and the
- * reference's blend passes push that sample to the vivid, moving ink the look
- * is known for. With no backdrop there is nothing to sample and the plain ink
- * stands. The mark itself wears no glass — the reference shows it as the
- * launcher icon the home screen shows, white plate and all.
- *
- * @param topPadding The bar's height: the reference's hero rides `topBar + 40dp`
- *   of air over the logo column, with 52dp more inside the column itself.
- * @param onColumnHeight Reports the logo column's own height, air excluded —
- *   the base the spacer's height is built from (the reference's
- *   `logoHeightDp`, measured by `onSizeChanged` the same way).
+ * Fixed about hero under the Miuix look: icon, app name and release tag. The
+ * list scrolls over it, while [scrollProgressProvider] fades the three stages
+ * in order (tag, wordmark, mark) using ink alpha rather than graphics layers —
+ * layer-bearing nodes on this hero mis-drew on scroll.
  */
 @Composable
 private fun AboutHeroMiuix(
@@ -512,10 +392,7 @@ private fun AboutHeroMiuix(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // The reference's own air: the bar's height, 40dp over the logo
-            // column, and 52dp more inside it. The 126dp under the release tag
-            // is NOT here — it belongs to the list's spacer item, the reference
-            // keeps the two apart and so does the spacer arithmetic above.
+            // Top air belongs to the column; the gap under the tag belongs to the spacer.
             .padding(
                 top = topPadding + 40.dp + 52.dp,
                 start = WindowInsets.displayCutout.asPaddingValues()
@@ -523,15 +400,12 @@ private fun AboutHeroMiuix(
                 end = WindowInsets.displayCutout.asPaddingValues()
                     .calculateRightPadding(LayoutDirection.Ltr)
             )
-            // The reference's measurement: the column's own extent, its air
-            // excluded — the spacer's base.
+            // Report the column's own height (padding excluded) for the spacer.
             .onSizeChanged { size ->
                 with(density) { onColumnHeight(size.height.toDp()) }
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // The page's gradient, or null on a page with none to sample — the
-        // same local the about page's cards are made of.
         val backdrop = LocalMiuixGlassBackdrop.current
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val nameGlass = if (backdrop == null) {
@@ -552,10 +426,7 @@ private fun AboutHeroMiuix(
             ((scrollProgressProvider() - 0.35f) / 0.15f).coerceIn(0f, 1f)
         val nameInk = MiuixTheme.colorScheme.onBackground
         if (backdrop != null) {
-            // Render the transparent monochrome brand mark (cloud + evenOdd ECG
-            // cutout) directly through the same DstIn textureBlur pass as the
-            // wordmark so it samples the live OS3 mesh behind it. Kept
-            // full-width and layer-free to match the proven blur node shape.
+            // Monochrome mark sampled through the same DstIn blur as the wordmark.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -571,8 +442,7 @@ private fun AboutHeroMiuix(
                 )
             }
         } else {
-            // Fallback when blur/backdrop is inactive: show the full-colour
-            // launcher icon raster without any graphicsLayer.
+            // Blur off: full-colour launcher icon instead.
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
@@ -585,21 +455,8 @@ private fun AboutHeroMiuix(
                 )
             }
         }
-        // The wordmark fades through its INK, not a layer: with the glass on,
-        // the DstIn pass multiplies the blur sample by the text's own alpha,
-        // so an in-ink fade fades the whole glass. The node is made to match
-        // the glass cards' proven shape in every respect the blur can see —
-        // full-width, no graphicsLayer ahead of the blur.
-        //
-        // The reference fades this stage with a layer OVER an untouched ink —
-        // color = colorScheme.onBackground, and a graphicsLayer { alpha = 1 -
-        // projectNameProgress } (plus a 5% shrink) multiplying it — so the ink
-        // keeps its own 0xE6 alpha and the glass mask is 90% at rest.
-        // This hero takes no layer, so the same product is taken in ink
-        // instead: ink.alpha * (1 - nameProgress). Copying over that alpha
-        // (alpha = 1f - progress) would paint the mask at 100% — a glass
-        // wordmark a tenth brighter than the reference's, and a plain glyph at
-        // full strength when the blur is off.
+        // Fade through ink alpha (not a layer) so the glass mask follows the
+        // wordmark; the node stays full-width and layer-free for the blur.
         val nameProgress =
             ((scrollProgressProvider() - 0.20f) / 0.15f).coerceIn(0f, 1f)
         MiuixText(
@@ -613,25 +470,8 @@ private fun AboutHeroMiuix(
             fontSize = 35.sp,
             textAlign = TextAlign.Center
         )
-        // "v4.2.0 (54)" — the release tag, not a sentence about versions.
-        // First of the three stages to leave, through its ink like the
-        // wordmark above: no deferred layer on the node.
-        //
-        // The ink is the reference's own — colorScheme.onSurfaceVariantSummary,
-        // never interpolated — and the reference never rewrites its alpha:
-        // that token is 0x80FFFFFF, a colour that CARRIES its half alpha, so
-        // the tag is the soft grey beside the wordmark the moment it is
-        // painted. KernelSU fades it with a LAYER over that ink
-        // (graphicsLayer { alpha = 1 - versionCodeProgress }, plus a 5%
-        // shrink), which multiplies layer × ink and leaves the 50% intact at
-        // rest.
-        //
-        // This hero wears no layers (see the note above the wordmark), so the
-        // fade multiplies the token's own alpha in ink instead —
-        // tagInk.alpha * (1 - tagProgress) — the same product the reference's
-        // layer produces. What it must never do is REPLACE that alpha:
-        // copy(alpha = 1f - progress) paints the tag 0xFFFFFFFF at rest, a
-        // second headline under the wordmark instead of the reference's grey.
+        // Multiply the token's own alpha; replacing it would paint the tag
+        // opaque and drop the intended grey.
         val tagProgress =
             ((scrollProgressProvider() - 0.05f) / 0.15f).coerceIn(0f, 1f)
         val tagInk = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -654,12 +494,7 @@ private const val ABOUT_SECTION_KEY = "about"
 /** The wordmark glass's blur radius, in the blur library's own units (matches miuix demo). */
 private const val NAME_BLUR_RADIUS = 100f
 
-/**
- * The ink the wordmark's glass is pushed to, copied from the reference: a
- * colour-burn, a linear light and a saturated Lab pass on light pages, a
- * colour-dodge, a linear light and the same Lab pass on dark ones. The Lab
- * passes are what inject the colour the text would otherwise not have.
- */
+/** Ink blend passes for the glass wordmark on light and dark pages. */
 private val LOGO_BLEND_LIGHT = listOf(
     BlendColorEntry(Color(0xcc4a4a4a), BlurBlendMode.ColorBurn),
     BlendColorEntry(Color(0xff4f4f4f), BlurBlendMode.LinearLight),
@@ -744,10 +579,7 @@ private fun AboutHeroMaterial(versionTag: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // The bottom is the hero-to-card gap, the same 126dp the reference
-            // about page keeps under the release tag: the air between the tag
-            // and the page's one card is the look's own, not each hero's
-            // business, so the two looks keep the card at the same line.
+            // Shared 126dp air between the release tag and the card below.
             .padding(top = 32.dp, bottom = 126.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -782,10 +614,8 @@ private fun AboutHeroMaterial(versionTag: String) {
  * The「关于」card. Self-contained — it carries the update state the settings
  * body used to hold, because on the M3 home it is the whole「关于」tab.
  *
- * In [aboutOnly] mode it is exactly the three rows the reference about page
- * keeps: 「查看源代码」 and 「许可证」, both to the GPL-3.0 licence text, and
- * 「开放源代码许可」 to the component list. The full settings page keeps the
- * update check and its badge as well; the privacy page is gone everywhere.
+ * In [aboutOnly] mode it shows the three project rows: source, licence and
+ * open-source licences. The full settings page also shows the update check.
  */
 @Composable
 private fun AboutProjectSection(
@@ -837,13 +667,8 @@ private fun AboutProjectSection(
         )
     }
 
-    // No section title above the rows: the reference about page reads as one
-    // hero + one list, and the page's own title bar already names the place.
-    //
-    // Under Miuix the body IS the reference about page's own, verbatim: two
-    // separate cards with the page's 12dp margin and a 12dp seam between them,
-    // rows of title + right-end value text — no icons, no summary lines. The
-    // Material look keeps its own group card, the same three rows single-line.
+    // Miuix draws the rows as two plain cards (title + right-end value);
+    // Material keeps its single group card.
     if (LocalUiStyle.current.isMiuixBased) {
         Column {
             GlassCard(
@@ -962,11 +787,7 @@ private fun AboutProjectSection(
     }
 }
 
-/**
- * The right-end value of an about row — the reference about page's own quiet
- * grey ("GitHub", "Apache-2.0"), the library's body2 in the summary ink under
- * the Miuix look, M3's bodyMedium in the variant ink under Material.
- */
+/** Quiet right-end value for an about row (e.g. "GitHub", "GPL-3.0"). */
 @Composable
 private fun AboutRowValue(text: String) {
     if (LocalUiStyle.current.isMiuixBased) {
@@ -1014,35 +835,29 @@ private fun AboutBody(
     // is only the answer the UI last left behind (same rule as the experiment
     // page's mirrors).
     var wechatDozeKeepout by remember { mutableStateOf(Prefs.readLocalWechatDozeKeepout(context)) }
-    // 夜间休眠不断开 WiFi / 移动数据：前者是主开关，后者只在主开关开启时
-    // 出现并生效；关闭主开关会自动把后者写回关闭。hook 侧读移动数据键时
-    // 也要求 WiFi 主键为开，避免旧配置或导入备份里残留的单开数据生效。
+    // 移动数据子开关只在 WiFi 主开关开启时展示并生效。
     var sleepKeepalive by remember { mutableStateOf(Prefs.readLocalSleepKeepalive(context)) }
-    // 主开关关着时子项一律按关显示：旧配置/备份里若只有 data 键为真，
-    // 打开主开关时会被下面的同步写回清理掉，不会自动亮起子项。
     var sleepKeepaliveData by remember {
         mutableStateOf(
             Prefs.readLocalSleepKeepalive(context) && Prefs.readLocalSleepKeepaliveData(context)
         )
     }
-    // 网络连接：弱 WiFi 保持连接 + 其阈值子项。读数一次，写入走 [Prefs]，
-    // system_server 侧的下一次评分更新即生效。
     var wifiWeakSignalRelaxed by remember {
         mutableStateOf(Prefs.readLocalWifiWeakSignalSwitchRelaxed(context))
     }
     var wifiWeakSignalFloor by remember {
         mutableIntStateOf(Prefs.readLocalWifiWeakSignalFloor(context))
     }
-    // 弱信号阈值滑杆的范围（30–50 连续整数，无极调节）。
     val wifiFloorRange = Prefs.WIFI_WEAK_SIGNAL_FLOOR_MIN..Prefs.WIFI_WEAK_SIGNAL_FLOOR_MAX
-    // 滑杆上的档位标记：每 5 一格（旧四档 + 新上限 50），只是刻度不是吸附点。
     val wifiFloorKeyPoints = remember(wifiFloorRange) {
         (Prefs.WIFI_WEAK_SIGNAL_FLOOR_MIN..Prefs.WIFI_WEAK_SIGNAL_FLOOR_MAX step 5).toList()
     }
+    val onWifiFloorChange: (Int) -> Unit = { picked ->
+        Prefs.writeWifiWeakSignalFloor(context, Prefs.remote(), picked)
+        wifiWeakSignalFloor = picked
+    }
     val motion = MaterialTheme.motionScheme
-    // 自动勾选新装应用：它不作用于某个 ROM 门，而是扩展应用页勾选状态的来源
-    // （见 MainActivity.handleAutoCheckToggle 与 AllowlistGate 的虚拟成员合并），
-    // 所以从实验页搬到设置页后依旧没有空白名单提示。
+    // 自动勾选影响应用页的勾选来源（见 AllowlistGate）。
     var autoCheckNew by remember { mutableStateOf(Prefs.readLocalAutoCheckNew(context)) }
     var debugLog by remember {
         mutableStateOf(Prefs.readLocalDebugLog(context))
@@ -1201,11 +1016,7 @@ private fun AboutBody(
         }
 
         item {
-            // 电池与后台：微信电池优化保活、夜间休眠不断开 WiFi 主开关及其
-            // 移动数据子项，再加两个跳转（系统电池用量、自启动管理）。都不是
-            // 实验——无探测、无门，hook 各读一个开关；自启动入口只做跳转，
-            // 模块不写 ROM 的设置。夜间休眠两行原为平级，2026-12-15 改为
-            // WiFi 主开关展开移动数据子项，关闭主开关自动禁用子项。
+            // 电池与后台：微信保活、夜间休眠不断网主/子开关、系统电池用量与自启动入口。
             SectionTitle(R.string.about_section_battery)
             SettingsGroup {
                 SettingsSwitchCard(
@@ -1300,9 +1111,7 @@ private fun AboutBody(
                     first = false,
                     last = false
                 )
-                // 自启动管理入口：只跳转手机管家的自启动页，模块不在这里写任何
-                // 设置。它原先与已退役的服务绑定门（S24）同组，门删除后先单开
-                // 一节，2026-12-15 并入本区——同属省电与后台行为。
+                // 自启动管理入口：只跳转手机管家页面。
                 NavCard(
                     iconRes = R.drawable.ic_autostart_manage,
                     title = stringResource(R.string.experiment_wake_autostart_write),
@@ -1330,9 +1139,7 @@ private fun AboutBody(
         }
 
         item {
-            // 「网络连接」区：弱 WiFi 保持连接，以及它自己的阈值子项。原先在实验
-            // 页，实验页最后一节搬走后整页已删除（2026-12-14），开关的行为与
-            // hook 读点均未改动。
+            // 「网络连接」区：弱 WiFi 保持连接与阈值子项。
             SectionTitle(R.string.experiment_section_network)
             Column {
                 SettingsSwitchCard(
@@ -1361,8 +1168,7 @@ private fun AboutBody(
                 ) {
                     Column {
                         GroupRowGap()
-                        // 阈值两观感都用无极滑杆（30–50 连续整数）：Miuix 用库的
-                        // SliderPreference，Material 用 M3E 的 state-based Slider。
+                        // 阈值两观感都用连续滑杆（30–50，带刻度）。
                         if (LocalUiStyle.current.isMiuixBased) {
                             MiuixSliderCard(
                                 title = stringResource(R.string.experiment_wifi_weak_signal_floor),
@@ -1372,10 +1178,7 @@ private fun AboutBody(
                                 value = wifiWeakSignalFloor,
                                 valueRange = wifiFloorRange,
                                 keyPoints = wifiFloorKeyPoints,
-                                onValueChangeFinished = { picked ->
-                                    Prefs.writeWifiWeakSignalFloor(context, Prefs.remote(), picked)
-                                    wifiWeakSignalFloor = picked
-                                },
+                                onValueChangeFinished = onWifiFloorChange,
                                 first = false,
                                 last = true
                             )
@@ -1389,10 +1192,7 @@ private fun AboutBody(
                                 value = wifiWeakSignalFloor,
                                 valueRange = wifiFloorRange,
                                 keyPoints = wifiFloorKeyPoints,
-                                onValueChangeFinished = { picked ->
-                                    Prefs.writeWifiWeakSignalFloor(context, Prefs.remote(), picked)
-                                    wifiWeakSignalFloor = picked
-                                },
+                                onValueChangeFinished = onWifiFloorChange,
                                 first = false,
                                 last = true
                             )

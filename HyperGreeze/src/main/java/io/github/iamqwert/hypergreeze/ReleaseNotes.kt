@@ -1,40 +1,19 @@
 package io.github.iamqwert.hypergreeze
 
-/**
- * One displayable line of a release-notes section. The update dialog's
- * renderer turns these into styled text; keeping the shape here lets the pure
- * parsing be pinned by JVM tests without Compose.
- */
+/** One displayable release-note line. */
 sealed interface ReleaseNoteLine {
-    /** A `####` group heading. */
     data class Section(val text: String) : ReleaseNoteLine
-
-    /** A `-` bullet (inline `**bold**` / backticks still present). */
     data class Bullet(val text: String) : ReleaseNoteLine
-
-    /** A paragraph or `>` note. */
     data class Paragraph(val text: String) : ReleaseNoteLine
 }
 
-/**
- * Pure parsing of GitHub release notes for the in-app update dialog.
- *
- * Both update paths land in one Markdown-like shape: the API response's `body`
- * is Markdown already, and the Atom fallback's XML-escaped HTML `<content>` is
- * converted to the same headings/bullets. The dialog then only needs one
- * lightweight renderer, and none of this adds a Markdown dependency.
- */
+/** Parses GitHub release notes (API Markdown or Atom HTML) for the update dialog. */
 object ReleaseNotes {
 
     private val LANGUAGE_HEADING = Regex("^###\\s+(简体中文|English)\\s*$")
     private val HR_LINE = Regex("^[-*_]{3,}$")
 
-    /**
-     * Selects the section matching the UI language. Notes without language
-     * headings (older single-language releases) are returned unchanged; if the
-     * requested heading is missing, the first available section is used rather
-     * than showing an empty dialog.
-     */
+    /** Picks the section matching the UI language; falls back to the whole text. */
     @JvmStatic
     fun forLanguage(notes: String, chinese: Boolean): String {
         val trimmed = notes.trim()
@@ -52,7 +31,6 @@ object ReleaseNotes {
         return lines.subList(start + 1, end).joinToString("\n").trim()
     }
 
-    /** Splits a selected section into headings, bullets and paragraphs. */
     @JvmStatic
     fun parseLines(section: String): List<ReleaseNoteLine> {
         if (section.isBlank()) return emptyList()
@@ -64,8 +42,7 @@ object ReleaseNotes {
                 line.startsWith("#### ") ->
                     out.add(ReleaseNoteLine.Section(line.removePrefix("#### ").trim()))
 
-                line.startsWith("### ") || line.startsWith("## ") ||
-                    line.startsWith("# ") -> Unit
+                line.startsWith("#") -> Unit
 
                 line.startsWith("- ") || line.startsWith("* ") ->
                     out.add(ReleaseNoteLine.Bullet(line.substring(2).trim()))
@@ -79,17 +56,11 @@ object ReleaseNotes {
         return out
     }
 
-    /**
-     * Converts the Atom entry's XML-escaped HTML body into the same lightweight
-     * Markdown the API `body` uses: `###`/`####` headings, `-` bullets and
-     * `**bold**`. Everything else is decoded to text; tags that have no display
-     * equivalent are dropped rather than shown raw.
-     */
+    /** Converts the Atom entry's XML-escaped HTML body to the API's Markdown shape. */
     @JvmStatic
     fun fromAtomHtml(encodedHtml: String): String {
         if (encodedHtml.isEmpty()) return ""
-        // First pass: XML entities exposed by the feed (the feed stores HTML
-        // as escaped text).
+        // XML-escaped HTML first, then HTML entities in the resulting text.
         var text = decodeEntities(encodedHtml)
         text = Regex("(?i)<h([1-6])[^>]*>").replace(text) { match ->
             "\n" + "#".repeat(match.groupValues[1].toInt()) + " "
@@ -103,7 +74,6 @@ object ReleaseNotes {
         text = Regex("(?i)</(?:strong|b)>").replace(text, "**")
         text = Regex("(?i)</?code[^>]*>").replace(text, "")
         text = Regex("(?i)<[^>]+>").replace(text, "")
-        // Second pass: HTML entities inside the now-plain text.
         text = decodeEntities(text)
 
         val out = ArrayList<String>()

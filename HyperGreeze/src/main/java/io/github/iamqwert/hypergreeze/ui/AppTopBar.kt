@@ -34,27 +34,16 @@ import io.github.iamqwert.hypergreeze.R
  * The M3 Expressive form of the Miuix branch's large-title bar: the page's
  * title opens at the library's expanded size and, as the list scrolls up
  * under it, `exitUntilCollapsed` settles it into the 64dp collapsed bar — the
- * exact height the fixed bar this replaced used to occupy, so the scrolled
- * state is pixel-identical to the old one and only the resting state grows.
+ * same height the Miuix bar occupies, so only the resting state grows.
  *
  * Both states read as the page's own `background` tone, and the PAINT is the
  * bar's own: the M3 look wears no glass (the Miuix branch has its own bar —
  * see `PageScaffold`), so the containers are pinned opaque to the page
- * background and rows that scroll under the bar are occluded, the way the
- * pre-glass treatment worked.
+ * background and rows that scroll under the bar are occluded.
  *
- * The leading control is a **filled icon button** — `surfaceContainerHighest`
- * at [TOP_BAR_PLATE_ALPHA], and that is both reference apps to the letter:
- * InstallerX's `ExpressiveBackButton` is this very line, and DPIS hand-rolls
- * the same role and the same alpha behind a transparent `IconButton`. It is
- * neither the accent (the arrow leads the page but is not its primary action)
- * nor the card role: a card is the surface the *content* sits on, and this
- * plate is chrome drawn over it, so borrowing the card's fill made the two
- * read as one material. The Miuix look's own back control stays a bare
- * `IconButton` (`PageScaffold`) — every floating-plate experiment there ended
- * in mud, so the styles now disagree on purpose: M3 keeps the filled plate as
- * a constant, a settled large-title bar reading as chrome from the first
- * frame, while the Miuix bar keeps the library's own naked arrow.
+ * Miuix uses a bare library arrow; Material uses a filled icon button
+ * (`surfaceContainerHighest` at [TOP_BAR_PLATE_ALPHA]) so the leading control
+ * reads as chrome rather than as the card surface behind it.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -105,9 +94,8 @@ fun AppTopBar(
                         // instead of the 4dp the bare slot leaves.
                         .padding(start = 8.dp, end = 8.dp)
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                    // Below, like MainScreen's icons and like the PopupWindow this
-                    // replaced: it sat under the anchor, not up against the status
-                    // bar.
+                    // Below, like MainScreen's icons: under the anchor, not up
+                    // against the status bar.
                     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
                         TooltipAnchorPosition.Below
                     ),

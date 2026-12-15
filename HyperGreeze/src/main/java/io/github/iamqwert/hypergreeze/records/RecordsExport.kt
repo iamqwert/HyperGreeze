@@ -50,8 +50,8 @@ internal fun diagnosticsReport(
 
     return buildString {
         appendLine("HyperOS FCM Live 诊断报告")
-        // 环境排在版本号旁边，因为「推送不来了」的第一问永远是
-        // 「什么设备、什么系统、模块有没有真的装上」——这三样以前要靠人再问一遍。
+        // 环境排在版本号旁边：报告第一眼要能回答「什么设备、什么系统、
+        // 模块有没有真的装上」。
         env.device?.takeIf { it.isNotBlank() }?.let { appendLine("机型: $it") }
         env.osVersion?.takeIf { it.isNotBlank() }?.let { appendLine("系统版本: $it") }
         env.androidVersion?.takeIf { it.isNotBlank() }?.let { appendLine("Android: $it") }

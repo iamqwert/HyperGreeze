@@ -85,7 +85,7 @@ data class GcmEvent(
  * The numbers of a close event: `Close err:27 time:4` is GMS's own `err:` code
  * and the connection's age in seconds.
  *
- * The code's **name** comes from GMS's own binary ([CloseCodes.nameOf]); the
+ * The code's **name** comes from GMS's own binary (see [CloseCodes]); the
  * dump's `err:` space and FCM Diagnostics' `Last close code:` are the same.
  */
 data class CloseDetail(val code: Int, val ageSeconds: Int)
@@ -99,16 +99,6 @@ data class CloseDetail(val code: Int, val ageSeconds: Int)
 object CloseCodes {
     /** Old connection replaced after the active network changed. */
     const val NETWORK_SWITCHED = 27
-
-    /** Network callback reports the object invalid; 25 lands in the same event. */
-    const val NETWORK_OBJECT_INVALID = 20
-    const val NETWORK_OBJECT_INVALID_ALIAS = 25
-
-    /** No heartbeat answer in time; GMS reconnects. */
-    const val HEARTBEAT_TIMEOUT = 6
-
-    /** No network at all (`net=-1` co-occurrence, `ERR_NET_DOWN`). */
-    const val NET_DOWN = 1
 
     private val NAMES = mapOf(
         1 to "ERR_NET_DOWN",
@@ -141,9 +131,6 @@ object CloseCodes {
         35 to "ERR_FAILED_PROBE",
         36 to "ERR_IO_WHILE_HANDLING_MESSAGE"
     )
-
-    /** The official `ERR_*` name, or null when the code is outside GMS's table. */
-    fun nameOf(code: Int): String? = NAMES[code]
 
     /** True for a code GMS itself names; false means the table has no entry. */
     fun isKnown(code: Int): Boolean = NAMES.containsKey(code)
@@ -282,17 +269,9 @@ data class GcmDump(
 )
 
 /**
- * Parses `dumpsys activity service com.google.android.gms/.gcm.GcmService`.
- *
- * The dump is a stable, human-readable listing (verified on GMS 26.41.62 /
- * HyperOS 4.0.4.0): a `Client:` block, network status, then the event ring —
- * `MM-dd HH:mm:ss.SSS net=N: <text>` lines — followed by the app queue and
- * affinity blocks. Every lookup is defensive: a section a future GMS renames
- * simply renders as "—" instead of failing the whole page.
- *
- * `DeviceID:` is never touched. The dump carries no message content anywhere;
- * message bodies only exist in FCM Diagnostics' own in-memory store, which no
- * `dumpsys` exposes.
+ * Parses `dumpsys ... GcmService`: Client block, network status, event ring
+ * (`MM-dd HH:mm:ss.SSS net=N: <text>`), app queue and affinity blocks.
+ * Every lookup is defensive — a renamed section renders as "—".
  */
 object GcmDumpParser {
 
@@ -301,85 +280,26 @@ object GcmDumpParser {
         """^(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\.(\d{3})\s+net=(-?\d+):\s?(.*)$"""
     )
     /**
-     * The closing brace must be escaped: ICU's regex rejects a bare `}`.
-     *
-     * The object is not always the bare `GcmNetwork{103 Cell(0)}` the docs of
-     * old builds show. Its `toString()` appends what it knows beyond identity,
-     * and both extras are real on device:
-     *
-     *  - a state word once the object is no longer up —
-     *    `GcmNetwork{103 Cell(0) DISCONNECTED}`, what a suspended network looks
-     *    like right before GCM skips a connect attempt;
-     *  - the network a VPN rides on — `GcmNetwork{104 VPN(17) [WiFi(1)]}`.
-     *
-     * Matching only `…(0)}` let both of those through untouched, so the raw
-     * braces landed in a row's title (`活动网络已切换为 GcmNetwork{103 Cell(0)
-     * DISCONNECTED}`). The tail is therefore captured as free text and read for
-     * its parts by [networkRefOf]; groups 1-3 keep the identity they always had.
+     * Captures `GcmNetwork{id Transport(t)}` plus a free-text tail for optional
+     * extras (`DISCONNECTED`, `[WiFi(1)]`). Tail is parsed by [networkRefOf].
      */
     private val GCM_NETWORK = Regex("""GcmNetwork\{(\d+) (\w+)\((\d+)\)([^{}]*)\}""")
 
-    /**
-     * The state word in a `GcmNetwork` tail — GMS prints it in caps, alone.
-     *
-     * `toString()` can stack several: `DISCONNECTED`, `BYPASSABLE`,
-     * `RESTRICTED`, `CONSTRAINED` (GMS 26.41.62's `Lcoew;->toString`).
-     * The row keeps the one that answers 「这网怎么了」 — `DISCONNECTED` is
-     * what makes GMS skip the next connect attempt — and the capability
-     * flags (`BYPASSABLE` / `RESTRICTED` / `CONSTRAINED`) say nothing about
-     * the change, so they do not crowd the label.
-     */
+    /** State word in a `GcmNetwork` tail (caps), e.g. DISCONNECTED. */
     private val STATE_WORD = Regex("""\b[A-Z][A-Z_]+\b""")
 
-    /**
-     * The state word the row reads, and ONLY that one.
-     *
-     * `DISCONNECTED` is the only tail word that says something happened to the
-     * network: it is what makes GMS skip the next connect attempt, and it is
-     * what the following `Skipping connect attempt since the network is
-     * suspended` line is about. The capability flags (`BYPASSABLE` /
-     * `RESTRICTED` / `CONSTRAINED`) are properties, not events — passing the
-     * first cap word through used to put an untranslated English token in a
-     * title (`已变更为 VPN · 105（BYPASSABLE）`) and made the row longer
-     * without saying anything.
-     */
+    /** Only DISCONNECTED counts; capability flags (BYPASSABLE etc.) are properties, not events. */
     private fun stateOf(tail: String): String? =
         STATE_WORD.findAll(tail).map { it.value }.firstOrNull { it == "DISCONNECTED" }
 
-    /**
-     * The `[WiFi(1)]` a VPN network carries: the transport it actually rides.
-     * Only the transport name is kept — the number inside the brackets is a
-     * transport TYPE id, not a netId, and quoting it as one would invent an
-     * identity (`WiFi · 1`) that no network has.
-     */
+    /** `[WiFi(1)]` on a VPN: keep the transport name only (the number is a type id, not a netId). */
     private val UNDERLYING = Regex("""\[(\w+)\(\d+\)]""")
 
-    /**
-     * A network already in this file's prettified shape — `Cell 103`,
-     * optionally with the state in brackets and a `[WiFi 102]` tail. This is
-     * what [prettifyNetworkTokens] emits, and therefore what an event row
-     * holds, so the readers below parse the prettified text and this shape is
-     * the one they meet.
-     *
-     * The `· ` between transport and netId is **optional and legacy**: earlier
-     * builds wrote `Cell · 103`, and those rows are still inside the stored
-     * archive (they age out over seven days, not on upgrade). Both shapes have
-     * to parse, or a handover that happened before the change would lose its
-     * netId and read as a tautology again.
-     */
+    /** Prettified network shape (`Cell 103`, legacy `Cell · 103`, optional state/VPN tail). */
     private val PRETTY_NETWORK =
         Regex("""^(\w+)(?: (?:· )?(\d+))?(?: \(([A-Z_]+)\))?(?: \[([^\]]+)])?$""")
 
-    /**
-     * A network named in one of GCM's network lines, in parts.
-     *
-     * Identity is (transport, netId): the netId is the ConnectivityManager id,
-     * monotonic within a boot, so two networks of the SAME transport — a
-     * handover from one cell network to another, which the records page used to
-     * print as the tautology `切换为 Cell，原为 Cell` — are only distinguishable
-     * through it. [state] is the dump's own word for a network that is no longer
-     * up, kept verbatim here and translated by the row.
-     */
+    /** A GCM network identity: (transport, netId); [state] is the dump's own word when down. */
     data class NetworkRef(
         val transport: String,
         val netId: String? = null,
@@ -389,30 +309,7 @@ object GcmDumpParser {
         /** True when the dump itself marks this network as gone. */
         val isDown: Boolean get() = state != null && state.startsWith("DISCONNECT")
 
-        /**
-         * True when the two names are the SAME network.
-         *
-         * The netId is the whole test, and it is GMS's own: `Lcoew;->equals`
-         * compares the netId carrier (`Libgb;->equals` compares that id), the
-         * transport type and the flags — so two `GcmNetwork` objects with one
-         * netId are one network, and two with different netIds are two
-         * networks even when the transport is identical. That is what makes a
-         * mobile-data handover (`Cell · 103` → `Cell · 107`) a real change
-         * rather than the tautology `切换为 Cell，原为 Cell`.
-         *
-         * A name WITHOUT a netId cannot be compared: it does not say which
-         * network it was, only which transport. Such a pair is never the
-         * same network — the honest answer is "unknown", and the row says so
-         * rather than claiming a change it cannot support.
-         *
-         * Note that "same netId" is NOT "same situation": GMS's own
-         * `Lcoew;->equals` also compares the four flags `d`/`e`/`f`/`g`, and
-         * `d` is the `DISCONNECTED` one. A network that dropped and came back
-         * keeps its netId but flips `d`, so GMS itself treats the two as
-         * different and prints a handover line for them. This method answers
-         * the narrower question 「同一个网吗」, and the row reads [state]
-         * separately to tell a drop from a restore.
-         */
+        /** Same network iff both netIds exist and match (netId is GMS's own identity key). */
         fun sameAs(other: NetworkRef): Boolean =
             netId != null && netId == other.netId
 
@@ -541,10 +438,8 @@ object GcmDumpParser {
     /** Every queued-message entry carries `reason=<n>`; the block's other line is a pointer sentence. */
     private val QUEUED_MESSAGE_ENTRY = Regex("""reason=\d+""")
     private val HB_ALARM_DELAY = Regex("""^Heartbeat alarm delay: (-?\d+) ms$""")
-    private val HB_ALARM_EARLY = Regex("""^Heartbeat alarm fired early: (.+)$""")
     private val RECONNECT_ALARM_DELAY = Regex("""^Reconnect alarm delay: (-?\d+) ms$""")
     private val FAILED_CONNECTION_ERR = Regex("""^Failed connection err:(-?\d+)$""")
-    private val FAILED_CONNECT_HOSTS = Regex("""^Failed to connect to (.+?), trying (.+)$""")
     private val PARALLEL_SWITCH = Regex("""^Starting parallel (.+?) in place of existing (.+)$""")
     private val CONNECTING_USING = Regex("""^Connecting using (.+)$""")
 
@@ -1167,10 +1062,6 @@ object GcmDumpParser {
     fun parseHeartbeatAlarmDelay(text: String): Long? =
         HB_ALARM_DELAY.find(text)?.groupValues?.get(1)?.toLongOrNull()
 
-    /** `Heartbeat alarm fired early: %s` — the raw reason the alarm fired ahead of time. */
-    fun parseHeartbeatAlarmEarly(text: String): String? =
-        HB_ALARM_EARLY.find(text)?.groupValues?.get(1)?.trim()?.ifEmpty { null }
-
     /** `Reconnect alarm delay: %d ms` — when the next reconnect attempt is set for. */
     fun parseReconnectAlarmDelay(text: String): Long? =
         RECONNECT_ALARM_DELAY.find(text)?.groupValues?.get(1)?.toLongOrNull()
@@ -1178,10 +1069,6 @@ object GcmDumpParser {
     /** `Failed connection err:%d` — the attempt's error code (the close-code space). */
     fun parseFailedConnectionCode(text: String): Int? =
         FAILED_CONNECTION_ERR.find(text)?.groupValues?.get(1)?.toIntOrNull()
-
-    /** `Failed to connect to %s, trying %s` — the host that failed and the fallback. */
-    fun parseFailedConnectHosts(text: String): Pair<String, String>? =
-        FAILED_CONNECT_HOSTS.find(text)?.let { it.groupValues[1].trim() to it.groupValues[2].trim() }
 
     /**
      * `Starting parallel %s in place of existing %s` — the new and the replaced

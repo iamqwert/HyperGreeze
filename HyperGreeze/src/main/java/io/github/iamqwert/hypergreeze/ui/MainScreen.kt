@@ -179,20 +179,7 @@ import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
 import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 
-/**
- * Compose half of the settings screen: the top bar and the app list.
- *
- * Nothing here decides anything. Every value arrives as state and every tap
- * leaves as a callback, so the Activity stays the only owner of what the
- * allowlist means — search debouncing, multi-select staging, the package scan
- * and the Xposed write all live there, untouched by this file.
- *
- * There is no View left in the tree: the inline search field is a Compose
- * [BasicTextField] whose focus and keyboard ride the composition itself —
- * entering search composes the field, which is what raises the IME, and
- * leaving it disposes the node, which is what lowers the IME. The Activity
- * only sees text.
- */
+/** Compose half of the settings screen: top bar + app list. State in, callbacks out. */
 
 /** Top bar flags; owned by MainActivity and pushed wholesale on every change. */
 data class MainTopBarState(
@@ -226,19 +213,7 @@ data class MainActions(
     val onToggleExcludeMiPush: () -> Unit
 )
 
-/**
- * The whole page: bar, list and pull-to-refresh.
- *
- * Hosting it as one composition is what lets the refresh be the M3 Expressive
- * [LoadingIndicator] instead of a stand-in drawn over a hidden View spinner.
- * A `SwipeRefreshLayout` owns its spinner as a private child and cannot be
- * told to draw another one, so the old shell kept the stock spinner around for
- * its geometry and mirrored position, scale and visibility onto a second view
- * every frame. `PullToRefreshBox` is a Compose gesture that reports its own
- * progress, so none of that survives here — and neither does the View that had
- * to ask a `LazyListState` whether the list was already scrolled, because the
- * nested-scroll handshake answers that by itself.
- */
+/** The whole page: bar, list and pull-to-refresh (M3 Expressive indicator). */
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -260,15 +235,7 @@ fun MainScreen(
     icons: Map<String, Drawable?> = emptyMap(),
     refreshing: Boolean,
     onRefresh: () -> Unit,
-    // Remembered *saveably*, inside the composition, under a name: the position
-    // has to survive both a rotation and the composition being torn down and
-    // rebuilt. The Activity used to build the state itself and hand it in, which
-    // is the one way to get a `LazyListState` nobody ever saves — the list came
-    // back at the top after a rotation, the opposite of what building it there was
-    // meant to achieve. So it stays internal, but through
-    // [rememberPageListState]: the saveable registry lives on the view, not the
-    // composition, so the position is restored even when the composition is
-    // disposed wholesale — which is what a rotation does to it.
+    // Saveable inside the composition so position survives rotation.
     lazyListState: LazyListState = rememberPageListState(),
     // The M3 feedback surface. Owned by the caller, because that is where the
     // messages originate; hosted here, because this is the tree on screen.
@@ -276,23 +243,8 @@ fun MainScreen(
 ) {
     val pullState = rememberPullToRefreshState()
 
-    // A finished refresh puts the list back at the top.
-    //
-    // The scan re-sorts: checked apps first, everything else alphabetically. A
-    // row the user just unchecked therefore leaves the top group and lands
-    // wherever its name puts it, which can be hundreds of rows down. A
-    // `LazyColumn` does not hold the scroll *index* across that — on every
-    // measure it rewrites the position to wherever the remembered first visible
-    // row's key moved to (LazyList, `updateScrollPositionIfTheFirstItemWasMoved`),
-    // so the page travelled down with the row that was unchecked. Uncheck a row
-    // near the top, pull to refresh, and the view ended up at the bottom of the
-    // list.
-    //
-    // The top is where a refresh belongs: the pull reaches this box only as
-    // unconsumed nested scroll, which a list that is not already at the very top
-    // does not produce. Asking for item 0 is also what makes the move hold —
-    // `scrollToItem` forgets the stored key (`requestPositionAndForgetLastKnownKey`),
-    // so the next measure has nothing left to pull the position down with.
+    // A refresh returns the list to item 0; scrollToItem clears the remembered
+    // key so the re-sorted list does not drag the position down with a moved row.
     var wasRefreshing by remember { mutableStateOf(refreshing) }
     LaunchedEffect(refreshing) {
         if (wasRefreshing && !refreshing) {
@@ -302,15 +254,8 @@ fun MainScreen(
     }
 
     if (LocalUiStyle.current.isMiuixBased) {
-        // The Miuix frame: the Scaffold the overlay popups open into (the
-        // overflow menu below), a large title in a gradient band, and the
-        // search capsule as the LIST'S FIRST ITEM — it scrolls away with the
-        // rows instead of pinning chrome under the bar. With no pinned chrome
-        // left, this page wears the same glass band the other Miuix pages wear
-        // (see [PageScaffold]); plain MIUIX still follows the floating-bar row
-        // and falls back to the library's default bar when that row is off.
-        // The system's own pull-to-refresh, the circle with the refresh text,
-        // stays the M3 spinner's counterpart.
+        // Miuix frame: search capsule is the first list item (scrolls away); pull-to-refresh
+        // uses the library indicator.
         val scrollBehavior = MiuixScrollBehavior()
         val blurActive = isMiuixBlurActive()
         val activeBackdrop = rememberMiuixSurfaceBackdrop(blurActive)
@@ -384,16 +329,7 @@ fun MainScreen(
                         stringResource(R.string.refreshing),
                         stringResource(R.string.refresh_done)
                     ),
-                    // Full height, no top padding: rows travel UNDER the bar,
-                    // which paints over them. The bar's room rides in the
-                    // list's content padding instead (see [AppListPane]).
-                    // `contentPadding` pads only the REFRESH HEADER, not the
-                    // content: it anchors the indicator just below the bar —
-                    // the library's own demo passes the toolbar inset here.
-                    // Without it the header sits at the very top of the screen,
-                    // behind the bar, where a pull only grows it in place:
-                    // nothing appears until the circle has stretched past the
-                    // bar's bottom edge.
+                    // Rows travel under the bar; header contentPadding anchors the pull indicator below it.
                     contentPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -419,9 +355,7 @@ fun MainScreen(
                         header = searchHeader,
                         modifier = Modifier.fillMaxSize()
                     )
-                    // The reference's scroll indicator, riding the same list —
-                    // every list page in the reference hangs one beside its
-                    // list (MainPage's does), through the same body scope.
+                    // Scroll indicator for the list, Miuix only.
                     VerticalScrollBar(
                         adapter = rememberScrollBarAdapter(lazyListState),
                         modifier = Modifier
@@ -515,13 +449,7 @@ fun MainScreen(
         }
         return
     }
-    // The M3 home. Like every secondary page, the title is a collapsing
-    // large bar — the search field is the LIST'S FIRST ITEM now, travelling
-    // up with the rows instead of standing under the bar — and the
-    // diagnostics entry is a card on the module tab, not a FAB. The bar
-    // paints itself the page's background (rows travel under it and are
-    // occluded; the bar's room rides in the list's content padding) — no
-    // glass: the Miuix look paints a gradient band instead.
+    // M3 frame: collapsing large bar (search is the list's first item), opaque background.
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = modifier
@@ -567,10 +495,8 @@ fun MainScreen(
                         // header the same way), a pull shows it at once.
                         .offset(y = innerPadding.calculateTopPadding())
                     // Stock indicator dress: the neutral container colour
-                    // LoadingIndicator ships with. A primaryContainer skin
-                    // used to be painted over it — legal, but every other
-                    // indicator in the toolkit is neutral and there is no
-                    // pairing rule this one needs to bend for.
+                    // LoadingIndicator ships with. Every indicator in the
+                    // toolkit is neutral; this one needs no skinned variant.
                 )
             },
             content = {
@@ -599,9 +525,8 @@ fun MainScreen(
                             onQueryChange = onQueryChange,
                             modifier = Modifier
                                 .background(MaterialTheme.colorScheme.background)
-                                // The list's own 8dp item spacing carries the
-                                // rest of the 12dp gap the pinned card used to
-                                // keep entirely to itself.
+                                // The list's 8dp item spacing makes the rest of
+                                // the 12dp gap below the card.
                                 .padding(bottom = 4.dp)
                         )
                     }
@@ -882,10 +807,9 @@ private fun InlineSearchCard(
 /**
  * Long-press tooltip on a 48dp target, which is what these icons were.
  *
- * The tooltip replaces the hand-placed PopupWindow the Activity used to build
- * for every icon. Same reason to exist (HyperOS puts its own bubble *on* the
- * control) and same gesture, but positioned by the toolkit instead of by
- * measured arithmetic that had to be re-clamped against every freeform window.
+ * HyperOS puts its own bubble *on* the control, so this bubble is positioned
+ * by the toolkit instead of by measured coordinates that had to be re-clamped
+ * against every freeform window.
  *
  * These stay bare `IconButton`s under Miuix on purpose — the home bar's icons
  * are a row of peers over a list, and the floating-plate dress is for the
@@ -961,9 +885,8 @@ fun TopBarIconButton(
  * glass plate breathes over a glyph that never changes identity.
  *
  * The plates sample the PAGE's own layer, carried here by [MainScreen] and
- * [PageScaffold] (see [rememberPageLayerBackdrop]) rather than read off the
- * composition: a control standing in the bar must not draw a layer it is itself
- * recorded into.
+ * [PageScaffold], rather than read off the composition: a control standing in
+ * the bar must not draw a layer it is itself recorded into.
  */
 @Composable
 private fun BarIconButton(
@@ -979,10 +902,8 @@ private fun BarIconButton(
 }
 
 /**
- * The batch bar's selection control, in the reference home bar's own top-right
- * language: a [BarIconButton] wearing the library's SelectAll glyph,
- * opening the selection menu — 全选 / 取消全选 as two option rows, the current
- * state carrying the check, a pick collapsing the panel.
+ * Top-right batch selection control: a [BarIconButton] with the SelectAll
+ * glyph opening a two-row menu (全选 / 取消全选).
  */
 @Composable
 private fun BatchSelectMenu(
@@ -1061,9 +982,8 @@ private fun BatchSelectMenu(
 
 
 /**
- * Overflow menu, replacing `popup_overflow.xml` and the ~140 lines that used to
- * measure it: the 16dp panel, 12dp rows and aligned check boxes, all inside a
- * window it had to be clamped into by hand.
+ * Overflow menu: the 16dp panel, 12dp rows and aligned check boxes, laid out
+ * in a toolkit window instead of clamped into place by hand.
  *
  * Two things the stock [DropdownMenuItem] got wrong here, which is why the rows
  * are [MenuItemRow] instead:
@@ -1257,7 +1177,7 @@ private fun OverflowCheckbox(checked: Boolean) {
  * carries its own top inset, so a gap here would only push it away from the
  * bar. Material keeps its 4dp: its search card is the first item too, and the
  * list's 8dp item spacing plus the card's own 4dp bottom lands on the same
- * 12dp gap the pinned card used to keep to itself.
+ * 12dp gap below the card.
  */
 @Composable
 private fun appListOpeningAir(): Dp =
@@ -1266,12 +1186,12 @@ private fun appListOpeningAir(): Dp =
 /**
  * The app list: a `LazyColumn` keyed by package name.
  *
- * The key is also why the scroll position survives a refresh without the manual
- * `setSelectionFromTop` the ListView needed — keys let Compose follow rows whose
- * order moved because a check promoted them. The page's search field mounts as
- * the FIRST item through [header], so it travels up with the rows rather than
- * pinning chrome under the bar; the list's own content padding insets it, which
- * is why the field itself no longer carries a horizontal padding of its own.
+ * The item key lets Compose follow rows whose order moved when a check
+ * promoted them, so scroll position survives a refresh without manual
+ * repositioning. The page's search field mounts as the FIRST item through
+ * [header], so it travels up with the rows rather than pinning chrome under
+ * the bar; the list's content padding insets it, so the field carries no
+ * horizontal padding of its own.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1309,8 +1229,7 @@ fun AppListPane(
                 start = pageHorizontalInset(), top = appListOpeningAir() + topPadding,
                 end = pageHorizontalInset(), bottom = bottomPadding
             ),
-            // 12dp between cards under Miuix, the spacing the reference apps leave
-            // between their section cards; 8dp is the Material ramp's own choice.
+            // 12dp between cards under Miuix, 8dp under Material.
             verticalArrangement = Arrangement.spacedBy(
                 if (isMiuix) 12.dp else 8.dp
             )
@@ -1388,10 +1307,8 @@ private fun LazyItemScope.AppRow(
     modifier: Modifier = Modifier
 ) {
     val cardSelected = multiSelect && rowSelected
-    // Under Miuix the selection is the trailing checkbox — the batch language
-    // of the reference app: the card keeps its own fill and a check marks the
-    // row. The primaryContainer wash is the M3 selection language, so it only
-    // paints in the Material look.
+    // Miuix marks selection with a trailing checkbox and keeps the card fill;
+    // Material uses the primaryContainer wash.
     val selectedWash = cardSelected && !LocalUiStyle.current.isMiuixBased
     // Miuix cards carry the one radius the library's own Card carries; the M3
     // ramp (and its 2025 shape set) belongs to the other look.
@@ -1591,12 +1508,7 @@ private fun LazyItemScope.AppRow(
             Spacer(modifier = Modifier.width(8.dp))
             if (LocalUiStyle.current.isMiuixBased) {
                 if (multiSelect && !exempt) {
-                    // The batch row's trailing control is a checkbox, not the
-                    // switch (the reference app's batch rows): the selection is
-                    // the check, and tapping it stages or unstages exactly like
-                    // tapping the row. The row's contentDescription already
-                    // carries the selected/unselected state, so the box itself
-                    // is silent in the a11y tree.
+                    // Batch rows use a checkbox instead of a switch.
                     MiuixCheckbox(
                         state = if (rowSelected) ToggleableState.On else ToggleableState.Off,
                         onClick = {
@@ -1698,11 +1610,11 @@ private fun LazyItemScope.AppRow(
 
 /**
  * The MiPush chip: primary-container fill at the small corner radius, so the
- * label takes that fill's own partner (`onPrimaryContainer`). It used to be
- * `primary`, which is the *plate's* partner only when the plate is a handle —
- * on MONOCHROME that was #000000 on a #3B3B3B fill. In a selected row the chip's
- * fill and the row's fill are the same role, so the plate merges with the row;
- * the label still reads, which is the part that matters.
+ * label takes that fill's own partner (`onPrimaryContainer`). `primary` is the
+ * *plate's* partner only when the plate is a handle — on MONOCHROME that would
+ * be #000000 on a #3B3B3B fill. In a selected row the chip's fill and the row's
+ * fill are the same role, so the plate merges with the row; the label still
+ * reads, which is the part that matters.
  *
  * The label is M3's labelSmall under the Material look and that style's Miuix
  * counterpart under Miuix — the footnote size, which is the same 11sp, at the
@@ -1815,16 +1727,5 @@ private fun MainScreenPreview() {
     }
 }
 
-/**
- * The home search entry under the Miuix look is the reference's own pager now
- * ([SearchStatus.SearchPager], see MiuixSearchPager.kt) — the fake capsule in
- * the bar ([MainTopBar]'s bottom slot) and the full-screen layer in
- * [MainScreen]'s Miuix frame. The hand-rolled field this file once carried
- * (`MiuixSearchCard`, the library InputField plus a self-written cancel and a
- * plain BackHandler) is gone with the machinery it stood in for: every piece
- * it improvised — the expand-on-focus semantics, the cancel's spec, the
- * back-to-collapse — is what the ported pager does natively, and the pieces it
- * lacked (the ride-to-top, the surface fade, the predictive back) are what the
- * pager adds.
- */
+/** Home search entry under the Miuix look, backed by Miuix's own search pager. */
 

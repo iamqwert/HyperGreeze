@@ -13,47 +13,23 @@ import android.util.Log
 import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * The FCM allowlist subsystem, extracted verbatim from `Hooker` (zero-behaviour
- * refactor). `Hooker`'s instance capabilities are injected at the call sites:
- * `module` is the [XposedInterface] the module entry object is, and
- * `systemContext` is `Hooker#getSystemContext` as a supplier (its lazy
- * resolution and retry-on-null semantics stay with the caller).
- */
+/** FCM allowlist subsystem: remote reload, lazy freshness checks and the auto-check widening. */
 internal object AllowlistGate {
 
     @Volatile
     private var sAllowlist: Set<String> = emptySet()
 
-    // ---- Auto-check experiment (Prefs.KEY_AUTO_CHECK_NEW / _BASELINE) ----
-    //
-    // The switch widens the allowlist without writing it: the effective answer
-    // is `sAllowlist ∪ autoSet`, where autoSet is the package manager's FCM
-    // client scan minus the baseline. The baseline is the part the hook cannot
-    // compute on its own — "what existed when the user turned the switch on,
-    // plus everything they unchecked since" — so it rides the same remote
-    // reload the allowlist does, and the scan half is recomputed locally.
+    // Auto-check widening: effective = sAllowlist ∪ (local FCM scan − baseline).
 
     /** The experiment switch as the last reload saw it. */
     @Volatile
     private var sAutoCheckEnabled = false
 
-    /**
-     * Packages the widening must never serve: the FCM set as it stood when the
-     * switch was turned on, grown by every later uncheck. **Null means the key
-     * is absent from the remote group** — the toggle landed without its
-     * baseline (one half of the pair write lost) — and the widening stays off
-     * entirely: fail closed, never "widen for everything".
-     */
+    /** Never widen for these packages; null (key absent) disables widening (fail closed). */
     @Volatile
     private var sAutoBaseline: Set<String>? = null
 
-    /**
-     * The last scan's widening candidates: FCM clients minus the baseline as
-     * the scan saw it. The baseline filter is applied again at every read, so a
-     * baseline that changed between reloads cannot leak a package back in
-     * through a scan that predates the change.
-     */
+    /** Last scan's candidates; baseline is re-applied at every read. */
     @Volatile
     private var sAutoSet: Set<String> = emptySet()
 
@@ -64,13 +40,7 @@ internal object AllowlistGate {
     /** Coalesces the scan bursts a stream of installs would otherwise cause. */
     private val sAutoScanQueued = AtomicBoolean(false)
 
-    // ---- system_server experiment switch snapshots ----
-    //
-    // Refreshed on every [loadAllowlistFromRemotePrefs] call (boot, hot reload,
-    // and every [Prefs.ACTION_ALLOWLIST_CHANGED] broadcast, which every writer
-    // in Prefs.kt emits). Keeping them in memory avoids hitting
-    // getRemotePreferences() on hot paths (broadcast / service / autostart /
-    // WiFi scorer). All default fail-closed (disabled / narrowest floor).
+    // Experiment switch snapshots refreshed on each remote allowlist reload; fail-closed defaults.
 
     @Volatile
     private var sWifiWeakSignalSwitchRelaxed = false
@@ -81,18 +51,12 @@ internal object AllowlistGate {
     internal fun loadAllowlistFromRemotePrefs(module: XposedInterface) {
         try {
             val prefs = module.getRemotePreferences(Prefs.GROUP_CONFIG)
-            // This reload is the one config read every settings write reaches
-            // (the reload broadcast), so it doubles as the debug-log gate's
-            // freshest snapshot in system_server — see [HookLog].
+            // Every settings write reaches this reload, so it also refreshes the debug-log gate.
             HookLog.refresh(prefs)
             val set = prefs.getStringSet(Prefs.KEY_ALLOWLIST, emptySet())
             val loaded = if (set != null) HashSet(set) else HashSet()
             if (loaded != sAllowlist) {
-                // Log on content change, not on every read: the stale-path reload
-                // would otherwise repeat an identical line every ALLOWLIST_STALE_MS.
-                // The package count is deliberately not printed: without the names
-                // it only ever said "not empty", which the boolean says directly,
-                // and a 9-to-5 edit read as the same line either way.
+                // Log on content change only.
                 module.logGated(
                     Log.INFO, HookerSupport.TAG,
                     "allowlist loaded: selected=${loaded.isNotEmpty()}"
@@ -105,12 +69,7 @@ internal object AllowlistGate {
             sAllowlistFailureStreak = 0
         } catch (e: Exception) {
             module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to read remote allowlist", e)
-            // A failed read must not push the next lazy retry a full
-            // ALLOWLIST_STALE_MS into the future ("failure delays retry").
-            // Backdate the freshness stamp so getFcmAllowlist() retries after an
-            // exponentially growing backoff (1s, 2s, 4s ... capped at
-            // ALLOWLIST_STALE_MS). sAllowlistReadMs keeps the real attempt time,
-            // so requestAllowlistReload() still throttles repeated reads.
+            // Backdate freshness so a failed read retries with exponential backoff.
             val streak = ++sAllowlistFailureStreak
             val backoffMs = minOf(
                 HookerSupport.ALLOWLIST_FAILURE_BACKOFF_BASE_MS shl (streak - 1).coerceAtMost(4),
@@ -122,15 +81,7 @@ internal object AllowlistGate {
         sAllowlistReadMs = SystemClock.uptimeMillis()
     }
 
-    /**
-     * Read the auto-check pair from the same remote snapshot the allowlist just
-     * came from. Runs inside the reload's try block, so a throw leaves the last
-     * good pair in place — the same contract the allowlist itself has.
-     *
-     * A change invalidates the scan stamp (not the cached set): the next
-     * decision re-scans, and until then the old set is filtered through the
-     * *new* baseline, which can only narrow it.
-     */
+    /** Read the auto-check pair from the reload snapshot; a change invalidates the scan stamp. */
     private fun loadAutoCheckConfig(module: XposedInterface, prefs: SharedPreferences) {
         val enabled = prefs.getBoolean(Prefs.KEY_AUTO_CHECK_NEW, false)
         val stored = prefs.getStringSet(Prefs.KEY_AUTO_CHECK_BASELINE, null)
@@ -182,12 +133,7 @@ internal object AllowlistGate {
         return sWifiWeakSignalFloor
     }
 
-    /**
-     * The widening's answer for one package, without any freshness work: a
-     * plain read of the reload state plus the cached scan. The baseline test
-     * runs here too — [sAutoSet] excludes the baseline as of its own scan, and
-     * this re-check closes the gap for a baseline that moved since.
-     */
+    /** Widening answer for one package (cached state, baseline re-checked). */
     private fun autoAllows(packageName: String?): Boolean {
         if (packageName == null || !sAutoCheckEnabled) {
             return false
@@ -199,11 +145,7 @@ internal object AllowlistGate {
         return sAutoSet.contains(packageName)
     }
 
-    /**
-     * Queue a re-scan when the cached one has gone stale. Called from the same
-     * hot paths as [touchAllowlistFreshness]; like it, the work happens on the
-     * allowlist handler thread and the caller answers from the cached state.
-     */
+    /** Queue a re-scan if stale; work runs on the allowlist handler thread. */
     private fun touchAutoCheckFreshness(
         module: XposedInterface,
         systemContext: () -> Context?
@@ -242,16 +184,7 @@ internal object AllowlistGate {
         }
     }
 
-    /**
-     * Re-run the FCM client scan and rebuild the widening set.
-     *
-     * The scan needs the system context, which can be null during early boot;
-     * the stamp is left stale in that case, so the next decision retries — the
-     * same self-healing shape the allowlist read uses. A failed scan keeps the
-     * previous set: a partial marker answer can only narrow the widening, never
-     * widen it, and the stale stamp brings a full rescan once the package
-     * manager answers again.
-     */
+    /** Re-run the FCM scan and rebuild the widening set; failure keeps the previous set. */
     private fun runAutoScan(
         module: XposedInterface,
         systemContext: () -> Context?

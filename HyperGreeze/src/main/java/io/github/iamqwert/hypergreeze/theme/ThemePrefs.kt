@@ -65,8 +65,6 @@ object ThemePrefs {
     private const val KEY_START_TAB = "start_tab"
 
     const val START_TAB_MODULES = 0
-    const val START_TAB_APPS = 1
-    const val START_TAB_RECORDS = 2
     const val START_TAB_SETTINGS = 3
 
     const val MIN_DENSITY_SCALE = 0.8f

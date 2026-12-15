@@ -121,11 +121,8 @@ import io.github.iamqwert.hypergreeze.theme.LocalIsExpressive
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import io.github.iamqwert.hypergreeze.theme.ThemeEngine
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.BackdropEffectScope
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.colorControls
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
@@ -170,39 +167,19 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/**
- * Group heading shared by every page, in both looks' languages.
- *
- * The Material branch reads as the M3 settings templates print a section
- * break: `labelLarge` in the accent, on the page inset's own axis (the list
- * already applies it — see the body) and a 28dp gap above (12dp for the first
- * heading, which only needs to clear the top bar). `titleSmall` was the
- * earlier choice, but its 0.1sp tracking read as a subtitle rather than a
- * break. The Miuix branch is the system settings' own `SmallTitle` — small,
- * grey, no accent — see the body. Both branches declare the heading semantics:
- * a screen reader must not lose the section structure the moment the look is
- * switched.
- */
+/** Section heading for both looks (Material labelLarge accent; Miuix SmallTitle), with heading semantics. */
 @Composable
 fun SectionTitle(
     res: Int,
     modifier: Modifier = Modifier,
     first: Boolean = false,
-    /**
-     * Miuix only: no air above the heading at all — it sits ON the chrome's
-     * breath, its first line touching the edge of the whitespace under a pinned
-     * strip (the records page's first block, see [ConfigSection.flush]).
-     * Ignored by the Material branch.
-     */
+    /** Miuix only: no air above the heading; it rides the chrome's breath. */
     flush: Boolean = false
 ) {
     SectionTitleText(stringResource(res), modifier, first, flush)
 }
 
-/**
- * The same heading for a label computed at runtime — the records page's day
- * headers, which are dates rather than resources.
- */
+/** Runtime-computed variant of [SectionTitle] (e.g. day headers). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SectionTitleText(
@@ -213,17 +190,11 @@ fun SectionTitleText(
     flush: Boolean = false
 ) {
     if (LocalUiStyle.current.isMiuixBased) {
-        // The Miuix header is the system settings' own: small, grey, part of the
-        // page. Blue was the Material reading of a section break; under Miuix an
-        // accent there is noise, and every reference app renders it as this grey.
-        // The header sits 28dp off the screen edge — the margin Miuix's own
-        // SmallTitle leaves — of which the page list already provides 12, so the
-        // rest is stated here. At 8 it read as flush with the cards below.
+        // Miuix section headers are small grey text aligned with the cards,
+        // 28dp from the screen edge (the page list supplies 12dp of that).
         SmallTitle(
             text = text,
-            // The Material branch declares the section break a heading; the
-            // Miuix branch must too, or a screen reader loses the section
-            // structure the moment the look is switched.
+        // Declare heading semantics in both branches.
             modifier = modifier
                 .fillMaxWidth()
                 .semantics { heading() },
@@ -247,20 +218,12 @@ fun SectionTitleText(
         modifier = modifier
             .fillMaxWidth()
             .semantics { heading() }
-            // No horizontal padding of its own: the page list already applies
-            // the 16dp inset, and M3's layout grid puts a section header on
-            // the SAME axis as the cards it heads. The 8dp this used to add
-            // pushed the header 24dp in — a heading floating inside its own
-            // group rather than leading it.
+            // No horizontal padding: the page list already applies the inset.
             .padding(
                 top = if (first) 12.dp else 28.dp,
                 bottom = 12.dp
             ),
         color = MaterialTheme.colorScheme.primary,
-        // labelLarge is the style M3 settings templates print section headers
-        // in — small, medium-weight, tracked — not the body size this wore
-        // before. The primary tone itself stays: that is the reference
-        // reading of a section break.
         style = if (LocalIsExpressive.current) {
             MaterialTheme.typography.labelLargeEmphasized
         } else {
@@ -269,23 +232,7 @@ fun SectionTitleText(
     )
 }
 
-/**
- * The scroll state of a whole-page list.
- *
- * Every page body in the app is a `LazyColumn`, and every one of them owes its
- * position to this rather than to `LazyColumn`'s default so the rule is named in
- * one place: the position has to outlive the composition, not just the
- * recomposition — a rotation rebuilds the whole tree from saved state, and only
- * a saveable comes back from that. (A page pushed over another no longer disposes
- * anything: both are entries of one NavDisplay, and the covered one stays
- * composed.)
- *
- * Deliberately positional (no custom saveable key): upstream deprecated keyed
- * `rememberSaveable` — a name bypasses positional scoping and can share or lose
- * state across bodies (r.android.com/3610053). What actually keeps a page in
- * place here is the positional saveable plus the fix that stopped a live page
- * being rebuilt under the reader, not the key the earlier version of this passed.
- */
+/** Saveable scroll state for whole-page lists so position survives rotation. */
 @Composable
 fun rememberPageListState(): LazyListState {
     return rememberSaveable(saver = LazyListState.Saver) {
@@ -293,46 +240,14 @@ fun rememberPageListState(): LazyListState {
     }
 }
 
-/**
- * The Miuix look's scroll-end haptic, the way the reference apps mount it:
- * every [androidx.compose.foundation.lazy.LazyColumn] under this look carries
- * [Modifier.scrollEndHaptic] (KernelSU's Miuix pages and the official example's
- * `pageScrollModifiers` both do, the example with the switch defaulted on). A
- * fling that hits the top or bottom edge answers with the light list-edge tick
- * — the feel system Settings itself uses — and only under this look: the M3
- * branch keeps the platform stretch with no added vibration.
- */
+/** Edge-of-list haptic under Miuix; Material keeps the platform stretch only. */
 fun Modifier.listScrollEndHaptic(): Modifier = composed {
     if (LocalUiStyle.current.isMiuixBased) Modifier.scrollEndHaptic() else Modifier
 }
 
 /**
- * The Miuix look's spring overscroll, for a page whose content may not fill the
- * screen — the pairing half of [rememberPageOverscrollEffect].
- *
- * The theme's own `MiuixOverscrollFactory` answers a drag only once the list
- * reaches a real boundary, and a list shorter than its viewport has none: pull
- * it and nothing moves, which is what a page with a handful of rows feels like.
- * The library's [overScrollVertical] answers the drag itself (a damped
- * translation of the whole list, settled by a spring), so it has to be mounted
- * by hand on exactly the pages where "fits on one screen" is the normal case —
- * 模块页 and 设置页 here.
- *
- * It is the effect *instead of* the factory, never beside it, which is why it
- * comes with a second half: the list must also be handed
- * `overscrollEffect = null` ([rememberPageOverscrollEffect]), or one drag runs
- * two springs at once. Both halves answer to the same look, so a Material page
- * keeps the platform stretch and its own nothing-else.
- *
- * [fillMaxHeight] is the third part of the recipe, and the one this chain cannot
- * drop: [overScrollVertical] translates the list inside its OWN bounds
- * (`clipToBounds` plus a clip on the placed layer), so a list that wraps its
- * content — the very page this modifier is for — is bounded at the last row, and
- * a pull cuts that row along the list's foot instead of sliding it down the pane.
- * Filling the pane puts the clip where the eye expects it, the edge the content
- * exits through; it is what the library's own `pageScrollModifiers` chain ends
- * with. A caller that already fills (about page, apps tab) is unaffected — a
- * second fill is a no-op — but a caller must not assume it owns the height.
+ * Miuix overscroll for pages that may fit on screen (the library factory only
+ * answers drags at a real boundary). Pair with `overscrollEffect = null`.
  */
 fun Modifier.pageOverscroll(): Modifier = composed {
     if (LocalUiStyle.current.isMiuixBased) {
@@ -347,36 +262,14 @@ fun Modifier.pageOverscroll(): Modifier = composed {
     }
 }
 
-/**
- * The `overscrollEffect` argument that goes with [pageOverscroll]: `null` under
- * the Miuix looks (the modifier is the effect), the theme's factory under
- * Material (the platform stretch, exactly the default this replaces).
- */
+/** Companion `overscrollEffect`: null under Miuix, Material's factory otherwise. */
 @Composable
 fun rememberPageOverscrollEffect(): OverscrollEffect? =
     if (LocalUiStyle.current.isMiuixBased) null else rememberOverscrollEffect()
 
 /**
- * The Miuix look's scroll indicator, mounted beside a page's scrollable.
- *
- * The system settings draw one on every page long enough to scroll, and the
- * library ships it as [VerticalScrollBar] with the system's own numbers: a
- * 3.64dp thumb at 10% ink, a 1 s idle delay, a 500 ms fade. It shows **only
- * while the page moves** — it starts at zero alpha and answers
- * `adapter.scrollOffset`, so a page whose content fits, or one nobody has
- * touched, is pixel-identical to a page without one. That is why it is safe to
- * hang here unconditionally under the look instead of tracking whether a list
- * can scroll.
- *
- * Nothing is mounted under Material: M3 has no such chrome, and this app's M3
- * pages keep the platform's own edge effect as their only scroll affordance.
- *
- * @param top the distance from the container's top edge to where the track may
- *   start — the bar's height, i.e. the same number the page's own list passes as
- *   its top content padding. The track must not run up behind the glass, or the
- *   thumb would slide out of the pane's bottom edge.
- * @param bottom the room the page reserves at its foot (navigation bar, gesture
- *   strip, floating bar).
+ * Miuix scroll indicator, auto-hiding (shows only while scrolling). Nothing
+ * under Material. Never runs behind the bar or into the bottom inset.
  */
 @OptIn(ExperimentalScrollBarApi::class)
 @Composable
@@ -411,32 +304,10 @@ fun MiuixScrollBar(
     )
 }
 
-/**
- * The vibrancy lift the glass chromes apply to what they sample — a brighter,
- * more saturated read, not only a blur. Mirrored from KernelSU's
- * `ui/component/liquid/Vibrancy.kt` (itself adapted from Kyant0's
- * AndroidLiquidGlass, Apache 2.0).
- */
-internal fun BackdropEffectScope.vibrancy() {
-    colorControls(
-        brightness = 0f,
-        contrast = 1f,
-        saturation = 1.5f,
-    )
-}
-
 /** Gap between two rows of one connected group. */
 val GROUP_ROW_GAP = 2.dp
 
-/**
- * A connected group of settings rows — the container that owns the seam.
- *
- * Rows are caller slots; the spacing between them is this container's
- * invariant, never the caller's choreography. Under M3 the group is a stack of
- * separate cards and the seam is [GROUP_ROW_GAP]; under Miuix the group is one
- * flush card, the spacing is zero and the rows' own first/last shapes fuse
- * them. Callers just place rows inside.
- */
+/** Group of settings rows: M3 stacks cards with [GROUP_ROW_GAP]; Miuix fuses one card. */
 @Composable
 fun SettingsGroup(
     modifier: Modifier = Modifier,
@@ -464,19 +335,7 @@ fun SettingsGroup(
  */
 val LocalMiuixGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
-/**
- * The room the Miuix look's floating bar takes at the foot of the screen, as the
- * page's own bottom inset should read it. Zero — the default — wherever the bar
- * is docked or absent, and the whole look is unchanged there.
- *
- * The statement of intent here is the reading the pages give it: it is added to
- * the inset [PageScaffold] hands a page's list, which makes it *scroll room*. A
- * list can then travel that much further, so its last row comes to rest above
- * the pill instead of behind it — while the rows still pass UNDER the pill on
- * the way, so the glass keeps something to blur. Reserving the height on the
- * content box instead would have cleared the pill by taking the glass's content
- * away, which is the one thing this look exists for.
- */
+/** Bottom room for the floating bar, added as scroll padding so rows pass under it. */
 val LocalFloatingBarClearance = compositionLocalOf { 0.dp }
 
 /**
@@ -557,43 +416,22 @@ fun LongPressTooltip(
     }
 }
 
-/**
- * The horizontal inset of a settings page's list: 16dp under Material, where the
- * M3 guideline puts it, and 12dp under Miuix, the margin the reference apps
- * (and the system settings they imitate) leave around their cards.
- */
+/** List inset: 16dp Material, 12dp Miuix. */
 @Composable
 fun pageHorizontalInset(): Dp {
     return if (LocalUiStyle.current.isMiuixBased) MiuixMetrics.PageInset else 16.dp
 }
 
 /**
- * The shape of one slot in a connected group of cards: the outer corners take
- * the group radius while the seams stay tight.
- *
- * Stated once because two places build it — [GroupRow] for the list rows and
- * `DynamicColorCard` on the appearance page, which is a card that opens. A
- * radius change has to land in both or the two stop matching.
- *
- * Under a Miuix-dressed look the answer is a [MiuixGroupShape], i.e. a
- * **continuous-corner** silhouette, because that is what every library card and
- * every system settings panel on the device draws — see the type's own note for
- * why the curvature lives in the shape rather than in a modifier at each card.
- * The Material look's answer is unchanged: `LocalAppShapes`, which is the M3
- * generation's own corner set.
+ * Shape for one slot of a connected group: outer corners get the group radius,
+ * inner seams stay tight. Miuix uses continuous corners ([MiuixGroupShape]);
+ * Material uses `LocalAppShapes`. Shared so rows and opening cards match.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun connectedGroupShape(first: Boolean, last: Boolean): Shape {
     if (LocalUiStyle.current.isMiuixBased) {
-        // Miuix cards: one radius on the group's outer ends, square seams inside.
-        // The radius is CardDefaults.CornerRadius, so a group reads exactly like
-        // a Miuix Card with the rows stacked in it.
-        //
-        // The library's own switch decides the curvature: `isSquircleEnabled()`
-        // is `LocalSquircleEnabled` AND the platform's runtime-shader check, and
-        // on a build where the library's cards fall back to arcs this one has to
-        // fall back with them rather than be the only squircle on the page.
+        // Radius from CardDefaults.CornerRadius; follow the library's squircle fallback.
         val radius = MiuixMetrics.CardRadius
         val squircle = isSquircleEnabled()
         return when {
@@ -638,39 +476,19 @@ fun connectedGroupShape(first: Boolean, last: Boolean): Shape {
     )
 }
 
-/**
- * One slot in a connected group of cards. The shape comes from
- * [LocalAppShapes], so it follows the chosen colour spec.
- *
- * [onClick] may be null for purely informative rows (the privacy page's
- * permission rows): they get the same card body without a ripple or a haptic,
- * because a row that does nothing must not pretend to be a button.
- */
+/** One slot in a connected group. Null [onClick] gives an inert informational row. */
 @Composable
 fun GroupRow(
     first: Boolean,
     last: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /**
-     * The tap's haptic tick. The information rows on the home click as an
-     * affordance only — the user asked for no vibration there — while every
-     * navigational row keeps the standard CONTEXT_CLICK.
-     */
+    /** CONTEXT_CLICK tick for navigational rows; false for info rows. */
     haptic: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val shape = connectedGroupShape(first, last)
-    // Row metrics follow the list spec on both looks. 56dp is the single-line
-    // row height — M3's list minimum, and [BasicComponent]'s own floor
-    // (BasicComponentDefaults.InsideMargin under Miuix) — and a two-line row
-    // reaches M3's 72dp double-line height on the line heights alone: the
-    // Material bands are bodyLarge (24dp) over bodyMedium (20dp), 44 of type
-    // against 28dp of vertical padding (ListTokens.ItemSupportingTextFont is
-    // bodyMedium — the 4dp shim this column used to need was there to prop up
-    // a 12sp summary and would overshoot the token now). Miuix's own rows
-    // (ArrowPreference and friends) space their lines on the library's metrics
-    // and never pass through this column.
+    // 56dp single-line / 72dp two-line row heights (M3 list spec).
     val miuixRow = LocalUiStyle.current.isMiuixBased
     MiuixCardSurface(shape = shape, modifier = modifier) {
         val view = LocalView.current
@@ -679,10 +497,7 @@ fun GroupRow(
                 // See [MenuItemRow]: the clip has to come before `clickable`.
                 .clip(shape)
                 .clickable(onClick = {
-                    // A card tap is a navigation-grade tap: CONTEXT_CLICK is
-                    // the subtle tick the system uses for list items, lighter
-                    // than a keypress. Suppressed for rows the caller marks
-                    // click-only (`haptic = false`).
+                    // Subtle list-item tick; suppressed for haptic = false.
                     if (haptic) {
                         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     }
@@ -707,18 +522,8 @@ fun GroupRow(
     }
 }
 
-// Metrics of the popup menus. DropdownMenu's own content column carries a
-// built-in 8dp vertical padding (DropdownMenuVerticalPadding in Menu.kt) — the
-// panel edge the eye measures against. Everything else is tuned to that: rows
-// get NO vertical padding of their own, so the ripple spans the full 48dp row
-// and sits the built-in 8dp from the panel's top/bottom edges; [MENU_ITEM_GAP]
-// spacers between rows keep the same 8dp inside the panel, and rows take an
-// 8dp horizontal padding so the ripple is equidistant from all four edges.
-//
-// The 48dp floor is the M3 menus spec's own item height and the minimum
-// touch target, not a reading of the reference build: at 40dp a row was
-// both below the component token and short of the 48x48dp accessibility
-// floor (m3.material.io/components/menus/spec, accessible-design basics).
+// Menu metrics: DropdownMenu already adds 8dp vertical padding, so rows carry none;
+// 48dp height meets the M3 touch-target floor and the ripple clips to the rounded plate.
 val MENU_ANCHOR_GAP = 4.dp
 val MENU_OUTER_PAD = 8.dp
 val MENU_ITEM_GAP = 8.dp
@@ -728,67 +533,20 @@ val MENU_ITEM_HEIGHT = 48.dp
 val MENU_EDGE_INSET = 12.dp
 /** Floor so a two-character label still gets a menu, not a chip. */
 val MENU_MIN_WIDTH = 136.dp
-/**
- * Floor for a menu whose entries are bare numbers — the WiFi score thresholds.
- * Two digits plus the row's 10dp padding and the panel's 8dp edges come to
- * roughly 56dp, so [MENU_MIN_WIDTH] left a number column sitting in mostly
- * empty space; this keeps it reading as a menu while cutting the panel's
- * left-to-right extent by about a third.
- */
-val MENU_NUMERIC_MIN_WIDTH = 88.dp
 /** The overflow menu's own floor (`popup_overflow.xml` used 180dp). */
 val MENU_OVERFLOW_MIN_WIDTH = 156.dp
 
-/**
- * The trailing control on a switch row: the material3 switch's own 52dp track
- * (`SwitchTokens.TrackWidth`) and the [SWITCH_TRAILING_GAP] the row leaves
- * before it. [TRAILING_SLOT_WIDTH] is the two added up, which is what a
- * [SettingsMenuCard] has to reserve for its value.
- */
+/** Trailing slot width (switch track + gap) reserved by switch rows. */
 val SWITCH_TRACK_WIDTH = 52.dp
 /** Gap between the text column and the trailing control on a row. */
 val SWITCH_TRAILING_GAP = 12.dp
 
-/**
- * Footprint of the trailing control on a switch row — the width a
- * [SettingsMenuCard] holds its value in.
- *
- * The value has to claim the whole footprint rather than just a gap: the text
- * column beside it is `weight(1f)`, so it takes whatever the trailing control
- * does not claim — and a two-character value claims some 30dp less than a
- * switch does. Left to size itself, the value let the menu card's description
- * run several characters further right than the descriptions right above it on
- * the switch rows, which is what made the two wrap columns visibly disagree.
- */
+/** Menu-card value claims the full trailing slot so description wrap columns match switch rows. */
 val TRAILING_SLOT_WIDTH = SWITCH_TRAILING_GAP + SWITCH_TRACK_WIDTH
 
 /**
- * One row of a popup menu: a rounded plate when it is the current value, a
- * rounded — but transparent — target otherwise.
- *
- * The [Modifier.clip] in front of the click is the whole point of this
- * composable. The ripple is painted by the indication node the click installs,
- * and that node draws inside the *node's* bounds, which are a rectangle. A
- * shape handed to [Surface] only clips [Surface]'s own content — it says
- * nothing about where the indication is drawn — so without an explicit clip in
- * front, every press painted a square ripple over a rounded row. The XML masked
- * its ripple against a 12dp rectangle for exactly this reason.
- *
- * [checkable] decides which gesture the row wears. Non-null means the row *is*
- * a checkbox — the checked state lands on the row's own semantics, so a screen
- * reader announces 「已选中／未选中」 while the row has focus, and the trailing
- * box is only decoration. Null means the row is a plain button: that is what
- * the appearance menus are, where [selected] names the current value rather
- * than a state the row can toggle between.
- *
- * [selected] is the plate, and only the appearance menus pass it: there it names
- * the value the menu is currently set to, and that is worth a mark because the
- * row is a *choice* the user made. The overflow menu's four toggles pass
- * [checkable] alone — their state is already drawn, twice: the row's semantics
- * carry 「已选中／未选中」 and the trailing box shows it. A plate on top of a
- * checked box would be a third copy of the same bit, not a second purpose.
- * Material's `CheckableDropdownMenuItem` does paint one, and that is the part of
- * its appearance this app does not copy — the box is the affordance here.
+ * One popup menu row. Clip before clickable so the ripple follows the rounded plate.
+ * Non-null [checkable] makes the row a checkbox; [selected] marks the current value.
  */
 @Composable
 fun MenuItemRow(
@@ -802,12 +560,7 @@ fun MenuItemRow(
     trailing: (@Composable () -> Unit)? = null
 ) {
     val shape = LocalAppShapes.current.menuItem
-    // Horizontal inset first, then the fixed floor, then the clip: the clip has
-    // to be the last thing before the gesture or the ripple is a rectangle.
-    // Vertically the row stays full-bleed, so the ripple spans the whole row
-    // height and reads tall; the distance to the panel's top/bottom edges comes
-    // from DropdownMenu's built-in 8dp column padding and the [MENU_ITEM_GAP]
-    // spacers between rows — see the metrics note above.
+    // Inset, floor, then clip right before the gesture.
     val laidOut = modifier
         .padding(horizontal = MENU_OUTER_PAD)
         .defaultMinSize(minWidth = minWidth, minHeight = MENU_ITEM_HEIGHT)
@@ -825,26 +578,7 @@ fun MenuItemRow(
         modifier = gesture,
         shape = shape,
         color = if (selected) {
-            // One plate for every "this is the current one" surface in the app:
-            // the app list's selected row wears `PrimaryContainer` too (see
-            // `ui/MainScreen.kt`), so a menu and the list agree instead of each
-            // naming the current item in a different colour.
-            //
-            // This role is a *measurement*, not a token reading. The pinned
-            // build's own token class says otherwise — alpha27's
-            // `StandardMenuTokens.ItemSelectedContainerColor` is
-            // `TertiaryContainer` — and following it is what put a plate of the
-            // wrong hue on this row. The reference implementation (DPIS,
-            // material3 1.5.0-alpha28, stock `SelectableDropdownMenuItem` with
-            // only `containerColor` overridden to transparent) renders the
-            // selected entry of its theme menu as `#3B3B3B` in MONOCHROME light;
-            // on the official colour utilities that hex is `PrimaryContainer`
-            // (tone 25) and `TertiaryContainer` is `#747474` (tone 50). Where a
-            // token reading and a reference implementation's pixels disagree,
-            // the pixels are the spec.
-            //
-            // The pair is kept whole: the plate and the label on it are one
-            // decision, never a container and a lookalike foreground.
+            // Selected row uses PrimaryContainer to match the app list's selected row.
             MaterialTheme.colorScheme.primaryContainer
         } else {
             Color.Transparent
@@ -859,12 +593,7 @@ fun MenuItemRow(
         ) {
             Text(
                 text = label,
-                // Paired with the plate above; see [MenuItemRow]'s note. It
-                // used to be `onSurface` for both states, which looks fine on
-                // the default palette and then collapses: measured over
-                // `4 seeds x 9 styles x 2 specs x light/dark`, `onSurface` on
-                // the `primaryContainer` plate falls to 1.13:1 (VIBRANT, 2025
-                // spec, dark) while the paired role never drops below 4.54:1.
+                // Paired with the plate; onSurface on primaryContainer can drop to 1.13:1.
                 color = if (selected) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
@@ -872,10 +601,7 @@ fun MenuItemRow(
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
-                // At a large font scale a one-line menu label has to end in an
-                // ellipsis: without one the clipped glyphs stop naming the
-                // option at all, and the panel is the only place the value is
-                // written down.
+                // Single line: ellipsize at large font scales instead of clipping glyphs.
                 overflow = TextOverflow.Ellipsis
             )
             if (trailing != null) {
@@ -886,21 +612,7 @@ fun MenuItemRow(
     }
 }
 
-/**
- * Leading icon shared by the settings rows.
- *
- * The end inset must be applied *before* the size: written the other way round
- * it is carved out of the box and the glyph ends up squeezed into the sliver
- * left over instead of sitting 24dp wide with a gap after it.
- *
- * It also decides the one thing the Miuix look changes about every row, from the
- * single place all rows already go through: under that look the icon is not
- * drawn at all, so the text column moves into where it stood and the row reads
- * like the system's own settings — title and summary against the card's margin,
- * nothing in front of them. No row, and no row added later, has to agree to
- * that; a row that stopped using this composable would simply stop honouring it,
- * which is why every settings row draws its leading icon through here.
- */
+/** Leading settings row icon; Miuix hides it (text moves into its place). End inset before size. */
 @Composable
 fun RowIcon(painter: Painter, modifier: Modifier = Modifier) {
     if (!LocalUiStyle.current.showRowIcons) {
@@ -916,17 +628,7 @@ fun RowIcon(painter: Painter, modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * The mark the View-era rows carried, drawn inside the switch thumb: a check
- * while on, a cross while off — the state reads at a glance even before the
- * thumb colours register. Tint follows the switch's own icon color, so the
- * glyph stays legible on both the checked and unchecked thumb — see
- * [appSwitchColors] for the one place those colors are decided.
- *
- * The glyphs are drawables rather than `Icons.Filled.*` on purpose: the icon
- * pack that ships them is the older material-design-icons set, and the app's
- * icon red line (theme/ComposeTokens.kt) admits Material Symbols only.
- */
+/** Check/cross mark inside the switch thumb, tinted from [appSwitchColors]. */
 @Composable
 fun SwitchThumbMark(checked: Boolean) {
     Icon(
@@ -939,39 +641,8 @@ fun SwitchThumbMark(checked: Boolean) {
 }
 
 /**
- * Switch colors: the material3 tokens, plus the one guard the tokens need.
- *
- * Both marks are drawn on the *thumb*, so the colour that matters is the one
- * paired with the handle. Read off material3 1.5.0-alpha27's own
- * `SwitchTokens`:
- *
- * | state | handle | icon |
- * | --- | --- | --- |
- * | selected | `OnPrimary` | `OnPrimaryContainer` |
- * | unselected | `Outline` | `SurfaceContainerHighest` |
- *
- * Those are the library's values and they are kept as they are. What the
- * library does not do is contrast-check them, and the selected pair collapses
- * in three families. Measured over
- * `4 seeds x 9 styles x 2 specs x light/dark` it falls below 3:1 in 36 of 144
- * combinations:
- *
- * | where | why | measured |
- * | --- | --- | --- |
- * | MONOCHROME | the only style whose `onPrimaryContainer` (tone 100) is *lighter* than its `onPrimary` (tone 90) | 1.2-1.3:1 |
- * | CONTENT / FIDELITY, light | `onPrimary` is pure white and `onPrimaryContainer` is a pastel taken from the source | 1.4:1 |
- * | VIBRANT, 2025 spec | `onPrimary` and `onPrimaryContainer` land two tones apart | 1.1-1.2:1 |
- *
- * So the token wins unless it cannot be seen: below [MIN_ICON_CONTRAST] the
- * mark falls back to the handle's own partner role — `primary` for the handle
- * `onPrimary`, which measures 6.1-17.2:1 on exactly those combinations. The
- * guard is a measurement rather than a list of style names, which is what made
- * it catch the second and third families for free once the 2025 spec and the
- * FIDELITY/CONTENT container rules were actually implemented; a hand-written
- * list would have named MONOCHROME and missed them.
- *
- * Every switch in the app passes these, so the decision lives here rather than
- * being re-stated per call site.
+ * Switch colors: material3 tokens, falling back when the thumb icon pair
+ * fails [MIN_ICON_CONTRAST] (e.g. monochrome or light content styles).
  */
 @Composable
 fun appSwitchColors(): SwitchColors {
@@ -1182,7 +853,7 @@ fun SettingsMenuCard(
     currentIndex: Int,
     onPick: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** Widest-label floor for the panel; see [MENU_NUMERIC_MIN_WIDTH]. */
+    /** Widest-label floor for the panel. */
     menuMinWidth: Dp = MENU_MIN_WIDTH,
     /** Group slot, as in [SettingsSwitchCard]; the defaults are a lone row. */
     first: Boolean = true,
@@ -1519,30 +1190,9 @@ internal fun MiuixSwitchSlice(
 }
 
 /**
- * A **numeric** choice under the Miuix look, as the library draws one: the
- * value lives on a stepless slider in the row's bottom action, not in a popup
- * menu.
- *
- * Both looks now use a slider for the weak-signal floor: the library's own
- * `SliderPreference` here, and [MaterialSliderCard] under M3E. The system's
- * settings put an ordinal (brightness, font size, a signal threshold) on a
- * `SliderPreferences` track, because a menu hides every alternative until it
- * is opened while a slider shows where the current value sits in the range.
- *
- * The write is deferred to `onValueChangeFinished` on purpose: a drag produces
- * a new value every few pixels, and every one of them would broadcast to the
- * PowerKeeper hook. The track and the value text follow the finger; the system
- * setting moves once, when the finger lifts. `steps = 0` keeps the scale
- * continuous — any integer in [valueRange] is reachable — while [keyPoints]
- * draws the standard marks on the track and gives a light magnet
- * (`magnetThreshold = 0.01f`, the same as the global-scale slider) at those
- * marks without making the values between them unreachable.
- *
- * @param value the current value; coerced into [valueRange].
- * @param valueRange inclusive range of the slider.
- * @param onValueChangeFinished called with the integer the user settled on,
- *   only when it moved.
- * @param keyPoints mark positions (in value units) drawn on the track; optional.
+ * Miuix numeric slider row. `steps = 0` keeps the value continuous; [keyPoints]
+ * only draws tick marks and lightly magnets near them. Writes on release so a
+ * drag does not broadcast to the hook on every frame.
  */
 @Composable
 fun MiuixSliderCard(
@@ -1561,8 +1211,7 @@ fun MiuixSliderCard(
     if (ceil <= floor) return
     val coerced = value.coerceIn(floor, ceil)
     val keyPointValues = remember(keyPoints) { keyPoints.map { it.toFloat() } }
-    // Keyed on the settled value, not on every frame of the drag: an outside
-    // change (a restored pref, a re-read) re-seats the thumb, a drag does not.
+    // Re-seat the thumb only when the stored value changes, not every drag frame.
     var draft by remember(valueRange, coerced) { mutableFloatStateOf(coerced.toFloat()) }
     val settled = draft.roundToInt().coerceIn(floor, ceil)
     MiuixCardSurface(shape = connectedGroupShape(first, last), modifier = modifier) {
@@ -1588,24 +1237,9 @@ fun MiuixSliderCard(
 }
 
 /**
- * The Material-side twin of [MiuixSliderCard]: a stepless numeric slider under
- * the M3E look, not a value menu.
- *
- * M3E's `Slider` (material3 1.6) is state-based — the thumb follows
- * [SliderState] — so the settled value lives in [rememberSliderState] and an
- * outside change (a restored pref, a re-read) re-seats it through
- * [LaunchedEffect]. `steps = 0` keeps the scale continuous over the same
- * inclusive integer range as the Miuix twin. M3E ties visible ticks to `steps`,
- * which would quantize the drag, so [keyPoints] are drawn by the track itself
- * as stop indicators at those positions; the value between them stays free.
- * The write is still deferred to `onValueChangeFinished`, so dragging
- * broadcasts once, when the finger lifts.
- *
- * @param value the current value; coerced into [valueRange].
- * @param valueRange inclusive range of the slider.
- * @param onValueChangeFinished called with the integer the user settled on,
- *   only when it moved.
- * @param keyPoints mark positions (in value units) drawn on the track; optional.
+ * Material 3E counterpart of [MiuixSliderCard]. `steps = 0` keeps the drag
+ * continuous, so [keyPoints] are drawn as stop dots on the track instead of
+ * using `steps` (which would quantize the drag).
  */
 @Composable
 fun MaterialSliderCard(
@@ -1677,23 +1311,17 @@ fun MaterialSliderCard(
             }
             MaterialSlider(
                 state = sliderState,
-                // The state-based Slider does NOT write the state by itself:
-                // when onValueChange is non-null, SliderState.dispatchRawDeltaInternal
-                // only calls it and leaves `value` untouched, so an empty lambda
-                // freezes the thumb (it cannot be dragged). This callback is the
-                // single place the state moves during a drag.
+                // State-based Slider only calls back and does not write
+                // SliderState.value itself.
                 onValueChange = { sliderState.value = it },
                 onValueChangeFinished = {
                     val picked = sliderState.value.roundToInt().coerceIn(floor, ceil)
-                    // Settle on the integer that is shown and written.
                     sliderState.value = picked.toFloat()
                     if (picked != coerced) onValueChangeFinished(picked)
                 },
                 colors = sliderColors,
-                // SliderDefaults.Track only draws ticks for a non-zero `steps`,
-                // and steps would snap the drag. Draw the same stop indicators
-                // ourselves after the track content: rounded track ends leave
-                // the inset `corner .. width - corner` as the usable span.
+                // `steps` would quantize the drag, so draw key-point dots on the
+                // track manually. Track ends are inset by the rounded corner.
                 track = { state ->
                     SliderDefaults.Track(
                         sliderState = state,
@@ -1741,27 +1369,6 @@ const val TOP_BAR_PLATE_ALPHA = 0.6f
  */
 @Composable
 internal fun softGlassChrome(): Boolean = LocalUiStyle.current.isMiuixBased
-
-/**
- * The layer a Miuix page records so its OWN chrome has something to refract.
- *
- * A page cannot sample the shell's backdrop, and the reason is structural, not a
- * shortcut: the shell records the page body *including this page's bar*, so a
- * control in the bar drawing the shell's layer would be drawing a layer it is
- * itself part of — the RenderNode cycle. F1Info hits the same wall and answers it
- * the same way its `MainRoute` does: a per-page layer whose recorded subtree is
- * the body only, with the bar composed outside it (see the call sites), so the
- * controls are siblings of the record and free to read it.
- *
- * The record starts from the page colour before the content, exactly as the
- * shell's does, and for the same reason: a frame the page has not painted yet
- * would otherwise record as transparent and read as black through the lens.
- */
-@Composable
-internal fun rememberPageLayerBackdrop(): LayerBackdrop {
-    val surface = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop(backgroundColor = surface)
-}
 
 /**
  * The page frame every secondary page uses, in whichever shell the app is
@@ -1822,12 +1429,9 @@ fun PageScaffold(
      * hands in is how far the hero has travelled, `0f` with the hero whole and
      * `1f` once it is gone.
      *
-     * The model is KernelSU's about page, and the two reads are its recipe: the
-     * title fades in over the tail of the travel, and the pane builds on the
-     * whole of it — the ramp a large bar would have taken from its own collapse
-     * fraction. A compact bar cannot supply either, because the library pins
-     * its [MiuixScrollBehavior] flat the moment a `SmallTopAppBar` attaches;
-     * hence the page measures its own hero and hands the number in.
+     * With [barScrollProgress], the compact title fades in as the hero scrolls
+     * away. Miuix pins its scroll behaviour flat once a small bar is attached,
+     * so the page measures its own hero and supplies the fraction.
      *
      * False — the default — keeps the standard large-title bar even though a
      * reading is supplied: the records page hands one in for its plate reveal
@@ -2130,20 +1734,10 @@ fun AppText(
 }
 
 /**
- * A dialog in whichever shell the app is wearing.
- *
- * Material is the M3 [androidx.compose.material3.AlertDialog] as before. Miuix is
- * the system's own [OverlayDialog] — the HyperOS sheet rendered through the
- * scaffold's [top.yukonga.miuix.kmp.basic.Scaffold] popup host, the path the
- * library's own dialog demo takes (the window-level variant is the desktop
- * shell) — with [MiuixTextButton]s in the action row, laid out the way the
- * reference apps and the library demo lay theirs out: dismiss at the start,
- * confirm at the end, the confirm in the primary fill. The body prints
- * left-aligned in the page's prose style; the licence text goes through
- * [content] as a scrollable card.
- *
- * [content] overrides [text] for bodies that are not one paragraph (the licence
- * text is scrollable); it renders inside the dialog's own body slot.
+ * Dialog in the current look: Material uses [androidx.compose.material3.AlertDialog],
+ * Miuix uses [MiuixTextButton]-based dialogs with dismiss first and the primary
+ * confirm last. [content] overrides [text] for rich bodies such as licence text
+ * and release notes.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -2290,16 +1884,7 @@ fun AppDialog(
     )
 }
 
-/**
- * The「发现新版本」dialog shared by the module tab and the settings page.
- *
- * Keeps the version line up top and shows the release notes beneath it in a
- * capped scroll area. The notes are filtered to the app's display language and
- * rendered with the current look's own typography through [pageProseStyle] /
- * [AppAnnotatedText], so Miuix and Material each keep their dialog's reading
- * style. A release with no notes falls back to the version line plus a pointer
- * to the release page instead of an empty dialog body.
- */
+/**「发现新版本」dialog: version line plus localized, scrollable release notes. */
 @Composable
 fun UpdateOfferDialog(
     version: String,
@@ -2428,10 +2013,6 @@ private fun AppAnnotatedText(
     }
 }
 
-/**
- * Inline formatting for one release-notes line: `**bold**` becomes a bold
- * span, backticks around code are dropped, and everything else prints as-is.
- */
 private fun releaseNoteInline(text: String): AnnotatedString = buildAnnotatedString {
     var bold = false
     val chunk = StringBuilder()

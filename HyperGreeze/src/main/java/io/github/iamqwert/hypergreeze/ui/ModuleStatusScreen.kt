@@ -95,7 +95,7 @@ fun ModuleStatusScreen(
     managerVersion: String,
     versionName: String,
     versionCode: Long,
-    /** Opens the FCM diagnostics page — the reference app keeps its entry on the home too. */
+    /** Opens the FCM diagnostics page. */
     onDiagnostics: () -> Unit,
     /** Opens the about page. */
     onAbout: () -> Unit,
@@ -115,9 +115,8 @@ fun ModuleStatusScreen(
     var updateBadge by remember { mutableStateOf(UpdateChecker.isUpdateAvailable(context)) }
     var updateOffer by remember { mutableStateOf<UpdateOutcome.Available?>(null) }
     // Whether the release check is in flight. Under Miuix the row answers with
-    // the library's own spinner in its trailing slot, which is a better account
-    // of "working" than the toast that used to fire and vanish while the
-    // request was still out; Material has no slot for one and keeps its toast.
+    // the library's own spinner in its trailing slot; Material has no slot for
+    // one and keeps its toast.
     var checking by remember { mutableStateOf(false) }
     val checkingText = stringResource(R.string.update_checking)
     val noneText = stringResource(R.string.update_none)
@@ -157,9 +156,7 @@ fun ModuleStatusScreen(
         snackbarHostState = snackbarHostState
     ) { innerPadding ->
         val inset = pageHorizontalInset()
-        // Card spacing: the reference runs its list on spacedBy(12.dp) end to
-        // end, so the Miuix-based looks breathe that air between every block;
-        // the M3 cut keeps its own 16dp rhythm.
+        // Miuix uses 12dp card gaps; Material uses 16dp.
         val pageGap = if (LocalUiStyle.current.isMiuixBased) MiuixMetrics.PageGap else 16.dp
         val listState = rememberPageListState()
         LazyColumn(
@@ -183,9 +180,7 @@ fun ModuleStatusScreen(
             )
         ) {
             item {
-                // The reference home breathes a 12dp gap between the bar and
-                // the first card (its list's first item pads top 12dp) — the
-                // Miuix look rides that air; the M3 cut keeps its own rhythm.
+                // Miuix adds 12dp under the bar; Material starts flush.
                 Column(
                     modifier = Modifier.padding(
                         top = if (LocalUiStyle.current.isMiuixBased) MiuixMetrics.PageGap else 0.dp
@@ -308,9 +303,7 @@ fun ModuleStatusScreen(
                 }
             }
         }
-        // The reference's scroll indicator beside the list — every list page
-        // in the reference ships one (MainPage's does), hung as a sibling of
-        // the list through the scaffold's body scope. M3 keeps its own chrome.
+        // Miuix scroll indicator beside the list; Material keeps its own chrome.
         if (LocalUiStyle.current.isMiuixBased) {
             VerticalScrollBar(
                 adapter = rememberScrollBarAdapter(listState),
@@ -380,7 +373,7 @@ private fun StatusHero(
         !expressive -> CircleShape
         // 同族饼干形：激活是九瓣 Cookie9，未激活取瓣数更少的 Cookie6。
         // 状态由容器色（primary/error）与图标承载，形状只负责两态同一种
-        // M3E 气质；原先的 Slanted 是平行四边形，与激活态毫无形状亲缘。
+        // M3E 气质。
         active -> MaterialShapes.Cookie9Sided.toShape()
         else -> MaterialShapes.Cookie6Sided.toShape()
     }
@@ -489,22 +482,9 @@ private fun StatusHero(
 }
 
 /**
- * The activation card under the Miuix look: the library's own [Card] wearing
- * the LSPosed manager's status-card recipe — a fixed green container when the
- * module works, the giant outlined circled tick bleeding off the card's
- * bottom-end corner as a watermark, the verdict in large ink at the top-start
- * and the version and API lines stacked beneath it as plain text.
- *
- * Two fidelity points the first cut got wrong:
- *  - every glyph and line is drawn or typeset by THIS look — the watermark is
- *    the reference's own circled-tick mark (androidx Rounded.CheckCircleOutline,
- *    painted through tint; the library's icon set has a bare tick and no
- *    circled one), and every text is the library's [MiuixText], which carries
- *    this look's font — a material3 Text here rendered the Material theme's
- *    family and the wrong weights.
- *  - Inactive keeps the same geometry but the card's default surface and a
- *    muted watermark, and the card answers a tap with the re-check — the same
- *    retry contract the M3 hero runs on the M3 branch above.
+ * Miuix activation card: green container when active, oversized circled tick
+ * watermark bleeding off the bottom-end corner, verdict, version and API lines.
+ * Inactive uses the default surface and retries on tap.
  */
 @Composable
 private fun MiuixStatusHero(
@@ -537,8 +517,7 @@ private fun MiuixStatusHero(
             pressFeedbackType = PressFeedbackType.Tilt
         ) {
             Box {
-                // The watermark. Offset and size are the reference's own — the
-                // glyph slides past the card's end corner and clips there.
+                // Watermark bleeds past the bottom-end corner and clips there.
                 val watermarkTint = if (active) {
                     Color(0xFF36D167)
                 } else {
@@ -550,10 +529,6 @@ private fun MiuixStatusHero(
                         .offset(27.dp, 31.dp),
                     contentAlignment = Alignment.BottomEnd
                 ) {
-                    // The circled tick as a drawable — the reference's own
-                    // mark (androidx Rounded.CheckCircleOutline) — tinted, not
-                    // hand-stroked: the fill geometry is Google's, so the
-                    // mark reads exactly as the reference's does.
                     Icon(
                         painter = painterResource(R.drawable.ic_check_circle_outline),
                         contentDescription = null,
@@ -561,12 +536,7 @@ private fun MiuixStatusHero(
                         modifier = Modifier.size(110.dp)
                     )
                 }
-                // The text block, the reference's own split: verdict and
-                // version anchored to the card's top-start inside one
-                // padding(16, 14) layer, the API level dropped to a layer of
-                // its own pinned bottom-start with padding(16, 10) — that is
-                // how the reference seats its working-mode line, low in the
-                // card at its own size, not stacked on the version's elbow.
+                // Verdict and version anchored top-start; API level pinned bottom-start.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -582,9 +552,6 @@ private fun MiuixStatusHero(
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(1.dp))
-                        // The reference's version line: plain 15sp, no weight
-                        // of its own — a fact under the verdict, not a second
-                        // headline. The prefixed form comes from the string.
                         MiuixText(
                             text = stringResource(
                                 R.string.status_card_version, versionName, versionCode
@@ -600,8 +567,6 @@ private fun MiuixStatusHero(
                             .padding(16.dp, 10.dp),
                         contentAlignment = Alignment.BottomStart
                     ) {
-                        // The reference's working-mode recipe verbatim: 16sp
-                        // Medium, riding the card's lower-left corner.
                         MiuixText(
                             text = "API $apiVersion",
                             fontSize = 16.sp,
@@ -634,11 +599,8 @@ private fun InfoRow(
             RowIcon(painter = painterResource(iconRes))
             Column(modifier = Modifier.weight(1f)) {
                 if (LocalUiStyle.current.isMiuixBased) {
-                    // The look's own [MiuixText]: a material3 Text renders the
-                    // Material family even handed a Miuix style, so the rows
-                    // wore a different typeface and weight from the rest of
-                    // this look. Recipe is the reference's InfoText: the title
-                    // at headline1's size / Medium, the value at body2's.
+                    // MiuixText keeps this look's typeface; material3 Text would
+                    // fall back to the Material family.
                     MiuixText(
                         text = stringResource(titleRes),
                         fontSize = MiuixTheme.textStyles.headline1.fontSize,

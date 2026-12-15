@@ -16,10 +16,6 @@ internal object HookerSupport {
     const val ACTION_MESSAGING_EVENT = "com.google.firebase.MESSAGING_EVENT"
     const val ACTION_INSTANCE_ID_EVENT = "com.google.firebase.INSTANCE_ID_EVENT"
     const val PERMISSION_C2DM_SEND = "com.google.android.c2dm.permission.SEND"
-    const val FCM_MESSAGING_SERVICE_CLASS =
-        "com.google.firebase.messaging.FirebaseMessagingService"
-    const val FCM_IID_RECEIVER_CLASS =
-        "com.google.firebase.iid.FirebaseInstanceIdReceiver"
 
     /** Marker ⑤ namespace: Google's in-house push infrastructure, GnpCore. */
     const val GOOGLE_PUSH_RECEIVER_PREFIX = "com.google.android.libraries.notifications."

@@ -37,13 +37,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The Miuix look's dynamic background — the OS3「布料」mesh the system paints
- * behind its own about/hero pages, mirrored from the compose-miuix-ui example
- * (the same source KernelSU's manager mirrors): an AGSL shader blending four
- * drifting colour blobs over a Perlin field, re-drawn every frame.
- *
- * Phone presets only — this app is a phone module. Supported from T (AGSL);
- * the composable draws nothing older, leaving the scaffold's plain colour.
+ * The Miuix look's dynamic background: an AGSL shader blending four drifting
+ * colour blobs over a Perlin field. Supported from Android T (AGSL); older
+ * versions draw nothing and keep the scaffold's plain colour.
  */
 
 internal object BgEffectConfig {

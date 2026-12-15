@@ -149,7 +149,7 @@
         <item>Spec 2026</item>
     </string-array>
     <!-- 强调色菜单：第 0 项是「未选择」（存储值 0，跟随壁纸），其余与
-         MIUIX_ACCENT_OPTIONS 的顺序一一对应（KernelSU 同款 Material 500 档 + 樱粉）。 -->
+         MIUIX_ACCENT_OPTIONS 的顺序一一对应（Material 500 档 + 樱粉）。 -->
     <string-array name="miuix_accent_entries">
         <item>Follow Wallpaper</item>
         <item>Red</item>
@@ -459,7 +459,7 @@
     <string name="status_not_activated">Inactive</string>
     <string name="status_version_line">Version %1$s (%2$d)</string>
     <!-- The status card's version line under the Miuix look — the prefixed
-         form the reference status card prints. Half-width colon in English. -->
+         form the Miuix status card prints. Half-width colon in English. -->
     <string name="status_card_version">Version: %1$s (%2$d)</string>
     <string name="status_device_name">Device Model</string>
     <string name="status_os_version">System Version</string>

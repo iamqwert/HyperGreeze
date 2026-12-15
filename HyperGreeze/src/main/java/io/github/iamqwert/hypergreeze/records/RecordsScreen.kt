@@ -192,60 +192,16 @@ private val PageTab.symbolRes: Int
     }
 
 /**
- * The 「记录」 tab: GCM's structured state and its event stream, read without
- * opening FCM Diagnostics.
+ * The 「记录」 tab: GCM's structured state (状态) and its event stream (事件),
+ * read from the module's system_server half via [RecordsQuery]/RecordsBridge
+ * without needing root. Inactive shows a locked card plus the local archive.
  *
- * The page is deliberately split in two:
- * - 状态 holds the structured configuration (connection, network, heartbeat,
- *   push queue, reconnect policy). It never shows events.
- * - 事件 is the FCM Diagnostics Events reader. It owns a second tab strip
- *   (全部/连接/心跳/推送/休眠/异常) and shows nothing but events; no status
- *   content leaks into it.
- *
- * The 事件 list is a [LazyColumn]; 状态 stays a plain scroll Column (a dozen
- * rows). The list used to be a plain Column too, on the theory that the cap
- * is cheap — measurement said otherwise: at the then-cap of 500 a category switch
- * blocked for 411–1036 ms composing rows the viewport never showed (~12 fit on
- * screen), against 14 ms for a 10-row category. Cost tracked row count, not
- * archive content, so the fix was windowing rather than a shorter history.
- * The lazy recycling crash this page once hit
- * (`measure is called on a deactivated node`) came from `GroupRow` /
- * `MiuixCardSurface` rows carrying a `textureBlur` layer; [EventCard] is a
- * flat Surface for that reason, and the full 全部 list was scrolled to its end
- * on device after the switch without a failure.
- * Both tab strips sit outside the scrolling content — under the Miuix looks
- * pinned in the bar ([PageScaffold.barExtension]), under Material in the
- * page column. Where the bar is a gradient band (柔光玻璃, or plain MIUIX with
- * the floating row ON) they mount as `MiuixGlassTopAppBar`'s bottomContent:
- * ONE band covers the title bar and both strips and overhangs their foot, so
- * rows travelling under a pinned strip fade out with the same ramp instead of
- * meeting a hard opaque edge. Plain MIUIX with the floating row OFF keeps the
- * library's default solid bar, and its strips are the library's own `TabRow`
- * (see [useDefaultMiuixTabRow]). Everything else the 柔光玻璃 look draws on
- * this page — the bar's glass control, the surfaces below — is untouched.
- *
- * Under the Miuix looks (MIUIX and 柔光玻璃) both levels run the library's
- * canonical TabRow + HorizontalPager pairing — the shape its own example
- * ships: `selectedTabIndex` reads `pagerState.currentPage` so the indicator
- * rides the swipe, a tab tap springs to the page through
- * [springAnimateToPage], and the fling snaps with [PagerNavigationSpringSpec].
- * Only the *strip* differs inside those looks — and only from Material: both
- * Miuix-dressed looks wear the capsule ([MiuixCapsuleTabRow]) where the Material
- * look keeps M3's tab rows, leading-icon tabs on top
- * ([RecordsLeadingIconTab]) and icon-only tabs below ([RecordsIconTab]), so
- * the pager wiring is identical and the strip's construction is the whole
- * difference between the two families.
- * A pager page leaving the viewport is a whole-page disposal, not lazy-node
- * reuse, so the non-lazy rule still holds per page — and every page keeps a
- * hoisted ScrollState, so a disposed page returns where it left. The Material
- * look keeps the plain `when` switch and the shared-scroll reset.
- *
- * The dump itself is produced by GCM and answered by the module's
- * `system_server` half ([RecordsQuery] → RecordsBridge), so the page does not
- * need root — and has no root path at all: the module being active is the very
- * thing this app exists for, and a dead module leaves nothing worth recording.
- * While inactive the page shows the locked card plus whatever the local
- * archive ([RecordsStore]) kept from the last active period.
+ * 事件 is a LazyColumn — a plain Column blocked for hundreds of ms composing
+ * off-screen rows; [EventCard] is a flat Surface because rows carrying a
+ * `textureBlur` layer crashed lazy recycling. Tab strips sit outside the
+ * scrolling content: pinned in the Miuix bar band or in the page column under
+ * Material. Miuix looks pair TabRow + HorizontalPager (each page keeps a
+ * hoisted ScrollState); Material keeps the plain `when` switch.
  */
 @Composable
 fun RecordsScreen(
@@ -264,20 +220,12 @@ fun RecordsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    // The archive starts EMPTY and arrives on IO: the effect below re-reads the
-    // file from Dispatchers.IO on its first line, so a synchronous
-    // `RecordsStore.load(context)` here only duplicated that read on the main
-    // thread — a tab-entry hitch sized by the archive (JSON parse of up to the
-    // row cap). While it runs the page shows its established loading state:
-    // the null-snapshot branch renders the 正在加载 status line, exactly the
-    // shape the 清空 path produces.
+    // Archive starts empty and loads on IO from the effect below; null renders
+    // as 正在加载, not 从未.
     var archive by remember {
         mutableStateOf(RecordsStore.Archive(snapshot = null, fetchedAt = 0L, events = emptyList()))
     }
     var problem by remember { mutableStateOf<Int?>(null) }
-    // Loading until the first read lands: both the disk reload and the dump
-    // read sit inside the effect below, so the initial frame must not present
-    // the empty archive as 从未 — it is loading, not empty.
     var loading by remember { mutableStateOf(true) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var pageTabIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -289,9 +237,7 @@ fun RecordsScreen(
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull().orEmpty()
     }
-    // The 状态 page's own readers (`DeviceInfo.kt`), called once per
-    // composition: prop lookups, no permission, no root — and by construction
-    // the same values the status page shows.
+    // Same readers as the status page (DeviceInfo.kt): prop lookups only.
     val env = remember(managerVersion) {
         DiagnosticsEnv(
             device = deviceName(),
@@ -300,10 +246,7 @@ fun RecordsScreen(
             managerVersion = managerVersion
         )
     }
-    // SAF, the same path the allowlist export uses: the user picks the file,
-    // and the page never writes outside a granted URI. The text is built on the
-    // click, not in this lambda — a report assembled after the picker returns
-    // would describe a page the reader may have left.
+    // SAF export; the text is built on click so it matches the page at that moment.
     val createDoc = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -323,28 +266,13 @@ fun RecordsScreen(
     // tab is a plain Column (a dozen rows), the events tab a LazyColumn.
     val statusScroll = rememberScrollState()
 
-    // The bar's glass, read from the page the reader is actually looking at
-    // rather than from the bar's own collapse fraction. The fraction is one
-    // accumulated nested-scroll reading of the ONE connection the body box
-    // wears, and this body is two page tabs over six category lists: whichever
-    // page last moved it owns it, so a tab switch inherits the other tab's
-    // frost — full glass over a list sitting at its top, or a clear pane with
-    // rows already under it. Each page therefore reports its own travel and
-    // the page picks the reading belonging to the tab on screen.
+    // Per-page readings: one shared nested-scroll value would leak the last
+    // tab's travel into the other, so each page reports its own.
     var statusGlass by remember { mutableFloatStateOf(0f) }
-    // One entry per event category, so the bar always shows the reading of the
-    // category on screen: a single shared number would be whichever category
-    // spoke last, and the spring composes the incoming category while the
-    // outgoing one is still the one being reported.
     val eventsGlass = remember { mutableStateMapOf<Int, Float>() }
-    // One ramp for both pages, px because both readings are px.
     val glassRampPx = with(LocalDensity.current) { GLASS_RAMP.toPx() }
-    // A pager's own reading, blended across the pages it is showing. While a
-    // spring is in flight two pages are on screen at once — one leaving, one
-    // arriving — and picking either one alone flips mid-flight, which the eye
-    // reads as the glass suddenly changing over a page that has not moved.
-    // Each page's reading therefore counts for exactly the share of it that is
-    // on screen, which is 1 for the settled page and a cross-fade in between.
+    // Blend the pages a pager is showing by their visible share, so a spring
+    // mid-flight does not flip the reading between two pages.
     val blendOver: (PagerState, (Int) -> Float) -> Float = { state, reading ->
         val info = state.layoutInfo
         val size = info.pageSize
@@ -371,10 +299,7 @@ fun RecordsScreen(
         }
     }
 
-    // The Miuix looks' pager wiring, hoisted to the screen on purpose: the two
-    // tab strips sit in the bar's band (PageScaffold's barExtension), and
-    // their selected indexes read these pagers — so the states have to
-    // outlive the body they used to live in. The Material look ignores them.
+    // Hoisted because the tab strips live in the bar's band and read these states.
     val pagerScope = rememberCoroutineScope()
     val pagePagerState = rememberPagerState(pageCount = { PageTab.entries.size })
     val eventPagerState = rememberPagerState(pageCount = { EventTab.entries.size })
@@ -390,24 +315,12 @@ fun RecordsScreen(
 
     val noSource = !moduleActive
 
-    // The pull indicator's own level, and deliberately not [loading]: `loading`
-    // is also raised by the once-a-minute poll, and a spinner appearing on its
-    // own would read as a refresh nobody asked for. Only a pull raises this, and
-    // every way out of the read below lowers it again — including the two early
-    // returns, or a pull on a stack with no module would spin for ever.
+    // Pull-indicator state only — not [loading], which the poll also raises.
     var refreshing by remember { mutableStateOf(false) }
-
-    // When the pull started. A read is fast — the dump parse can come back in
-    // well under a hundred milliseconds — and an indicator that appears and
-    // vanishes inside a frame reads as a flicker, not as "done". The read below
-    // holds [refreshing] for [MIN_REFRESH_VISIBLE_MS] from this stamp, so one
-    // pull always shows one complete beat of the indicator.
+    // Keep the indicator visible for a minimum beat so a fast read does not flicker.
     var pulledAt by remember { mutableLongStateOf(0L) }
 
-    // One action, one path — the pull is the page's only way to ask for a fresh
-    // read now: bump the key, which restarts the read below from its first line
-    // (local archive, then the dump), and raise the level so the indicator
-    // stands while it runs.
+    // Re-run the read below and raise the indicator.
     val pullToRefresh: () -> Unit = {
         if (!refreshing) {
             loading = true
@@ -444,10 +357,7 @@ fun RecordsScreen(
                 }
             }
             loading = false
-            // One read is one refresh: the indicator retracts on its own here,
-            // and the following passes are the poll's (which never raised it).
-            // The hold only pads a fast read up to the beat below; a slow one
-            // has already spent it and falls through with no wait at all.
+            // Pad a fast read up to the minimum beat; a slow one falls through.
             val stand = MIN_REFRESH_VISIBLE_MS - (SystemClock.uptimeMillis() - pulledAt)
             if (stand > 0) delay(stand)
             refreshing = false
@@ -461,29 +371,9 @@ fun RecordsScreen(
         showBack = false,
         modifier = modifier,
         actions = {
-            // 搜索：难以完善，不再需要。A sheet over a pager that disposes its
-            // pages had to filter text rewritten per look and per locale, so
-            // what it found changed with the look; the export below is the
-            // "hand me the evidence" path that stayed. Do not re-add without
-            // solving that first.
-            //
-            // No 刷新 button: the page refreshes by pulling, on both looks (see
-            // the pull seat in the body below). The button and the pull do the
-            // same thing — read the dump now — and a bar action that duplicates
-            // the page's own gesture is one affordance too many.
+            // Search was dropped: over a pager that disposes pages, filtered
+            // results changed with the look. Refresh is pull-only on both looks.
             if (LocalUiStyle.current.isMiuixBased) {
-                // The bar action every other Miuix screen wears: [TopBarIconButton],
-                // the style's button (the 柔光玻璃 glass disc included) with the
-                // bar's onSurface ink. A material3 icon here was the odd one out:
-                // a Material glyph in a Miuix bar, tinted a caption grey.
-                //
-                // The glyph is the library's too. `ic_upload` was the last
-                // Material Symbols mark still standing in a Miuix surface — and
-                // it stood on the bar this look dresses most carefully. The
-                // library's Share is the same "hand it out of the app" mark the
-                // other bars speak, at the Normal weight the overflow uses (see
-                // the note on that glyph: Regular's 1.78dp stroke reads heavier
-                // than every line beside it).
                 TopBarIconButton(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Share),
                     description = stringResource(R.string.records_export),
@@ -498,9 +388,7 @@ fun RecordsScreen(
                     }
                 )
             } else {
-                // The Material look keeps the same long-press bubble every other
-                // page's bar icons wear ([LongPressTooltip] is a no-op under
-                // Miuix); this was the only bar control without one.
+                // Material keeps the same long-press tooltip as other bar icons.
                 LongPressTooltip(label = stringResource(R.string.records_export)) {
                     IconButton(
                         onClick = {
@@ -523,29 +411,10 @@ fun RecordsScreen(
                 }
             }
         },
-        // The Miuix looks' two tab strips, pinned in the title bar's chrome:
-        // with a gradient band they are glass capsules in its bottomContent
-        // (one ramp over bar and strips), with the docked default bar they are
-        // MIUIX's own TabRows on its solid page tone (see
-        // [useDefaultMiuixTabRow] and [PageScaffold.barExtension]). The events
-        // strip joins only while its page is the target, expanding and
-        // collapsing with the dock's own AnimatedVisibility recipe so the
-        // chrome's height glides instead of jumping. The body below scrolls
-        // under the lot.
-        //
-        // This page's own reading of how far its visible content has travelled
-        // — see the two numbers above — is handed in on both Miuix looks and
-        // ignored by Material, which has no plates. It feeds the look's plate
-        // reveal AND the band's fade-in; the bar itself is still the standard
-        // large title, collapsing on the nested scroll like every other page's
-        // (compactBar stays false) — a page whose bar collapsed over its own
-        // reading grew a small title that never came back, and a title whose
-        // alpha was keyed to that reading vanished whenever the visible tab
-        // sat at its top.
+        // Tab strips pinned in the bar band on Miuix looks; the page's own
+        // travel drives the glass plate and band fade (ignored by Material).
         barScrollProgress = {
-            // The event page's reading is itself a blend: the six categories
-            // slide horizontally under the same pane, and a category switch
-            // flips `currentPage` mid-flight exactly as a page tab does.
+            // The events page blends across its six categories too.
             val events = blendOver(eventPagerState) { eventsGlass[it] ?: 0f }
             blendOver(pagePagerState) { page ->
                 if (PageTab.entries.getOrNull(page) == PageTab.Events) events else statusGlass
@@ -601,12 +470,6 @@ fun RecordsScreen(
         // [PageScaffold.barExtension]); the page's own travel above drives both
         // the band's fade and the plate reveal.
     ) { innerPadding ->
-        // MIUIX 系 (MIUIX / 柔光玻璃): the library example's canonical
-        // TabRow + HorizontalPager pairing, both tab levels — with the strips
-        // mounted in the bar's band above (see barExtension) and the pages
-        // padded by the chrome's full extent so the content starts below them
-        // and scrolls under them. The Material look keeps the when() switch
-        // below — its PrimaryTabRow has no pager dance of its own.
         if (LocalUiStyle.current.isMiuixBased) {
             MiuixRecordsPagerBody(
                 archive = archive,
@@ -624,10 +487,7 @@ fun RecordsScreen(
                 statusScroll = statusScroll,
                 refreshing = refreshing,
                 onRefresh = pullToRefresh,
-                // The events lists cannot be read from here — their states
-                // belong to the pages, which is what keeps a disposed page
-                // from handing a wedged scroll session back — so the travel
-                // comes back up through this callback instead.
+                // Page scroll states stay with the pages; travel comes back up here.
                 onEventsScrolled = { page, travelled ->
                     eventsGlass[page] = (travelled / glassRampPx).coerceIn(0f, 1f)
                 },
@@ -645,19 +505,9 @@ fun RecordsScreen(
                 onSelect = { pageTabIndex = it.ordinal },
                 modifier = Modifier.padding(start = inset, end = inset, top = 4.dp, bottom = 8.dp)
             )
-            // The pull seat. Unlike the apps page — whose box begins at the
-            // window's top edge and therefore drops its indicator by the bar's
-            // inset — this box begins under the two strips, which are this
-            // column's own children above it, so the indicator rests at the
-            // box's own top and needs no offset. Clipped, because the column
-            // draws the strips first: without the clip a half-risen indicator
-            // would be painted OVER the strip it is supposed to slide out from
-            // under (the apps page gets that layering for free — its bar is a
-            // scaffold slot, drawn after the body).
+            // Clipped so the indicator does not draw over the strips above it.
             val pullState = rememberPullToRefreshState()
-            // 阈值触感：拉过阈值的那一刻响一下，与系统自己的下拉刷新同拍。
-            // 只在"越过"时响 —— snapshotFlow 本来就只在布尔值翻转时发射，所以
-            // 原路退回阈值以内不会补一声，来回蹭阈值也不会响成打字机。
+            // One tick when the pull crosses the threshold.
             val view = LocalView.current
             LaunchedEffect(pullState) {
                 snapshotFlow { pullState.distanceFraction >= 1f }
@@ -673,9 +523,7 @@ fun RecordsScreen(
                 isRefreshing = refreshing,
                 onRefresh = pullToRefresh,
                 state = pullState,
-                // 官方默认 80dp 在这张页太浅：两次条紧贴内容，手指轻轻一划就见
-                // 底，刷新几乎是被"蹭"出来的。120dp 让这一下拉真正需要用力，也
-                // 让下面那颗指示器的 0→1 走得慢一点，不再一碰就整个蹦出来。
+                // Deeper than the 80dp default: the strips sit right on the content.
                 threshold = PULL_INDICATOR_THRESHOLD,
                 modifier = Modifier
                     .weight(1f)
@@ -689,11 +537,8 @@ fun RecordsScreen(
                     )
                 }
             ) {
-                // 内容不动。试过 m3e 规范那套"把内容整体推下去"（内容跟着
-                // fraction 一起位移）—— 在这张页上是错的：两条 tab 条紧贴内容
-                // 上沿、中间没有呼吸位，内容一下移就在条脚下裂出一道缝，看着像
-                // 内容脱开了条，而不是像 indicator 把它顶开。指示器因此回到覆盖
-                // 式（和应用页同一套），滑出时压住第一行 48dp，收手即退。
+                // Content stays put: pushing it down opened a seam under the
+                // strips that touch it. The indicator overlays instead.
                 val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                 val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
                 AnimatedContent(
@@ -741,38 +586,16 @@ fun RecordsScreen(
     }
 }
 
-/** 官方 contained 指示器的容器边长（`LoadingIndicatorDefaults.ContainerWidth`，48dp）。 */
+/** Official contained-indicator container size (48dp). */
 private val PULL_INDICATOR_SIZE = 48.dp
 
-/**
- * 触发刷新所需的下拉距离。官方 [PullToRefreshDefaults.PositionalThreshold] 是 80dp，
- * 在这张页偏浅 —— 条与内容之间没有余量，80dp 的手指位移已经划过两行卡片。120dp
- * 让下拉重新有"要拉到底"的手感，也顺带让指示器的 0→1 走得从容。
- */
+/** Deeper than the official 80dp: the strips sit right on the content here. */
 private val PULL_INDICATOR_THRESHOLD = 120.dp
 
-/**
- * 指示器落定后与箱顶（第一条 tab 条的下沿）之间的呼吸位。
- *
- * 箱顶正是第一条条的边线，指示器贴着它落定就像长在条上 —— 事件页那条分类条还
- * 紧贴其下，两颗圆直接叠在一起。取值等于一条分类条的高度（48dp），也就是指示器
- * 把自己整个"让"到条下面去：事件页的分类条能完整露在它上方，状态页则落在
- * 「连接」那一行上。比这更小会重新压住条，比这更大就盖住了首张卡片。
- */
+/** Gap under the strips so the indicator clears the category strip (48dp). */
 private val PULL_INDICATOR_GAP = 48.dp
 
-/**
- * 记录页 M3 那张下拉指示器：官方 M3E 的 contained 形变指示器（48dp / CornerFull /
- * primaryContainer 上 onPrimaryContainer），与 apps 页同一颗。与官方
- * `PullToRefreshDefaults.LoadingIndicator` 唯一的不同是落点：官方按
- * `fraction × 80dp − height` 一路滑到 40dp、把第一行压掉大半；这里滑到距箱顶
- * [PULL_INDICATOR_GAP] 才停住（`f × (边长 + 间距) − 边长`），正好让开下面那条
- * 分类条。
- *
- * 内容不跟它下推：这张页的两条 tab 条紧贴内容上沿，内容位移会在条脚下裂出缝，
- * 见调用处的说明。所以这里是覆盖式，位移只由
- * [PullToRefreshState.distanceFraction] 一个读数决定，逐帧不重组。
- */
+/** M3E contained pull indicator, matching the apps page, but resting at [PULL_INDICATOR_GAP]. */
 @Composable
 private fun M3PullIndicator(
     state: PullToRefreshState,
@@ -785,18 +608,12 @@ private fun M3PullIndicator(
             .size(PULL_INDICATOR_SIZE)
             .graphicsLayer {
                 val fraction = state.distanceFraction
-                // f=0 时整颗停在箱顶之上（被 clip 掉，看不见），f=1 时落定在距
-                // 箱顶 [PULL_INDICATOR_GAP] 处；越过阈值不再继续下移，改成整块
-                // 旋转 —— 与官方那颗同规。
+                // Hidden above the box at f=0; rests at the gap at f=1, then spins.
                 translationY = fraction.coerceIn(0f, 1f) * (size.height + gapPx) - size.height
                 rotationZ = if (fraction > 1f) -(fraction - 1f) * 180f else 0f
             }
     ) {
-        // 两态的形变序列首尾相接：determinate 拉满是 SoftBurst，indeterminate
-        // 的第一个形状也是 SoftBurst，所以这里刻意不带 Crossfade —— 切换的那一
-        // 帧本来就同一形状，交叉淡入只会把它抹糊。刷新时是那颗七形状循环的
-        // 不定式（SoftBurst → Cookie9 → Pentagon → Pill → Sunny → Cookie4 →
-        // Oval，650ms 一个，弹簧 0.6/200）。
+        // Both states start at SoftBurst, so no Crossfade between them.
         if (isRefreshing) {
             ContainedLoadingIndicator()
         } else {
@@ -812,19 +629,8 @@ private fun exportFileName(): String {
 }
 
 /**
- * The top-level 状态/事件 strip.
- *
- * Two shapes, one `selectedTabIndex` riding the page pager
- * ([MiuixRecordsPagerBody]):
- *  - Material — M3's primary tab row of leading-icon tabs
- *    ([RecordsLeadingIconTab]: `insights` before 状态, `receipt_long` before
- *    事件). Two tabs fill the width, so no scrolling is involved.
- *  - Miuix (OS 4 柔光玻璃) — the glass capsule ([MiuixCapsuleTabRow]), pinned
- *    inside the title bar's progressive pane as [PageScaffold]'s `barExtension`,
- *    refracting the rows passing under it.
- *
- * The Material look keeps its strip in the page column: M3 has no bar of this
- * shape to mount it in, and its rows own their divider there.
+ * Top-level 状态/事件 strip: M3 primary tabs under Material (in the page
+ * column), glass capsule pinned in the bar band under Miuix looks.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -893,36 +699,12 @@ private fun RecordsPageTabRow(
 }
 
 /**
- * The records page under the Miuix looks (MIUIX and 柔光玻璃), wearing the
- * library example's canonical TabRow + HorizontalPager pairing, with one
- * house rule on top: the pagers are gesture-free. The home's own left/right
- * swipe between the bottom-nav tabs is the only horizontal gesture on this
- * page — an inner swipe-driven pager raced it for every drag and the page
- * flipped wherever the gesture landed — so both pagers here run
- * `userScrollEnabled = false` and switch through tab taps alone
- * ([springAnimateToPage] is programmatic, so the spring and the strip's
- * riding indicator are unaffected).
- *
- * The strips themselves live ABOVE this body — they are [PageScaffold]'s
- * `barExtension`, pinned in the title bar's chrome: a gradient band covering
- * bar and strips when the floating row is on, the library's solid bar + rows
- * when it is off (see [useDefaultMiuixTabRow]). The pages below are padded by
- * the chrome's full extent ([topPad]) while running the FULL height of the
- * body area — so a list scrolled up passes beneath the strips and the bar,
- * and the band (where there is one) has travelling rows to fade out. Every page is a plain verticalScroll Column (the
- * class KDoc's no-lazy rule holds per pager page), composed on demand like
- * the example's own pagers — resident pages made this tab heavy enough to
- * jank the home's tab spring — and every scroll position is hoisted here, so
- * a disposed page returns where it left.
- *
- * The body's pull-to-refresh is the library's own ([MiuixPullToRefresh]) — the
- * circle-and-text indicator the apps page wears — wrapped around the PAGER
- * rather than around each page: both levels of pages are scrollables, so the
- * gesture arrives here as unconsumed nested scroll from whichever page is
- * showing, and one container serves 状态 and all six categories alike. The
- * indicator's anchor is the pane, handed in as [topPad] (the library offsets
- * its header by the box's `contentPadding` top and nothing else), so it rises
- * out from under the strips into the open body instead of behind the glass.
+ * The records page under Miuix looks: TabRow + HorizontalPager, with the
+ * pagers gesture-free so the home's bottom-tab swipe keeps every horizontal
+ * drag (`userScrollEnabled = false`; tabs switch programmatically). Strips sit
+ * in [PageScaffold]'s `barExtension`; pages keep [topPad] as content padding
+ * so rows scroll under the bar. Pull-to-refresh wraps the pager once for all
+ * pages, anchored to [topPad] so the indicator rises from under the strips.
  */
 @Composable
 private fun MiuixRecordsPagerBody(
@@ -941,76 +723,33 @@ private fun MiuixRecordsPagerBody(
     statusScroll: ScrollState,
     refreshing: Boolean,
     onRefresh: () -> Unit,
-    /**
-     * The event list's travel, for the bar's glass — forwarded to
-     * [EventsCategoriesPager], which tags it with the category that reported
-     * it. See the screen's own note: the glass reads the visible page's
-     * travel, and the event lists are the only scrollables whose state this
-     * body does not hold — their states belong to their pages, which is what
-     * keeps a disposed page from handing a wedged scroll session back.
-     */
+    /** Event list travel for the bar glass, tagged with the reporting category. */
     onEventsScrolled: (page: Int, travelledPx: Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
-    // Hoisted above the pagers on purpose: a page is disposed when the reader
-    // moves on, and re-deriving the taxonomy for every event on each category
-    // entry was measurable. One map per archive, shared by all six categories.
+    // Hoisted so page disposal does not recompute the taxonomy per entry.
     val eventClasses = remember(archive.events) {
         archive.events.associateWith { EventTaxonomy.classes(it) }
     }
     MiuixPullToRefresh(
         isRefreshing = refreshing,
         onRefresh = onRefresh,
-        // The library's defaults are hard-coded English; the text is part of
-        // the indicator, so it localises here — the same four strings the apps
-        // page hands it.
         refreshTexts = listOf(
             stringResource(R.string.refresh_pull_down),
             stringResource(R.string.refresh_release),
             stringResource(R.string.refreshing),
             stringResource(R.string.refresh_done)
         ),
-        // Top padding only, and only for the indicator: it anchors the header
-        // just below the pane (bar + strips) instead of at the window's top
-        // edge, behind the glass, where a pull would only grow it out of sight.
-        // No padding on the content either side — the pager takes the box's
-        // full height, and each page keeps its own distance from the chrome as
-        // CONTENT padding ([topPad]), so rows travel under the glass.
-        //
-        // Plus the header's own empty tail ([MiuixMetrics.RefreshHeaderTail]):
-        // the library reserves `circleSize + 36dp` and draws about 43 of it, and
-        // the list starts where the RESERVED band ends. Without the tail the
-        // label ends up that far above the first block, which on this page is a
-        // section heading that already carries its own air — the pulled state
-        // read as a gap twice the apps page's. The content does not move by
-        // this: the tail shifts where the header is DRAWN, not where the list
-        // starts.
+        // Anchor the indicator below the pane, plus the header's reserved tail.
         contentPadding = PaddingValues(top = topPad + MiuixMetrics.RefreshHeaderTail),
         modifier = modifier
     ) {
         HorizontalPager(
             state = pagePagerState,
             flingBehavior = pageFling,
-            // Gesture-free pages: the home's own left/right swipe between the
-            // bottom-nav tabs owns every horizontal drag on this page. An
-            // inner swipe-driven pager stole that gesture — a drag sometimes
-            // flipped the bottom tab, sometimes a records page, whichever
-            // node caught it first — so the pager here answers taps only
-            // ([springAnimateToPage] is programmatic and unaffected), and
-            // drags fall through to the home untouched.
+            // Taps only: an inner swipe would race the home's bottom-tab swipe.
             userScrollEnabled = false,
-            // Default on-demand composition, like every pager in the example.
-            // A spell of resident pages (beyondViewportPageCount = all) made
-            // this page heavy enough that the HOME tab spring — which composes
-            // its neighbour pages — dropped frames building status plus all
-            // six event categories mid-flight; the tap spring composing one
-            // target page is the only cost left, the same one the example pays.
-            //
-            // Full size, not weight: this is the pull container's own Column,
-            // not this function's (a weight would need a ColumnScope receiver
-            // that is not in scope here). The header is 0dp tall at rest and
-            // takes its height back from this pager while pulled, which is
-            // exactly the shift the gesture wants.
+            // On-demand composition: resident pages janked the home tab spring.
             modifier = Modifier.fillMaxSize()
         ) { page ->
             when (PageTab.entries[page]) {
@@ -1056,15 +795,8 @@ private fun MiuixRecordsPagerBody(
 }
 
 /**
- * The 事件 page's six-way category pager — the pairing's inner level, minus
- * its strip: the category strip rides INSIDE the bar's gradient band
- * ([PageScaffold.barExtension], next to the page strip), so the pager here is
- * the scrolling body alone and fills the whole page area, its pages padded by
- * the pane's full extent ([topPad]). Each category keeps its own
- * [LazyListState] (the [EventsContent] side owns it via `rememberSaveable`),
- * so re-entering a category resumes where it left. Hoisted pager state, as
- * before: a pager page is disposed on the way out, and the position has to
- * outlive it.
+ * The 事件 page's six-category pager: body only (its strip lives in the bar
+ * band). Each category keeps its own saved [LazyListState].
  */
 @Composable
 private fun EventsCategoriesPager(
@@ -1075,26 +807,15 @@ private fun EventsCategoriesPager(
     inset: androidx.compose.ui.unit.Dp,
     topPad: androidx.compose.ui.unit.Dp,
     bottomPad: androidx.compose.ui.unit.Dp,
-    /**
-     * The visible list's travel, tagged with the category it belongs to. Every
-     * composed category reports — each keeps its own saved position, and the
-     * caller files the readings per category so the bar can pick the one on
-     * screen. Gating this on the current page instead would drop the incoming
-     * category's first word, which is its restored position spoken on attach,
-     * before any gesture has happened.
-     */
+    /** Visible list travel tagged with its category; every category reports. */
     onPageScrolled: (page: Int, travelledPx: Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     HorizontalPager(
         state = pagerState,
         flingBehavior = flingBehavior,
-        // Gesture-free like the outer pager: a horizontal drag must reach
-        // the home's bottom-tab swipe, never flip categories mid-gesture.
-        // Taps on the contour strip do the switching (spring).
+        // Taps only, so horizontal drags reach the home's bottom-tab swipe.
         userScrollEnabled = false,
-        // Default on-demand composition, like the example — resident pages
-        // here were what janked the home's tab spring (see the outer pager).
         modifier = modifier.fillMaxWidth()
     ) { page ->
         EventsContent(
@@ -1110,85 +831,27 @@ private fun EventsCategoriesPager(
     }
 }
 
-/**
- * One event-category page's scrollable body: the day-grouped stream and
- * nothing else — the old hint line above the list and footnote below it are
- * gone; the category tab's own label is explanation enough.
- *
- * A [LazyColumn], because the measurement was unambiguous: with the archive
- * full (500 rows back then) a plain scroll Column composed every row on every category
- * switch — 411–1036 ms per switch for ~12 visible rows, 173–520 ms at 246
- * rows, 14 ms at 10 — while the viewport holds about a dozen. The window is
- * now the only thing built, so the cost no longer tracks the archive size.
- *
- * The earlier crash this page kept hitting (`measure is called on a
- * deactivated node`) came from recycled `GroupRow`/`MiuixCardSurface` rows
- * carrying a `textureBlur` layer; [EventCard] is a flat Surface for exactly
- * that reason, and the 全部 list was scrolled end-to-end on device after this
- * switch with no such failure.
- */
+/** One category's scrollable body: a [LazyColumn] (a plain Column blocked for ~1s per switch). */
 @Composable
 private fun EventsContent(
     archive: RecordsStore.Archive,
     selected: EventTab,
     classes: Map<GcmEvent, EventClasses>,
     inset: androidx.compose.ui.unit.Dp,
-    /**
-     * The distance the first row keeps from the chrome above. Under the Miuix
-     * looks this is the glass pane's full extent — bar plus strips — handed in
-     * as CONTENT padding, so scrolled rows travel under the pane (the blur's
-     * whole diet) instead of the list being shortened by an outer padding.
-     * The Material look scrolls beside its strips, not under them, and keeps
-     * the default 0 (its column above pads).
-     */
+    /** Content padding so rows scroll under the Miuix pane; 0 under Material. */
     topPad: androidx.compose.ui.unit.Dp = 0.dp,
     bottomPad: androidx.compose.ui.unit.Dp,
-    /**
-     * How far the list has travelled from its own top, in px, reported so the
-     * page's bar can keep its glass while rows sit under it. `0` is the top of
-     * the list; anything at or past the caller's ramp reads as full.
-     *
-     * Needed because the glass's own reading (`collapsedFraction`) is an
-     * accumulated nested-scroll value: a page that comes back already scrolled
-     * — which is exactly what `rememberSaveable` above does for this list —
-     * generates no scroll event, so the fraction is still 0 while the rows are
-     * halfway up the screen, and a strength of 0 leaves the pane transparent.
-     * Every category reports, tagged with its own index; the screen files the
-     * readings and reads the one on screen (see [EventsCategoriesPager]).
-     */
+    /** Travel in px from the list's own top, for the bar glass (works on a restored offset). */
     onScrolled: (travelledPx: Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // Owned by the page, not hoisted above the pager. A hoisted state survives
-    // the page disposal the pager performs on every category change, and that is
-    // exactly how this list once wedged: the scroll log caught
-    // `detach … inProgress=true` — a page torn down mid-scroll — after which the
-    // surviving state ignored every drag (taps still worked) until the process
-    // was restarted. `rememberSaveable` keeps the reading position across the
-    // disposal while giving each visit a fresh object, so a wedged scroll
-    // session cannot come back.
+    // Per-visit state: a hoisted state surviving page disposal wedged the list once.
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
-    // Report where the list sits, for the bar's glass floor. Keyed on the
-    // state object, not on [onScrolled]: a saveable list hands back a NEW
-    // object per visit, and re-subscribing is the point — the restored offset
-    // is the first thing this reports, without any gesture having happened.
+    // Report on the state object so a restored offset is reported without a gesture.
     LaunchedEffect(listState, onScrolled) {
         snapshotFlow {
-            // Measured off the layout rather than off
-            // `firstVisibleItemScrollOffset`, which is only the offset inside
-            // the first row: a list whose top sits mid-row would under-report.
-            // The item's own offset is the travel of the whole list, and it is
-            // in CONTENT coordinates — the viewport starts at
-            // `-beforeContentPadding` (LazyListMeasure's `viewportStartOffset`),
-            // so a list at its very top reports `offset == 0`, NOT
-            // `beforeContentPadding`. Subtracting the padding here therefore
-            // reported the pane's whole height as already travelled on a list
-            // nobody had touched, which pinned the bar's reading at 1: that was
-            // the glass plates appearing by themselves the moment the 事件 tab
-            // opened. Only the first item's travel is measured exactly (the
-            // ramp is shorter than a row anyway); anything past it is simply
-            // "past the ramp".
+            // -first.offset is in content coords (0 at the top, not beforeContentPadding).
             val info = listState.layoutInfo
             val first = info.visibleItemsInfo.firstOrNull()
             when {
@@ -1199,25 +862,14 @@ private fun EventsContent(
         }.collect { onScrolled(it) }
     }
 
-    // [classes] arrives hoisted: a pager page is disposed on the way out, so a
-    // remember on this side would re-derive the classification of every event
-    // for each category entry. Filtering on the shared map is a lookup per row.
     val visibleEvents = remember(archive.events, selected, classes) {
         archive.events.filter { classes[it]?.inTab(selected) == true }
     }
     val days = remember(visibleEvents) { groupByDay(visibleEvents) }
-    // How long each close row's connection had been up. Keyed on the whole
-    // archive, not on [visibleEvents]: a close in the 连接 tab may have started
-    // with a `Connected` row that the tab also holds, but the pairing has to
-    // see the full timeline to stay honest across category filters.
+    // Keyed on the whole archive: pairing needs the full timeline across filters.
     val uptimes = remember(archive.events) { EventTaxonomy.connectionUptimes(archive.events) }
-    // Same idea for delivery: how long after its arrival each 回执 / 完成 row
-    // happened, keyed on the message id GMS prints on all three stages.
     val arrivals = remember(archive.events) { EventTaxonomy.pushArrivals(archive.events) }
-    // The collapsed row shows the app's display name — a package id is for the
-    // expanded raw line, not for a first glance. Keyed on the whole archive,
-    // not on the category: switching categories must not re-query
-    // PackageManager for the same handful of packages.
+    // Display names are cached per archive rather than re-queried per category.
     val context = LocalContext.current
     val appLabels = remember(archive.events) {
         val pm = context.packageManager
@@ -1230,15 +882,8 @@ private fun EventsContent(
     val todayLabel = stringResource(R.string.records_day_today)
     val yesterdayLabel = stringResource(R.string.records_day_yesterday)
 
-    // Scroll diagnostics, kept in the release build on purpose: this list has
-    // twice wedged into a state where taps worked and drags did nothing, and it
-    // cannot be reproduced on demand. Three cheap probes, all Debug level:
-    //  - do touches reach the list at all (press / move / release counts);
-    //  - every `isScrollInProgress` transition, with the position it happened at
-    //    (a `true` that never returns to `false` is the smoking gun);
-    //  - page attach / detach, including whether a detach landed mid-scroll —
-    //    the pager disposes a page on every category change, and a state that
-    //    survives that disposal is the other suspect.
+    // Debug probes kept in release: the list wedged (drags ignored, taps fine)
+    // twice, unreproducible on demand.
     LaunchedEffect(listState, selected) {
         Log.d(SCROLL_LOG, "attach tab=$selected")
         snapshotFlow { listState.isScrollInProgress }.collect { inProgress ->
@@ -1289,11 +934,7 @@ private fun EventsContent(
                     }
                 }
                 .listScrollEndHaptic(),
-            // Inset as content padding rather than a modifier padding: the rows
-            // still line up with the tab strips, and the scroll area itself keeps
-            // the full page width, so the edge haptic fires at the real edges.
-            // Under the Miuix looks [topPad] is the pane's whole extent — the list
-            // runs the full body height and rows scroll under the glass.
+            // Content padding so rows align with the strips and edge haptics keep real edges.
             contentPadding = PaddingValues(
                 start = inset, top = topPad, end = inset, bottom = bottomPad
             )
@@ -1306,12 +947,7 @@ private fun EventsContent(
             }
             days.forEachIndexed { dayIndex, day ->
                 item(key = "day-${day.firstTs}") {
-                    // The newest day's heading opens the page. Under the Miuix
-                    // looks it is FLUSH: the strip above already keeps its own
-                    // 16dp breath, so the heading adds none of its own and the
-                    // blank under the six-category strip measures exactly that
-                    // breath — the same 16dp the page leaves above the bottom
-                    // bar. Material keeps M3's 28dp opening section break.
+                    // Miuix keeps the heading flush (the strip already has 16dp breath).
                     val opensPage = LocalUiStyle.current.isMiuixBased && dayIndex == 0
                     SectionTitleText(
                         text = dayLabel(day.firstTs, todayLabel, yesterdayLabel),
@@ -1321,8 +957,7 @@ private fun EventsContent(
                 }
                 itemsIndexed(
                     items = day.events,
-                    // `ts|text` is unique: RecordsStore.trim and parseEvents both
-                    // dedupe on exactly this pair before anything is written.
+                    // `ts|text` is unique: RecordsStore dedupes on this pair.
                     key = { _, event -> "${event.ts}|${event.text}" },
                     contentType = { _, event -> EventTaxonomy.kindOf(event) }
                 ) { index, event ->
@@ -1337,11 +972,7 @@ private fun EventsContent(
                 }
             }
         }
-        // Every category carries the look's own indicator, on the same track the
-        // list's content padding leaves: under the glass bar, above the gesture
-        // strip. It rides the page's own [listState], so the thumb follows the
-        // list the reader is looking at — the six categories slide horizontally,
-        // they do not share a scroll.
+        // Each category has its own scroll position, so the bar rides listState.
         MiuixScrollBar(
             listState = listState,
             modifier = Modifier.align(Alignment.CenterEnd),
@@ -1352,9 +983,7 @@ private fun EventsContent(
 }
 
 /**
- * The 状态 tab: the structured configuration only. A plain vertical-scroll
- * Column, not a LazyColumn: a dozen rows do not need lazy reuse, and avoiding
- * Lazy prefetch here removes a whole class of node-reuse crashes.
+ * The 状态 tab: a plain scrolling Column (a dozen rows) — avoids Lazy node-reuse crashes.
  */
 @Composable
 private fun StatusTab(
@@ -1364,13 +993,7 @@ private fun StatusTab(
     loading: Boolean,
     onOpenStatus: () -> Unit,
     inset: androidx.compose.ui.unit.Dp,
-    /**
-     * The air above the first row, as CONTENT padding inside the scroll —
-     * under the Miuix looks this is the glass pane's full extent, so the
-     * scrolled configuration cards travel under the pane's blur. The Material
-     * look keeps the default 0: its column above pads, the strips scroll
-     * beside, not over, the content.
-     */
+    /** Content padding for rows under the Miuix pane; 0 under Material. */
     topPad: androidx.compose.ui.unit.Dp = 0.dp,
     bottomPad: androidx.compose.ui.unit.Dp,
     scrollState: androidx.compose.foundation.ScrollState,
@@ -1383,10 +1006,8 @@ private fun StatusTab(
             .padding(start = inset, top = topPad, end = inset, bottom = bottomPad)
     ) {
         val snapshot = archive.snapshot
-        // Without a snapshot there is no connection group to host it, so the
-        // one-line read status keeps its old place at the top. With one, it
-        // moves into the group as the 更新于 row under 已连接时长 — the same
-        // fact, next to the numbers it dates.
+        // Without a snapshot there is no group to host the read status line;
+        // with one it becomes the 更新于 row inside the group.
         if (snapshot == null) {
             RecordsStatusLine(
                 loading = loading,
@@ -1410,10 +1031,7 @@ private fun StatusTab(
             }
         }
         if (snapshot != null) {
-            // The newest close the ring still holds. The snapshot says whether
-            // the link is up; only the events say how the last one ended, and
-            // the Client block on this GMS prints no last-error field at all.
-            // Events arrive newest first, so the first close found is the one.
+            // Newest close in the ring; the Client block prints no last-error.
             val lastClose = remember(archive.events) {
                 archive.events.firstNotNullOfOrNull { event ->
                     if (EventTaxonomy.kindOf(event) != GcmEvent.EventKind.ServerClose) {
@@ -1439,33 +1057,14 @@ private fun StatusTab(
                         else -> timeOf(archive.fetchedAt)
                     }
                 ),
-                // The「未接入」card leads the page when it is there; otherwise
-                // this heading is the page's first block, and under the Miuix
-                // looks it sits FLUSH on the breath under the strips — the
-                // heading's first line touching the whitespace's edge, with no
-                // opening air of its own, so the whole connection block reads
-                // as starting at the chrome rather than a gap below it.
-                //
-                // Miuix only: the Material page has no refresh header pushing
-                // its content down and keeps M3's 28dp section break, which is
-                // the look's own rule for a heading (see SectionTitleText).
+                // Miuix only: flush under the strips; Material keeps its 28dp break.
                 flush = LocalUiStyle.current.isMiuixBased && !noSource
             )
             ConfigSection(R.string.records_section_network, networkConfigRows(snapshot))
             ConfigSection(R.string.records_section_heartbeat, heartbeatConfigRows(snapshot))
-            // Display names for both client lists, resolved the way the event
-            // rows resolve theirs. Keyed on the two lists rather than on the
-            // snapshot: the poll hands in a new snapshot every minute, and a
-            // PackageManager round trip per package per poll is pointless when
-            // the package list has not moved.
+            // Keyed on the package lists, not the snapshot, which changes every poll.
             val context = LocalContext.current
-            // The manifest-side answer, for the cross-check row. Keyed on the
-            // registered list: it is the only thing that can move this diff,
-            // and the scan itself is a whole-PackageManager query that must
-            // not run once a minute for nothing. An empty registered list
-            // means GMS named nobody, in which case every declared app would
-            // trivially be "not registered" — that is not a finding, so the
-            // comparison is skipped rather than reported as a wall of drift.
+            // Skipped when GMS named nobody: every declared app would trivially "differ".
             val declaredFcm = remember(snapshot.queuedPackages) {
                 if (snapshot.queuedPackages.isEmpty()) {
                     emptySet()
@@ -1502,25 +1101,11 @@ private fun StatusTab(
     }
 }
 
-/**
- * The bracketed half of the 连接状态 row: the one-sentence answer to "is my push
- * working right now, and how often does it break", folded into the row it
- * qualifies instead of standing above the cards on its own line.
- *
- * Both halves are read off data the page already holds: the snapshot's own
- * connected flag, and the closes the archive kept from the past hour, so the
- * value can always be checked against the rows under it. When the hour holds
- * more than one reason, the split is listed rather than a "most often" winner
- * invented — with two drops of two kinds there is no majority. Null means the
- * row has nothing to add — the bare state already says everything (e.g. no
- * close is left in the ring after a GMS restart).
- */
+/** Verdict folded into the 连接状态 row: connected flag plus closes in the last hour (null when bare state suffices). */
 @Composable
 private fun connectionVerdictDetail(archive: RecordsStore.Archive): String? {
     val snapshot = archive.snapshot ?: return null
-    // The read's own clock, not "now": the poll hands in a new archive every
-    // minute, and recomposing for an unrelated reason must not silently move
-    // the one-hour window.
+    // Use the read's clock, not "now", so unrelated recompositions do not shift the window.
     val readAt = if (archive.fetchedAt > 0L) archive.fetchedAt else System.currentTimeMillis()
     val closes = remember(archive.events, readAt) {
         archive.events.filter { event ->
@@ -1533,9 +1118,7 @@ private fun connectionVerdictDetail(archive: RecordsStore.Archive): String? {
             if (EventTaxonomy.kindOf(event) == GcmEvent.EventKind.Close) event else null
         }
     }
-    // Counts per close code, most frequent first. A close whose text carries no
-    // parsable code becomes its own bucket rather than vanishing from the
-    // split — otherwise the reasons would not add up to the drop count.
+    // Close codes most frequent first; an unparsable code keeps its own bucket so counts add up.
     val reasonCounts = remember(closes) {
         closes.groupingBy { GcmDumpParser.parseClose(it.text)?.code }
             .eachCount()
@@ -1550,8 +1133,7 @@ private fun connectionVerdictDetail(archive: RecordsStore.Archive): String? {
         val separator = stringResource(R.string.records_list_separator)
         val onlyCode = reasonCounts.singleOrNull()?.key
         if (reasonCounts.size == 1) {
-            // One reason the whole hour: name it, no "most often" — there is no
-            // second candidate for it to beat.
+            // One reason all hour: name it.
             return if (onlyCode != null) {
                 stringResource(
                     R.string.records_verdict_drops_reason,
@@ -1562,8 +1144,7 @@ private fun connectionVerdictDetail(archive: RecordsStore.Archive): String? {
                 stringResource(R.string.records_verdict_drops, closes.size)
             }
         }
-        // Several reasons: say so and spell the split out. Ranking them would
-        // invent a winner when there is none (2 drops, 2 reasons, 1 each).
+        // Several reasons: list the split instead of inventing a winner.
         val parts = ArrayList<String>(reasonCounts.size)
         for ((code, count) in reasonCounts) {
             parts += if (code != null) {
@@ -1588,14 +1169,7 @@ private fun connectionVerdictDetail(archive: RecordsStore.Archive): String? {
     }
 }
 
-/**
- * The 事件 tab under the Material look: the M3 secondary strip above the
- * shared-scroll [EventsContent]. A category change still resets the scroll to
- * its own top — one shared [LazyListState] has no per-category memory, and a
- * retained offset would often land past the end of a shorter list. The Miuix
- * looks do not pass through here; their categories each keep a hoisted
- * LazyListState inside the pager ([EventsPage]).
- */
+/** 事件 tab under Material: secondary strip over a shared-scroll [EventsContent]. */
 @Composable
 private fun EventsTab(
     archive: RecordsStore.Archive,
@@ -1605,8 +1179,7 @@ private fun EventsTab(
     bottomPad: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
-    // Owned here rather than inside EventsContent: this composable survives a
-    // category change, the content does not.
+    // Shared list state lives here, so it survives category changes; resets per switch.
     val classes = remember(archive.events) {
         archive.events.associateWith { EventTaxonomy.classes(it) }
     }
@@ -1616,9 +1189,7 @@ private fun EventsTab(
             onSelect = onSelect,
             modifier = Modifier.padding(start = inset, end = inset, bottom = 8.dp)
         )
-        // AnimatedContent keys each category independently so a new category
-        // still starts at the top with a fresh scroll state, while gliding
-        // along the horizontal axis with M3 Expressive motion tokens.
+        // Fresh scroll state per category; slides horizontally.
         val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
         AnimatedContent(
@@ -1655,14 +1226,7 @@ private val EventTab.labelRes: Int
         EventTab.Error -> R.string.records_tab_error
     }
 
-/**
- * The glyph the M3 look leads each category tab with — Material Symbols
- * `fill1`, same red line as [PageTab.symbolRes]. One per category, chosen for
- * what the category reports rather than for how it is spelled: `overview` for
- * 全部 (the whole stream at a glance), `lan` for 连接 (the network path),
- * `ecg_heart` for 心跳 (the heartbeat trace), `notifications_active` for 推送
- * (a delivered notification), `snooze` for 休眠 (Doze), `error` for 异常.
- */
+/** Material Symbols fill1 glyph per category tab. */
 private val EventTab.symbolRes: Int
     get() = when (this) {
         EventTab.All -> R.drawable.ic_overview
@@ -1684,56 +1248,10 @@ private val EventTab.emptyRes: Int
     }
 
 /**
- * The second-level strip — the "content of tab" area.
- *
- * Under the glass Miuix looks (柔光玻璃, or plain MIUIX with the floating row
- * ON) the capsule ([MiuixCapsuleTabRow]) rides INSIDE the bar's gradient band
- * ([PageScaffold.barExtension], beside the page strip); plain MIUIX with the
- * docked bar wears the library's own contour row (`TabRowWithContour`) there
- * instead (see [useDefaultMiuixTabRow]). Its `selectedTabIndex` reads the
- * category pager
- * ([EventsCategoriesPager]); under the Material look the row sits between the
- * primary strip and the list, and the M3 row's own divider closes it at the
- * foot. Neither implementation sits inside the list, so neither is subject to
- * Lazy prefetch reuse.
- *
- * The Material look's six are M3 secondary tabs carrying a glyph and nothing
- * else ([RecordsIconTab]), one Material Symbols `fill1` glyph per category —
- * see [EventTab.symbolRes]. Three arguments decide that shape:
- *
- *  - Six icon-only tabs fit one phone width, so this is the fixed
- *    [SecondaryTabRow], not the scrollable one: the six split the width evenly
- *    and the whole category set is visible at once. A scrollable strip of pure
- *    icons is the one thing a scrollable strip cannot afford — the labels were
- *    what told you there were more tabs off the right edge.
- *  - An even sixth (≈60dp on a 360dp-wide phone) is the spacing: comfortably
- *    past the 48dp touch target with the 24dp glyph centred, and no `minTabWidth`
- *    floor to fight, since a glyph has no text width to measure.
- *  - `contentDescription` comes from the category's own label, which the row no
- *    longer shows; with no text in the tab it is the only thing a screen reader
- *    has to announce.
- *
- * On the glass looks the six-way strip is where the capsule earns its keep: it
- * sizes each tab from its own label and only scrolls when the six of them
- * genuinely do not fit, so English's longer labels are not clipped the way an
- * equal six-way share would clip them — and the Chinese labels, all two
- * glyphs, still come out sharing the width edge to edge.
- *
- * With the docked bar the six wear the library's CONTOUR row, and the reason
- * is arithmetic rather than taste. The plain `TabRow` gives every slot a fixed
- * 12dp of horizontal padding and sets its label in `body1` (16sp); on a 400dp
- * screen — 376dp of row once [MiuixMetrics.PageInset] is taken out, six slots
- * and five 6dp gaps — a slot measures 57.7dp, leaving 33.7dp for the label,
- * while two Chinese glyphs at 16sp on a 1.1 font scale need 35.2dp. Every
- * label lost 1.5dp and every label drew as a bare ellipsis. Dropping the floor
- * further cannot help: the floor was never what squeezed the label, the
- * padding was. The contour row carries no per-slot padding at all (its own
- * `body2`, 14sp, tabs wrap their text), so the same six labels need 30.8dp
- * each and fit with room to spare, even at a 1.5 font scale. What it gives up
- * is the per-slot outline — the strip reads as one plate with a sliding pill
- * instead of six separate buttons, the shape MIUIX itself uses for a segmented
- * row. Only the floor and the gap are overridden ([MiuixMetrics]).
- * Nothing here sits inside the list.
+ * Second-level category strip. Miuix glass looks use the capsule in the bar
+ * band; the docked bar uses the contour row (no per-slot padding, so six
+ * labels fit). Material uses six icon-only secondary tabs with the category
+ * label as contentDescription.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1798,16 +1316,6 @@ private fun EventsTabRow(
     }
 }
 
-/**
- * The glyph size both M3 strips draw at. Material's tabs take 24dp icons (the
- * [LeadingIconTab] documentation says so outright); the leading place an icon
- * takes in the primary row's width is what its 8dp gap and 16dp side padding
- * are measured around, so this is not a style knob. The secondary strip has
- * nothing to measure around — this size is the whole of each of its tabs'
- * content, so it is what the even sixth is sized for.
- */
-private val MATERIAL_SYMBOL_SIZE = 24.dp
-
 @Composable
 private fun EmptyEventsRow(tab: EventTab, emptyRes: Int) {
     EventCard(first = true, last = true) {
@@ -1819,15 +1327,8 @@ private fun EmptyEventsRow(tab: EventTab, emptyRes: Int) {
 }
 
 /**
- * A solid card for the recycled event rows.
- *
- * Deliberately not [GroupRow]/`MiuixCardSurface`: in 柔光玻璃 every such row
- * carries a `textureBlur` layer, and a recycled blur node inside the
- * LazyColumn was deactivated and then measured during draw (`measure is called
- * on a deactivated node`), which crashed at the end of the event list. The
- * status tab can keep the glass because it is a plain `verticalScroll` Column
- * and never recycles its rows; the event list recycles, so it uses this flat
- * surface — which is what lets the list be lazy at all.
+ * Flat card for recycled event rows: a `textureBlur` layer inside LazyColumn
+ * crashed on node reuse (`measure is called on a deactivated node`).
  */
 @Composable
 private fun EventCard(
@@ -1837,9 +1338,7 @@ private fun EventCard(
     content: @Composable () -> Unit
 ) {
     val shape = connectedGroupShape(first, last)
-    // The corners are the Miuix look's own under a Miuix-dressed style — the
-    // shape carries the curvature, so the flat fill here stays flat and the list
-    // stays lazy: nothing about this card needs a layer.
+    // No layer: shape carries the Miuix corners, fill stays flat.
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -1850,12 +1349,7 @@ private fun EventCard(
         Box(
             modifier = Modifier
                 .heightIn(min = 56.dp)
-                // 16dp all round on both looks: the M3 card's own content
-                // padding, and exactly [BasicComponentDefaults.InsideMargin] —
-                // the library row this card stands next to under the Miuix
-                // looks. The M3 branch used to take 14dp, which read pinched
-                // against the 16dp horizontal room (the card's top/bottom
-                // inner margins were measurably tighter than its sides).
+                // 16dp matches the M3 card content padding on both looks.
                 .padding(16.dp)
         ) {
             content()
@@ -1886,12 +1380,7 @@ private fun PlainInfoRow(label: String, value: String) {
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodyLarge
             )
-            // bodyMedium is the list token's own supporting size
-            // (ListTokens.ItemSupportingTextFont). No gap is added on top of
-            // it: bodyLarge's 24dp line and bodyMedium's 20dp line already sum
-            // to 44, which with the row's 14/14 padding lands exactly on the
-            // 72dp two-line height — the 4dp this used to carry existed to
-            // prop up a 12sp line and would now overshoot the token.
+            // bodyLarge 24 + bodyMedium 20 + 14/14 padding = the 72dp two-line token.
             Text(
                 text = value,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1901,11 +1390,7 @@ private fun PlainInfoRow(label: String, value: String) {
     }
 }
 
-/**
- * One structured-configuration section: a [SectionTitle] plus the rows the tab
- * wants. A tab with no configuration rows renders nothing; an empty snapshot
- * renders nothing either, and the status line already says "not read yet".
- */
+/** One config section: [SectionTitle] plus its rows (empty snapshot renders nothing). */
 @Composable
 private fun ConfigSection(
     titleRes: Int,
@@ -1929,13 +1414,8 @@ private fun ConfigSection(
 }
 
 /**
- * The connection block: state, endpoint, this session's age, and — when the
- * dump reports them — the last session's age and how it ended.
- *
- * The state is three-way on purpose. The dump prints `Connecting` while a
- * socket is being brought up and no Client block at all in that window, so a
- * two-way "connected" read that window as a plain disconnect, which is the one
- * moment a reader is most likely to be looking.
+ * Connection block. State is three-way: `Connecting` has no Client block, so a
+ * two-way read would show it as disconnected.
  */
 @Composable
 private fun connectionConfigRows(
@@ -2280,13 +1760,8 @@ private fun errorConfigRows(snapshot: GcmSnapshot): List<Pair<String, String>> {
 }
 
 /**
- * One event, the reference timeline's hierarchy: the severity dot and the
- * event's title own the left of one row, the clock rides the same centre line
- * at the far right, so it can never float off the title's baseline.
- *
- * The row is not tappable and holds no raw line: a tap used to reveal GMS's
- * original wording, and the page's job is to be read at a glance, not queried.
- * Everything the title needs is folded into it — what is left out is left out.
+ * One event row: severity dot and title on the left, clock on the right, on
+ * one centre line. Not tappable and does not expand; the title carries all.
  */
 @Composable
 private fun EventRow(
@@ -3392,10 +2867,8 @@ private fun RecordsStatusLine(
         text = text,
         modifier = Modifier
             .fillMaxWidth()
-            // Aligned with the section titles above it on both looks: the M3
-            // heading now sits straight on the page inset, the Miuix
-            // SmallTitle 16dp inside it (12dp inset + 16dp = the reference's
-            // 28dp margin). This line follows whichever axis its look uses.
+            // Align with the section titles on both looks: Miuix SmallTitle
+            // starts 16dp inside the 12dp page inset = 28dp total.
             .padding(
                 start = if (miuix) 16.dp else 0.dp,
                 top = 8.dp,

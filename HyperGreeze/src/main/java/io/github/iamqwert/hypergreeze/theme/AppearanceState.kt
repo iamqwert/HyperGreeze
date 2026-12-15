@@ -170,20 +170,6 @@ object AppearanceState {
         ThemeEngine.invalidate()
     }
 
-    /**
-     * Atomically updates both [themeMode] and [miuixMonet] from Miuix's
-     * 6-entry color-mode menu (System/Light/Dark + Monet variants) with a
-     * single [ThemeEngine.invalidate].
-     */
-    @JvmStatic
-    fun setMiuixColorMode(context: Context, mode: Int, monet: Boolean) {
-        ThemePrefs.setThemeMode(context, mode)
-        ThemePrefs.setMiuixMonet(context, monet)
-        themeMode.intValue = mode
-        miuixMonet.value = monet
-        ThemeEngine.invalidate()
-    }
-
     @JvmStatic
     fun setMiuixAccent(context: Context, color: Int) {
         ThemePrefs.setMiuixAccent(context, color)

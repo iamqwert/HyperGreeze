@@ -1,10 +1,7 @@
 package io.github.iamqwert.hypergreeze
 
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
-import android.os.Handler
-import android.os.Looper
 import java.util.Collections
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -16,58 +13,21 @@ import java.util.concurrent.Executors
  *
  * system_server cannot read the module's private files (SELinux MLS categories)
  * and querying an on-demand provider is unreliable, so we use the framework's
- * own cross-process prefs as the single source of truth. After writing, the app
- * broadcasts [ACTION_ALLOWLIST_CHANGED] so the system_server hook re-reads
- * its in-memory copy.
+ * own cross-process prefs as the single source of truth. libxposed delivers
+ * every commit to both `system_server` and `com.miui.powerkeeper` through
+ * `RemotePrefsObserver`.
  *
  * A local private-prefs mirror is kept so the settings UI can sort allowlisted
  * apps to the top immediately on launch, before libxposed finishes binding.
  *
- * ## Master / sub switch rule (read before adding any new pair)
- *
- * A sub switch is rendered inside `AnimatedVisibility(visible = <master>)`, so
- * it is **invisible but not inert** when the master is off — the pref keeps its
- * last value and a hook that reads only the sub key would still act. Any new
- * master/sub pair therefore has to be checked in three places, not one:
- *
- *  1. every hook read site **ANDs the master flag** (including secondary gates
- *     shared by both branches) — see `isSleepKeepaliveDataEnabled()` in
- *     SleepModeGate.kt;
- *  2. the UI keeps the sub switch inside the *same* `AnimatedVisibility` as the
- *     master;
- *  3. the key is added to `MainActivity.reloadAllowlist`'s pending-repair set,
- *     so a value the module never saw gets pushed again.
- *
- * A sub-option that is not a boolean follows the same three, with one
- * relaxation: `wifi_weak_signal_floor` is reached only inside the branch its
- * master already opened, so the AND is structural and needs no extra flag. It
- * still has to sit in the master's `AnimatedVisibility` and still has to be
- * sanitized — a value from a retired option list would otherwise read as a
- * depth nobody offers any more.
- *
- * The remaining pair is `wifi_weak_signal_relaxed` ⊃ `wifi_weak_signal_floor`.
- * `wake_write_autostart` used to be the sub-switch of `wake_autostart_relaxed`
- * and later a switch of its own; it is retired now (see [RETIRED_CONFIG_KEYS])
- * and the settings page carries a plain entry into 手机管家's autostart
- * management in a 自启动 section of its own, with the boot-time migration
- * backfilling the ops older builds left half-written. `wake_stopped_packages` is gone for the same
- * reason: the flag it added to a broadcast is the same flag the shipped hop
- * adds for the GMS→c2dm call, so
- * what it reached beyond that hop was never an FCM broadcast at all. It keeps a
- * section of its own because it gates a different ROM mechanism from the
- * AOSP stopped state the shipped hop opens (the MIUI autostart AppOp), and it
- * is the one experiment that writes a user-visible setting. `sleep_keepalive` and
- * `sleep_keepalive_data` were once **peers**, were merged into one switch, and
- * are now **master and sub-switch** again: WiFi under `sleep_keepalive` is the
- * master, mobile data under `sleep_keepalive_data` is honoured only while the
- * master is on. The settings page shows the mobile-data row only while the WiFi
- * switch is on and writes the data key off when the master is turned off — see
- * `isSleepKeepaliveDataEnabled()` in SleepModeGate.kt. A `…_charging_only` sibling
- * used to live beside them and was later removed — see
- * FCM_HOOK_TECH_DOC.md §5.8 for why ("only while charging" narrowed the
- * master and could never widen it, and the premise it was justified by turned
- * out to be false). The WeChat pair was removed with the shield (see
- * FCM_HOOK_TECH_DOC.md §5.8).
+ * Master / sub switch rule: a sub switch hidden inside `AnimatedVisibility` is
+ * still a stored pref, so a hook that read only the sub key would keep acting
+ * after the master is turned off. New master/sub pairs must gate every hook
+ * read on the master (`isSleepKeepaliveDataEnabled()`), keep the sub inside the
+ * master's visibility, and add the key to `MainActivity.reloadAllowlist`'s
+ * pending-repair set. Non-boolean sub-options (like
+ * `wifi_weak_signal_floor`) follow the same rule; the gate is structural and
+ * the value is sanitized.
  *
  * Rare paths need an explicit "applied / handed back to the ROM" log line:
  * **never infer that a hook worked from the absence of a log line.**
@@ -82,122 +42,54 @@ object Prefs {
     /** UI-only: set while the mirror holds edits the module service never saw. */
     private const val KEY_PENDING_PUSH = "allowlist_pending_push"
     /**
-     * UI-only: overflow menu "Exclude MiPush apps". The same kind of setting —
-     * a question about what the list offers, not about what the hooks do, so it
-     * stays out of [GROUP_CONFIG] and needs no broadcast.
-     *
-     * Defaults to **on** at the read site (`MainActivity`): a MiPush app is
-     * already reachable through the vendor channel, so it is not offered for the
-     * FCM wake list until the user turns the filter off.
+     * UI-only: "Exclude MiPush apps" filter — decides what the list offers,
+     * not what the hooks do. Default on: a MiPush app is already reachable
+     * through the vendor channel.
      */
     const val KEY_EXCLUDE_MIPUSH = "exclude_mipush_apps"
     /**
-     * UI-only: overflow menu "Show system apps". Same kind of setting as
-     * [KEY_EXCLUDE_MIPUSH] — it decides what the list offers, not what the hooks
-     * do, so it stays out of [GROUP_CONFIG] and needs no broadcast.
-     *
-     * Persisted rather than left to `onSaveInstanceState`: that bundle only
-     * survives a config change or a system-initiated process death, **not** a
-     * user swipe-away from Recents. Without this key the checkbox silently
-     * reset on every relaunch, which made the GMS row vanish with it.
-     *
-     * Defaults to **off** at the read site (`MainActivity`).
+     * UI-only: "Show system apps". Persisted because a saveInstanceState bundle
+     * does not survive a swipe-away from Recents. Default off.
      */
     const val KEY_SHOW_SYSTEM = "show_system_apps"
     /**
-     * Remote + local: "keep WiFi up during sleep" experiment — the master
-     * switch.
+     * Remote + local: keep WiFi up during sleep — the master switch.
      *
-     * On OS4/V816 the sleep mode does *not* filter per uid:
-     * `PhoneSleepModeController#applySleepConfig` turns WiFi **and** mobile
-     * data off outright, so no per-app whitelist can save the FCM channel —
-     * measured 01:38:00→07:08:57 with no network at all.
-     *
-     * This switch stops the WiFi cutoff. Mobile data is a separate decision
-     * ([KEY_SLEEP_KEEPALIVE_DATA]) and stays on the system's own policy by
-     * default, because WiFi-only is the cheaper half: an unattended phone at
-     * home is on WiFi anyway, and holding the cellular radio open is the part
-     * that actually costs power. A night with no WiFi gets nothing out of
-     * this switch — that is what the other switch is for.
-     *
-     * Default **off**, like every other experiment:
-     * keeping a radio up all night defeats the power saving the user turned
-     * sleep mode on for, and the effect is device-wide rather than scoped to
-     * the apps the module watches. It is opt-in on the settings page,
-     * where the cost is spelled out.
+     * OS4 sleep mode turns WiFi and mobile data off device-wide, so no
+     * per-app whitelist can save the FCM channel. This switch stops the WiFi
+     * cutoff; mobile data follows [KEY_SLEEP_KEEPALIVE_DATA]. Default off:
+     * keeping a radio up all night defeats sleep mode's power saving.
      */
     const val KEY_SLEEP_KEEPALIVE = "sleep_keepalive"
     /** UI-only: set while the mirror holds a keepalive change the module never saw. */
     private const val KEY_SLEEP_KEEPALIVE_PENDING_PUSH = "sleep_keepalive_pending_push"
 
     /**
-     * Remote + local: "keep mobile data up during sleep" — the sub-switch of
-     * [KEY_SLEEP_KEEPALIVE].
-     *
-     * Only honoured while the WiFi master switch is on: turning the master off
-     * writes this key off in the UI and the hook gates on the master at read
-     * time, so a leftover true (older builds, an imported backup) cannot keep
-     * the cellular radio up by itself.
-     *
-     * Default **off**, same reasoning as the WiFi switch — ask before
-     * holding a radio open overnight.
+     * Remote + local: keep mobile data up during sleep — sub-switch of
+     * [KEY_SLEEP_KEEPALIVE]. Honoured only while the master is on; turning
+     * the master off writes this key off in the UI and hooks gate on the
+     * master at read time. Default off.
      */
     const val KEY_SLEEP_KEEPALIVE_DATA = "sleep_keepalive_data"
     /** UI-only: set while the mirror holds a data-keepalive change the module never saw. */
     private const val KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH = "sleep_keepalive_data_pending_push"
 
     /**
-     * Remote + local: "WeChat doze keepout" experiment.
-     *
-     * The PowerKeeper process hardcodes WeChat into its domestic
-     * always-white set (`DeviceIdleController$1`) and re-adds it to the AOSP
-     * battery-optimization whitelist on every power-mode change — through the
-     * single funnel `CommonAdapter.addPowerSaveWhitelistApps`, which is also
-     * what persists /data/system/deviceidle.xml. This switch drops WeChat
-     * from that call's argument list.
-     *
-     * The intended end state is 「优化」, not 「不优化」: a WeChat pinned to the
-     * doze-exempt list does not go through the cached-process path the ordinary
-     * FCM delivery rides on. 澎湃 always writes it back to 「不优化」, so the
-     * user has to switch this on **and** set WeChat to 「优化」 by hand — this
-     * flag is what keeps that manual pick from being undone (community field
-     * experience; the "why" is spelled out in
-     * `PowerKeeperHooks.hookWechatDozeKeepout`).
-     *
-     * Default **off**, like every other experiment: it overwrites where the
-     * system puts WeChat, the effect outlives the process (the entry is not
-     * written back until the switch is turned off), and the whitelist already
-     * holds WeChat today — the hook prevents the next write, it does not
-     * clear the stored one.
+     * Remote + local: stop PowerKeeper from hardcoding WeChat onto the
+     * doze-exempt list on every power-mode change. The intended end state is
+     * 「优化」; the user still has to set WeChat to 「优化」 by hand once this
+     * keeps it from being undone. Default off.
      */
     const val KEY_WECHAT_DOZE_KEEPOUT = "wechat_doze_keepout"
     /** UI-only: set while the mirror holds a keepout change the module never saw. */
     private const val KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH = "wechat_doze_keepout_pending_push"
 
     /**
-     * Remote + local: "relaxed WiFi weak-signal switch" experiment.
-     *
-     * Background, measured on-device (HyperOS V816, see Hooks doc §5.9.2):
-     * `AmlMiuiThirdPartScorer` turns `mLegacyIntScore` into a usable/unusable
-     * verdict at a hardcoded threshold of 50, and reports it outward once per
-     * update through `notifyScoreAndIsUsable()`. A score below 50 makes
-     * `WifiScoreReport` mark the network `+EXITING`, and ConnectivityService
-     * then moves the default network to cellular for 30 s. The hook clamps the
-     * score to 50 for the duration of that one call, so the weak-signal verdict
-     * is never published.
-     *
-     * Scope of the change, which is why it belongs in this file's experiment
-     * set rather than near the FCM allowlist:
-     * - the clamp lives in the arguments of a single in-flight call; nothing is
-     *   written to disk, to Settings, or anywhere else upstream, so turning the
-     *   switch off — or uninstalling — leaves no residue;
-     * - the real score is restored on the way out, so mechanism that does not
-     *   go through the scorer (carrier/UI decisions, WiFi actually leaving) is
-     *   untouched.
-     *
-     * Default **off**, like every other experiment: it deliberately keeps the
-     * device on a WiFi link the ROM judged too weak, which is a quality-of-
-     * service trade, not a repair.
+     * Remote + local: relax the WiFi weak-signal switch. The ROM's scorer
+     * marks a network unusable below a hardcoded 50; this hook clamps the
+     * score in one in-flight call so the verdict is never published, without
+     * persisting anything. Default off: it keeps the device on WiFi the ROM
+     * judged too weak.
      */
     const val KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED = "wifi_weak_signal_switch_relaxed"
     /** UI-only: set while the mirror holds a relaxed-switch change the module never saw. */
@@ -205,35 +97,10 @@ object Prefs {
         "wifi_weak_signal_switch_relaxed_pending_push"
 
     /**
-     * Remote + local: how weak a WiFi link may get before this switch stops
-     * covering it — the sub-option of [KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED].
-     *
-     * The master switch on its own rescues *every* score below the ROM's floor,
-     * however far below: a link scored 33 gets exactly the treatment one scored
-     * 49 does. Only consulted while the master is on, so it can narrow but
-     * never widen the master, and it needs no other gate — the hook reaches it
-     * only inside the branch the master already opened.
-     *
-     * Below the chosen value the score is handed to the ROM untouched, so the
-     * network moves to cellular exactly as it would without the module. That is
-     * the trade being offered: the switch exists to stop needless switching,
-     * and there is a depth past which staying is worse than the switch it was
-     * trying to avoid. Nothing is gained by pretending otherwise, and the
-     * description on screen says so.
-     *
-     * The slider is stepless over 30..50, one point per integer: the four-value
-     * list (45/40/35/30) it replaced was the same idea at a coarser grain. The
-     * ROM's own floor is 50, so 50 is the top of the range and needed no
-     * special case — the hook's `reported < 50 && reported >= floor` condition
-     * simply never fires there; around 45 is the marginal band that produced
-     * the recovery decisions in the V816 samples — one gaming window (1409
-     * samples) reached 33 with only four samples below 35, and another (1245
-     * samples) never went below 44 — so 30 is offered rather than proved, as
-     * the far end of a scale the middle of which is where the measurement
-     * actually sits.
-     *
-     * Default **45**: the narrowest rescue, so switching the master on changes
-     * the least. Anything deeper is a deliberate widening, not a default.
+     * Remote + local: lowest score still rescued by the weak-signal switch —
+     * sub-option of [KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED]. Below this the ROM
+     * handles the network switch as usual. Continuous 30..50 (50 equals the
+     * ROM's own threshold, i.e. no intervention); default 45.
      */
     const val KEY_WIFI_WEAK_SIGNAL_FLOOR = "wifi_weak_signal_floor"
     /** UI-only: set while the mirror holds a floor change the module never saw. */
@@ -247,123 +114,50 @@ object Prefs {
     const val WIFI_WEAK_SIGNAL_FLOOR_DEFAULT = 45
 
     /**
-     * Remote + local: "show debug logs".
-     *
-     * Off — the default — the module's log goes quiet unless something is
-     * actually wrong: warnings, errors and the fatal tier are the only lines
-     * that still reach the module log, so an everyday, healthy run writes
-     * nothing at all. On, the full stream returns: install passes, per-push
-     * verdicts, probe findings — what a troubleshooting session needs. The
-     * gate itself lives in [HookLog]; this key only feeds it.
-     *
-     * The lines are written either way ("never infer that a hook worked from
-     * the absence of a log line" still holds — the absence is now the gate's
-     * doing); what the switch changes is emission, not bookkeeping. Flipping
-     * it rides the ordinary config reload, so it lands without a reboot.
-     *
-     * Default **off**, like every other experiment: the volume it restores is
-     * exactly what an everyday run should not carry.
+     * Remote + local: "show debug logs". Off keeps only warnings/errors/fatal
+     * lines in the module log; on restores the full stream (install passes,
+     * per-push verdicts, probes). Lines are still written either way. Default
+     * off.
      */
     const val KEY_DEBUG_LOG = "debug_log"
     /** UI-only: set while the mirror holds a debug-log change the module never saw. */
     private const val KEY_DEBUG_LOG_PENDING_PUSH = "debug_log_pending_push"
 
-    /**
-     * UI-only: 「事件记录上限行数」— how many events the records archive keeps.
-     *
-     * Nothing in system_server reads it: the hooks hand back GCM's dump and the
-     * app decides how much history to merge onto disk, so this key never joins
-     * [GROUP_CONFIG] and needs no reload broadcast. The archive is a view of the
-     * ring, not an audit log — a smaller value simply ages rows out at the next
-     * capture.
-     */
+    /** UI-only: how many events the records archive keeps. Never read by hooks. */
     const val KEY_RECORD_ROWS = "record_rows_limit"
 
     /** The menu's values, in the order of `R.array.record_rows_entries`. */
     val RECORD_ROWS_CHOICES = intArrayOf(200, 300, 500, 800, 1_200)
 
     /**
-     * The out-of-the-box cap; always one of [RECORD_ROWS_CHOICES].
-     *
-     * 500 rather than the ring's own 200: one capture only ever holds the last
-     * ~200 GMS lines, so anything above that comes from polling — 500 covers a
-     * few captures' worth of a storm without turning the file into an audit log.
+     * The out-of-the-box cap; always one of [RECORD_ROWS_CHOICES]. One capture
+     * holds only the ring's last ~200 lines, so 500 covers a few captures
+     * without turning the file into an audit log.
      */
     const val DEFAULT_RECORD_ROWS = 500
 
     /**
-     * UI-only: 「预测性返回」— whether the system's back gesture previews the
-     * return instead of firing blind. **The edge gesture's follow, and nothing
-     * else**: the app offers no mid-screen drag-to-dismiss, so this pref never
-     * touches `swipeDismiss` on the nav entries.
-     *
-     * The library's own handler is what animates that preview, and it has no off
-     * switch — it is hard-wired to `backStack.size > 1`. So when this pref is
-     * false, [MainActivity] stands a plain back handler above it (navigationevent
-     * arbitrates "last composed enabled handler wins"): the library never sees
-     * the gesture, nothing follows the finger, and back fires on release with the
-     * normal page transition.
-     *
-     * Nothing outside the app reads it: this is our navigation, not the system's
-     * edge-back, so it neither joins [GROUP_CONFIG] nor needs a reload broadcast.
-     * Default **on** — that is the look every other Miuix manager ships, and the
-     * behaviour this app has always had at the edge.
+     * UI-only: 「预测性返回」 — whether the back gesture previews the return.
+     * The library's preview has no off switch, so [MainActivity] stands a
+     * plain back handler above it when this is false. Default on.
      */
     const val KEY_PREDICTIVE_BACK = "predictive_back"
 
     /**
-     * Remote + local: "auto-check newly installed FCM apps".
-     *
-     * The settings app cannot be the detector for this one. A force-stopped app
-     * receives no broadcasts, no jobs and no alarms, and the requirement is that
-     * a fresh install is picked up with the module app dead — so the detection
-     * lives in system_server, at the same decision point that already asks the
-     * allowlist. But the hook side cannot *write* the allowlist: libxposed's
-     * remote preferences are read-only in the hooked process (the only writer is
-     * the app, through its XposedService binding). The feature therefore works
-     * as a dynamic extension of the allowlist rather than as a write into it:
-     *
-     * - this key, on, tells [AllowlistGate] to widen its answer;
-     * - [KEY_AUTO_CHECK_BASELINE] is the set of FCM packages that existed when
-     *   the switch was turned on (plus every package the user later unchecks) —
-     *   exactly the packages the switch must **never** widen for;
-     * - the effective allowlist becomes
-     *   `allowlist ∪ (scan now − baseline)`, recomputed from the package
-     *   manager, so a package installed *after* the switch turned on is served
-     *   without anything being written anywhere.
-     *
-     * The baseline is what keeps the two stated guarantees: pre-existing apps
-     * the user never checked stay unchecked forever (they are in the baseline
-     * before the first widening decision), and an app update is not an install —
-     * an updated package keeps its baseline membership, so its status does not
-     * change behind the user's back. Unchecking writes the package into the
-     * baseline too, which is what makes an auto-checked app indistinguishable
-     * from a manual one: checked = on the list, unchecked = on the baseline,
-     * and neither state can silently revert.
-     *
-     * The two keys are written in **one** editor transaction and must be: a
-     * toggle that landed without its baseline would make the hook widen for
-     * every FCM package on the device — the empty-baseline case answers nothing
-     * (fail closed) until the baseline arrives.
-     *
-     * Default **off**, like every other experiment: it widens whom the module
-     * acts for without asking per app, which is a decision the user makes
-     * deliberately.
+     * Remote + local: auto-check newly installed FCM apps. The hook cannot
+     * write the allowlist, so the effective list becomes
+     * `allowlist ∪ (scan now − baseline)`. Written in one transaction with
+     * [KEY_AUTO_CHECK_BASELINE]; default off.
      */
     const val KEY_AUTO_CHECK_NEW = "auto_check_new_apps"
     /**
-     * Remote + local: the packages [KEY_AUTO_CHECK_NEW] must never widen for —
-     * the FCM set as it stood when the switch was turned on, grown by every
-     * package the user unchecks afterwards. Peer of the toggle, written in the
-     * same transaction, never cleared: a disabled switch ignores it, and a
-     * re-enabled one wants the old history back.
+     * Remote + local: packages [KEY_AUTO_CHECK_NEW] must never widen for —
+     * the FCM set at the moment the switch was turned on, plus every package
+     * the user later unchecks. Never cleared.
      */
     const val KEY_AUTO_CHECK_BASELINE = "auto_check_baseline"
     /** UI-only: set while the mirror holds an auto-check change the module never saw. */
     private const val KEY_AUTO_CHECK_PENDING_PUSH = "auto_check_pending_push"
-
-    /** Action the app broadcasts after writing, to refresh system_server. */
-    const val ACTION_ALLOWLIST_CHANGED = MODULE_PKG + ".ALLOWLIST_CHANGED"
 
     /**
      * Remote prefs handle published by the settings UI once libxposed binds, so
@@ -407,10 +201,9 @@ object Prefs {
     }
 
     /**
-     * Whether the local mirror holds a change the module service never received,
-     * because the service was not bound when the user made it. The next bind then
-     * pushes the mirror up instead of adopting the (older) remote set, which is
-     * what used to silently revert such a change.
+     * True when the local mirror holds edits the module service never received
+     * (it was unbound when the user made them); the next bind pushes them up
+     * instead of adopting the older remote set.
      */
     @JvmStatic
     fun hasPendingPush(context: Context): Boolean {
@@ -440,13 +233,7 @@ object Prefs {
         return localPrefs(context).getBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, false)
     }
 
-    /**
-     * Write the sleep-keepalive flag and make it live.
-     *
-     * Same shape as [writeAllowlist]. The hook lives in the PowerKeeper
-     * process and reads the remote value lazily at each qualifying call, so
-     * flipping this takes effect on the next sleep entry without a reboot.
-     */
+    /** Writes the mirror and remote; the PowerKeeper hook reads lazily, so no reboot. */
     @JvmStatic
     fun writeSleepKeepalive(
         context: Context,
@@ -457,7 +244,6 @@ object Prefs {
         localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE, enabled).apply()
         if (remotePrefs == null) {
             localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, true).apply()
-            broadcastAllowlistChanged(app)
             return
         }
         localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, false).apply()
@@ -467,7 +253,6 @@ object Prefs {
             } catch (t: Throwable) {
                 localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, true).apply()
             }
-            broadcastAllowlistChanged(app)
         }
     }
 
@@ -483,13 +268,7 @@ object Prefs {
         return localPrefs(context).getBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, false)
     }
 
-    /**
-     * Write the sleep-keepalive data switch and make it live.
-     *
-     * Same shape as [writeSleepKeepalive]. The hook in the PowerKeeper process
-     * reads the remote value lazily at each qualifying call, so flipping this
-     * takes effect on the next sleep entry without a reboot.
-     */
+    /** Same shape as [writeSleepKeepalive]. */
     @JvmStatic
     fun writeSleepKeepaliveData(
         context: Context,
@@ -500,7 +279,6 @@ object Prefs {
         localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_DATA, enabled).apply()
         if (remotePrefs == null) {
             localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, true).apply()
-            broadcastAllowlistChanged(app)
             return
         }
         localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, false).apply()
@@ -511,7 +289,6 @@ object Prefs {
                 localPrefs(app).edit()
                     .putBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, true).apply()
             }
-            broadcastAllowlistChanged(app)
         }
     }
 
@@ -530,13 +307,7 @@ object Prefs {
         return localPrefs(context).getBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, false)
     }
 
-    /**
-     * Write the WeChat-doze-keepout flag and make it live.
-     *
-     * Same shape as [writeAllowlist]. The hook lives in the PowerKeeper
-     * process and reads the remote value lazily at each qualifying call, so
-     * flipping this takes effect on the next whitelist write without a reboot.
-     */
+    /** Same shape as [writeSleepKeepalive]. */
     @JvmStatic
     fun writeWechatDozeKeepout(
         context: Context,
@@ -547,7 +318,6 @@ object Prefs {
         localPrefs(app).edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT, enabled).apply()
         if (remotePrefs == null) {
             localPrefs(app).edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, true).apply()
-            broadcastAllowlistChanged(app)
             return
         }
         localPrefs(app).edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, false).apply()
@@ -557,7 +327,6 @@ object Prefs {
             } catch (t: Throwable) {
                 localPrefs(app).edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, true).apply()
             }
-            broadcastAllowlistChanged(app)
         }
     }
 
@@ -574,13 +343,7 @@ object Prefs {
             .getBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH, false)
     }
 
-    /**
-     * Write the relaxed WiFi weak-signal flag and make it live.
-     *
-     * Same shape as [writeWechatDozeKeepout]. The hook lives in system_server
-     * and reads the remote value lazily at each qualifying call, so flipping
-     * this takes effect on the next score update without a reboot.
-     */
+    /** Same shape as [writeSleepKeepalive]. */
     @JvmStatic
     fun writeWifiWeakSignalSwitchRelaxed(
         context: Context,
@@ -592,7 +355,6 @@ object Prefs {
         if (remotePrefs == null) {
             localPrefs(app).edit()
                 .putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH, true).apply()
-            broadcastAllowlistChanged(app)
             return
         }
         localPrefs(app).edit()
@@ -605,7 +367,6 @@ object Prefs {
                 localPrefs(app).edit()
                     .putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH, true).apply()
             }
-            broadcastAllowlistChanged(app)
         }
     }
 
@@ -615,11 +376,7 @@ object Prefs {
         return value in WIFI_WEAK_SIGNAL_FLOOR_MIN..WIFI_WEAK_SIGNAL_FLOOR_MAX
     }
 
-    /**
-     * Fall back to the default rather than acting on an unknown value: an
-     * out-of-range floor would otherwise be read as a depth nobody offers, and
-     * the two failures look alike.
-     */
+    /** Out-of-range values fall back to the default rather than acting on an unknown depth. */
     @JvmStatic
     fun sanitizeWeakSignalFloor(value: Int): Int {
         return if (isValidWeakSignalFloor(value)) value else WIFI_WEAK_SIGNAL_FLOOR_DEFAULT
@@ -640,11 +397,7 @@ object Prefs {
             .getBoolean(KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH, false)
     }
 
-    /**
-     * Write the floor and make it live. Integer rather than boolean, otherwise
-     * identical to [writeWifiWeakSignalSwitchRelaxed]; the hook reads it at the
-     * same lazily-refreshed call, so a change lands on the next score update.
-     */
+    /** Same shape as [writeSleepKeepalive], writing an Int. */
     @JvmStatic
     fun writeWifiWeakSignalFloor(
         context: Context,
@@ -657,7 +410,6 @@ object Prefs {
         if (remotePrefs == null) {
             localPrefs(app).edit()
                 .putBoolean(KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH, true).apply()
-            broadcastAllowlistChanged(app)
             return
         }
         localPrefs(app).edit()
@@ -669,7 +421,6 @@ object Prefs {
                 localPrefs(app).edit()
                     .putBoolean(KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH, true).apply()
             }
-            broadcastAllowlistChanged(app)
         }
     }
 
@@ -685,14 +436,7 @@ object Prefs {
         return localPrefs(context).getBoolean(KEY_DEBUG_LOG_PENDING_PUSH, false)
     }
 
-    /**
-     * Write the debug-log switch and make it live.
-     *
-     * Same shape as the other experiment writers: the system_server gate refreshes
-     * from the remote group on the reload broadcast this write announces, and
-     * the PowerKeeper-side hooks refresh it at their own lazy reads, so the
-     * value takes effect without a reboot.
-     */
+    /** Same shape as [writeSleepKeepalive]. */
     @JvmStatic
     fun writeDebugLog(
         context: Context,
@@ -704,7 +448,6 @@ object Prefs {
         if (remotePrefs == null) {
             localPrefs(app).edit()
                 .putBoolean(KEY_DEBUG_LOG_PENDING_PUSH, true).apply()
-            broadcastAllowlistChanged(app)
             return
         }
         localPrefs(app).edit()
@@ -716,7 +459,6 @@ object Prefs {
                 localPrefs(app).edit()
                     .putBoolean(KEY_DEBUG_LOG_PENDING_PUSH, true).apply()
             }
-            broadcastAllowlistChanged(app)
         }
     }
 
@@ -734,48 +476,13 @@ object Prefs {
         localPrefs(appContext(context)).edit().putInt(KEY_RECORD_ROWS, rows).apply()
     }
 
-    /** [KEY_EXCLUDE_MIPUSH] as the overflow menu last left it. */
-    @JvmStatic
-    fun readLocalExcludeMiPush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_EXCLUDE_MIPUSH, true)
-    }
-
-    /**
-     * Persist the MiPush filter. Read once per Activity ([MainActivity] seeds it
-     * in `onCreate`), so a write from outside that Activity — the config import
-     * is the only one — lands on the next launch, not on the current list.
-     */
-    @JvmStatic
-    fun writeExcludeMiPush(context: Context, enabled: Boolean) {
-        localPrefs(appContext(context)).edit().putBoolean(KEY_EXCLUDE_MIPUSH, enabled).apply()
-    }
-
-    /** [KEY_SHOW_SYSTEM] as the overflow menu last left it. */
-    @JvmStatic
-    fun readLocalShowSystem(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_SHOW_SYSTEM, false)
-    }
-
-    /** Persist the system-app filter; same read-once-per-Activity rule as above. */
-    @JvmStatic
-    fun writeShowSystem(context: Context, enabled: Boolean) {
-        localPrefs(appContext(context)).edit().putBoolean(KEY_SHOW_SYSTEM, enabled).apply()
-    }
-
     /** [KEY_PREDICTIVE_BACK] as the settings switch last left it. */
     @JvmStatic
     fun readPredictiveBack(context: Context): Boolean {
         return localPrefs(context).getBoolean(KEY_PREDICTIVE_BACK, true)
     }
 
-    /**
-     * Persist the 预测性返回 switch.
-     *
-     * The reader is [MainActivity]'s own page stack, so the write reaches the
-     * screen through the Activity's state rather than through a reload: the
-     * switch's callback updates that state itself, and this key is what the next
-     * launch reads back.
-     */
+    /** Persist 预测性返回; [MainActivity]'s page stack updates its own state on toggle. */
     @JvmStatic
     fun writePredictiveBack(context: Context, enabled: Boolean) {
         localPrefs(appContext(context)).edit().putBoolean(KEY_PREDICTIVE_BACK, enabled).apply()
@@ -793,14 +500,7 @@ object Prefs {
         return localPrefs(context).getBoolean(KEY_AUTO_CHECK_PENDING_PUSH, false)
     }
 
-    /**
-     * The auto-check baseline as the UI last left it, or **null while the key
-     * was never written** — the distinction that decides whether turning the
-     * switch on seeds the baseline with a fresh scan (first enable) or keeps
-     * the history from a previous enable. An empty set that was actually
-     * written is a real answer ("nothing qualified then, everything after is
-     * new") and comes back as an empty set, not null.
-     */
+    /** Null when never written; an empty written set is a real answer. */
     @JvmStatic
     fun readLocalAutoCheckBaseline(context: Context): Set<String>? {
         return localPrefs(context).getStringSet(KEY_AUTO_CHECK_BASELINE, null)
@@ -815,22 +515,9 @@ object Prefs {
     }
 
     /**
-     * Write the auto-check switch **and** its baseline as one transaction, and
-     * make them live.
-     *
-     * One transaction is not an optimization here, it is the contract: the hook
-     * widens only for a package that is on neither the allowlist nor the
-     * baseline, so a toggle that landed without its baseline would read as
-     * "widen for everything FCM" (an empty stored baseline is indistinguishable
-     * from a missing one through [readLocalAutoCheckBaseline]'s default). The
-     * hook side mirrors this by refusing to widen until the baseline key is
-     * present in the remote group.
-     *
-     * Callers pass the baseline to persist along with the new state: the scan
-     * taken at the moment the switch turns on (see the settings page), or
-     * — on the way off — the baseline unchanged, since the materialized
-     * allowlist now carries the state and the history must survive a later
-     * re-enable.
+     * Write the auto-check switch and its baseline in one transaction: the hook
+     * widens for any package in neither the allowlist nor the baseline, so a
+     * toggle without a baseline would widen for every FCM app.
      */
     @JvmStatic
     fun writeAutoCheckEnable(
@@ -847,7 +534,6 @@ object Prefs {
             .apply()
         if (remotePrefs == null) {
             markPendingAutoCheckPush(app)
-            broadcastAllowlistChanged(app)
             return
         }
         clearPendingAutoCheckPush(app)
@@ -860,20 +546,12 @@ object Prefs {
             } catch (t: Throwable) {
                 markPendingAutoCheckPush(app)
             }
-            broadcastAllowlistChanged(app)
         }
     }
 
     /**
-     * Grow the baseline by the packages the user just unchecked, and make it
-     * live.
-     *
-     * This is the write that makes an auto-checked app behave like a manual
-     * one: without it the dynamic half of the effective allowlist would put the
-     * package straight back the next time the hook re-scans, and the row on
-     * the 应用 page would lie. Baseline membership is permanent by design —
-     * nothing removes from it, so an unchecked package stays unchecked across
-     * updates, reinstalls and switch toggles.
+     * Grow the baseline by packages the user just unchecked, so the dynamic
+     * widen does not put them straight back. Baseline membership is permanent.
      */
     @JvmStatic
     fun writeAutoCheckBaseline(
@@ -886,7 +564,6 @@ object Prefs {
         localPrefs(app).edit().putStringSet(KEY_AUTO_CHECK_BASELINE, copy).apply()
         if (remotePrefs == null) {
             markPendingAutoCheckPush(app)
-            broadcastAllowlistChanged(app)
             return
         }
         clearPendingAutoCheckPush(app)
@@ -896,77 +573,15 @@ object Prefs {
             } catch (t: Throwable) {
                 markPendingAutoCheckPush(app)
             }
-            broadcastAllowlistChanged(app)
         }
     }
 
     /**
-     * Keys of experiments this version no longer has.
-     *
-     * `wake_stopped_packages` (and its pending-push marker) is the first entry:
-     * the switch that added `FLAG_INCLUDE_STOPPED_PACKAGES` to a broadcast for
-     * a checked package from any caller is gone — the shipped GMS→c2dm hop
-     * already adds that flag, so the switch could only ever change the outcome
-     * of a broadcast that was not FCM. Nothing reads the key any more, so what
-     * dropping it buys is that a dump of the module's config stops listing a
-     * switch that does not exist, and that a key later reused under a different
-     * meaning cannot inherit a value from the switch that used to own it.
-     *
-     * `wake_autostart_relaxed` went the same way in the same release: it
-     * released the autostart verdict for one broadcast at a time, and every
-     * real FCM broadcast is the shipped hop where the verdict is already
-     * answered. Its name survives only inside the autostart ladder's
-     * `autostart_*` keys, which are different mechanisms with different keys.
-     *
-     * `strict_mode` (and its pending-push marker) was retired on 2026-10-09:
-     * the allowlist is now the sole control and always narrows, so there is no
-     * flag to read. Nothing consults the key any more, and leaving it would let
-     * a dump of the module's config keep listing a switch that no longer exists.
-     *
-     * `wake_write_autostart_switch` (and its pending-push marker) was retired
-     * in the release that merged the `10053` write into the then-existing
-     * `wake_write_autostart` switch: the sub-switch gated a write the merged
-     * switch now does unconditionally, so a user who had `10008` on and the
-     * sub-switch off needs the main switch's value carried over, not the
-     * sub-switch's own — which is why the value is dropped rather than read.
-     * The boot-time backfill fills the `10053` gap those users have on disk.
-     *
-     * `wake_write_autostart` (and its pending-push marker) was retired in the
-     * release that turned the row into a plain entry into 手机管家's autostart
-     * management: the boot-time migration identifies the packages to backfill
-     * by the ops' state on disk, not by the switch's value, so dropping the
-     * key loses nothing.
-     *
-     * The restart and root autostart-release rungs
-     * (`autostart_restart_release`, `autostart_root_release`) were retired on
-     * 2026-10-31: they only ever changed a verdict in memory at the moment the
-     * ROM asked, so no system setting was written and dropping the keys leaves
-     * a user who had them on with the ROM's own behaviour — there is nothing to
-     * carry over or undo. `restart DENIED` is observed on every device unless
-     * the user grants `MIUIOP 10008` themselves, yet those devices deliver
-     * pushes with the rungs off, which is the evidence that the checkpoints do
-     * not sit on the delivery path.
-     *
-     * The old merged autostart switch (`autostart_gate_release`) was brought back
-     * on 2026-11-01 and then retired again the same day, when the section became
-     * two peer switches — one per ROM checkpoint — with no master above them.
-     * Its value is dropped rather than copied into either new key: one old flag
-     * covered two checkpoints, so there is no honest way to split it, and both
-     * new switches started off. The process-restart rung was retired on
-     * 2026-12-08, and the service-bind rung (`autostart_service_release`) on
-     * 2026-12-14: 目前没找到该开关能改善 FCM 推送的证据 — c2dm 冷启动走广播
-     * 路径（S9/S10/S17），这道 bind/Job 门不在这条路径上。No autostart rung
-     * remains a live key.
-     *
-     * `smartpower_release` was retired the same day (2026-12-14): OS4 never
-     * carried the two target methods, and on OS3 the broadcast side was a
-     * narrower copy of the c2dm conditions S9/S10 already answer — no GMS-uid
-     * or ResolveInfo fallback, and the mainline thaws the uid with a 10s
-     * anti-refreeze grace before delivery — while the service side ran after
-     * delivery and never had a hit sentinel. See FCM_HOOK_TECH_DOC.md §6.2.
-     *
-     * Add to this list when a switch is removed. There is no expiry: the entry
-     * has to outlast every version that could still read the key.
+     * Keys of experiments this version no longer has. Dropped on bind so a
+     * config dump stops listing retired switches and a reused key cannot
+     * inherit an old value. There is no expiry: keep an entry while any
+     * installable version could still read it. Reasons live in
+     * FCM_HOOK_TECH_DOC.md §3.1 / §5.8 / §6.2.
      */
     private val RETIRED_CONFIG_KEYS = arrayOf(
         "wake_stopped_packages",
@@ -977,10 +592,7 @@ object Prefs {
         "strict_mode_pending_push",
         "wake_write_autostart_switch",
         "wake_write_autostart_switch_pending_push",
-        // GCM reconnect repair: the GMS-side hook family it drove was retired
-        // in 4.1.1 (GMS hot updates flag in-process instrumentation), and the
-        // switch must not survive as a dead preference the screen no longer
-        // owns.
+        // GCM reconnect repair: the GMS-side hook family was retired in 4.1.1.
         "gcm_reconnect_fix",
         "gcm_reconnect_fix_pending_push",
         "wake_write_autostart",
@@ -989,47 +601,27 @@ object Prefs {
         "autostart_restart_release_pending_push",
         "autostart_root_release",
         "autostart_root_release_pending_push",
-        // The merged service+process switch, retired when the section became
-        // two per-checkpoint switches on 2026-11-01.
         "autostart_gate_release",
         "autostart_gate_release_pending_push",
-        // Freeze-time network release: the preserved socket cannot wake the
-        // process (the kernel reports packets only for `mMessageApp` uids), so
-        // the switch only saved a reconnect after the next unrelated thaw.
+        // Freeze-time network release: the preserved socket cannot wake the process.
         "greeze_net_release",
         "greeze_net_release_pending_push",
-        // Process-restart rung, retired 2026-12-08: ten call sites read
-        // `isAllowAutoStart` and widening it short-circuited the restart checks,
-        // flipped the force-stop verdict and granted fast boot — see
-        // FCM_HOOK_TECH_DOC.md §3.1 for why none of that is delivery.
+        // Process-restart rung, retired 2026-12-08.
         "autostart_process_release",
         "autostart_process_release_pending_push",
-        // Service-bind rung, retired 2026-12-14: 目前没找到该开关能改善 FCM 推送
-        // 的证据。它改答的是 bind / 账户同步 / Job 判定，而 c2dm 冷启动走广播
-        // 路径（S9/S10/S17），并不经过 `isAllowStartService`。
+        // Service-bind rung, retired 2026-12-14: c2dm cold start takes the broadcast path.
         "autostart_service_release",
         "autostart_service_release_pending_push",
-        // OS3 SmartPower 拦截放行, retired 2026-12-14: OS4 上两个目标方法不存在；
-        // OS3 上广播侧条件比主线 S9/S10 更窄（无 GMS uid 与 ResolveInfo 兜底），
-        // 且主线已先解冻并挂 10s 免再冻宽限；服务侧发生在投递之后。退役前也没有
-        // 任何命中哨兵，无法证明它曾改答过判定。
+        // OS3 SmartPower release, retired 2026-12-14.
         "smartpower_release",
         "smartpower_release_pending_push"
     )
 
     /**
-     * Remove [RETIRED_CONFIG_KEYS] from both copies of the config: the local
-     * mirror the screens read, and the remote copy the hooks in system_server
-     * read. Both were written, so both are cleaned.
-     *
-     * Called each time the service binds rather than once, and deliberately
-     * without a "done" marker: a run with a null [remotePrefs] can only reach
-     * the mirror and is therefore not finished, and marking it done would leave
-     * the copy the module reads dirty forever. Once it has succeeded every
-     * `contains` is false, so the call costs two reads per key and no write.
-     *
-     * No [broadcastAllowlistChanged] afterwards: nothing reads these keys any
-     * more, so there is nothing for system_server to reload.
+     * Remove [RETIRED_CONFIG_KEYS] from both the local mirror and the remote
+     * copy. Runs on every bind instead of once: with a null [remotePrefs] it
+     * can only clean the mirror, and a "done" marker would leave the remote
+     * dirty forever. Once clean it costs only reads.
      */
     @JvmStatic
     fun dropRetiredConfigKeys(context: Context, remotePrefs: SharedPreferences?) {
@@ -1072,7 +664,7 @@ object Prefs {
         return context.getSharedPreferences(LOCAL_PREFS, Context.MODE_PRIVATE)
     }
 
-    /** Application context where available: broadcasts must not outlive the caller. */
+    /** Application context where available, so async writes do not hold an Activity. */
     private fun appContext(context: Context): Context {
         val app = context.applicationContext
         return app ?: context
@@ -1089,16 +681,9 @@ object Prefs {
     }
 
     /**
-     * Write the allowlist and make it live.
-     *
-     * Remote prefs are what system_server's hooks read, so this write plus the
-     * broadcast that follows it is what makes a change take effect — no refresh, no
-     * restart. The write itself is a synchronous cross-process commit and therefore
-     * runs on a background thread: on the calling (main) thread it could stall the
-     * UI, and `apply()` is not an option here because the broadcast must not
-     * outrun the value it announces. When [remotePrefs] is null (module
-     * service not bound in this process) the change is kept in the local mirror and
-     * flagged, so the next bind pushes it up rather than dropping it.
+     * Write the allowlist. The remote commit is synchronous cross-process work,
+     * so it runs on [WRITER]; with a null [remotePrefs] the mirror keeps the
+     * change and flags it for the next bind.
      */
     @JvmStatic
     fun writeAllowlist(
@@ -1111,7 +696,6 @@ object Prefs {
         writeLocalAllowlist(app, copy)
         if (remotePrefs == null) {
             markPendingPush(app)
-            broadcastAllowlistChanged(app)
             return
         }
         clearPendingPush(app)
@@ -1123,19 +707,6 @@ object Prefs {
                 // the next bind pushes the mirror up again.
                 markPendingPush(app)
             }
-            // Announced after the write, so a reader of the prefs sees this value.
-            broadcastAllowlistChanged(app)
         }
-    }
-
-    /**
-     * Retained as a no-op hook point: libxposed API 102 pushes `RemotePreferences`
-     * changes directly to both `system_server` and `com.miui.powerkeeper` via
-     * `RemotePrefsObserver` (`OnSharedPreferenceChangeListener`), so the legacy
-     * 3x staggered `ACTION_ALLOWLIST_CHANGED` broadcast is no longer needed.
-     */
-    @JvmStatic
-    fun broadcastAllowlistChanged(@Suppress("UNUSED_PARAMETER") context: Context) {
-        // No-op: RemotePreferences listeners receive commit() notifications directly.
     }
 }
