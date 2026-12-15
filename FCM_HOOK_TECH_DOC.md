@@ -202,7 +202,7 @@ flowchart TD
 | `debug_log` | 关 | `HookLog` | 放开 INFO/DEBUG 日志输出 |
 | `sleep_keepalive` / `sleep_keepalive_data` | 关 | P19 / P20 | 睡眠进入时不关 WiFi / 移动数据（设备级耗电） |
 | `wechat_doze_keepout` | 关 | P18 | 阻止系统将微信写回 AOSP 未优化名单（需先手动设优化） |
-| `wifi_weak_signal_switch_relaxed` / `wifi_weak_signal_floor` | 关 / 45 | S22 | 评分处于 `[floor, 50)` 时临时 clamp 至 `51`（可选 `45/40/35/30`） |
+| `wifi_weak_signal_switch_relaxed` / `wifi_weak_signal_floor` | 关 / 45 | S22 | 评分处于 `[floor, 50)` 时临时 clamp 至 `51`（可选 30–50 连续整数） |
 | `auto_check_new_apps` | 关 | `AllowlistGate` | 按 `allowlist ∪ (scan − baseline)` 自动放行新装 FCM 应用 |
 
 **现役只读探针**（[SystemProbes.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/SystemProbes.kt)，启动时采样一次并合并为 `probe: ...`）：

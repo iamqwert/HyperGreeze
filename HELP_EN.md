@@ -59,9 +59,8 @@ The **Records** tab reads GMS's own FCM diagnostics directly from the system pro
 
 ### Everyday settings
 
-- **Battery & Background → Keep Wi-Fi On at Night / Keep Mobile Data On at Night**: off by default. HyperOS cuts Wi-Fi and mobile data device-wide when sleep mode is entered or exited, without per-app control. Enable Wi-Fi or both if you need overnight push delivery (increases overnight battery use).
+- **Battery & Background → Keep Wi-Fi On During Sleep / Keep Mobile Data On During Sleep**: off by default. HyperOS cuts Wi-Fi and mobile data device-wide when sleep mode is entered or exited, without per-app control. Turning on "Keep Wi-Fi On During Sleep" keeps Wi-Fi on while sleep mode is active; its sub-item "Keep Mobile Data On During Sleep" only appears while the master switch is on and, when enabled, keeps mobile data on as well (increases overnight battery use). Turning the master switch off disables and hides the sub-item.
 - **Stop the system from putting WeChat back on the battery-unoptimized list**: HyperOS repeatedly resets WeChat to "Not optimized" on power-mode changes, bypassing the normal cached-process FCM path. Turn this switch on first, then tap **AOSP App Battery Usage** below to set WeChat to **Optimized** manually.
-- **Backup & restore**: export or import your allowlist and switch settings as a plain text file.
 - **Hide launcher icon**: once hidden, open the module from LSPosed Manager. When visible, long-press the icon for shortcuts (Settings, Help, FCM diagnostics).
 
 ### Experimental switches (settings-page sections)
@@ -70,7 +69,7 @@ All switches are **off by default** and take effect immediately without rebootin
 
 | Switch | What it does | Notes |
 | --- | --- | --- |
-| **Stay connected on weak Wi-Fi** | Reduces automatic switching to mobile data on weak Wi-Fi (thresholds: `45 / 40 / 35 / 30`) | Keeps you on poor Wi-Fi; **does not improve Wi-Fi quality** |
+| **Stay connected on weak Wi-Fi** | Reduces automatic switching to mobile data on weak Wi-Fi (stepless threshold range `30–50`) | Keeps you on poor Wi-Fi; **does not improve Wi-Fi quality** |
 
 ---
 

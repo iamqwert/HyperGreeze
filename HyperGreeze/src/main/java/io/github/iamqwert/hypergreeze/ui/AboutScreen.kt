@@ -131,7 +131,7 @@ import io.github.iamqwert.hypergreeze.theme.ThemePrefs
 import kotlinx.coroutines.launch
 
 /**
- * Settings: appearance, allowlist backup, links, update check.
+ * Settings: appearance, links, update check.
  *
  * Everything that used to be a hand-built View lives here now — the three
  * appearance menus were a ~190 line in-window overlay (positioned, outlined and
@@ -139,9 +139,9 @@ import kotlinx.coroutines.launch
  * seed swatches a custom [android.graphics.drawable.Drawable]. Compose has a
  * menu and a canvas, so both collapse to a few lines each.
  *
- * Side effects the screen cannot own stay in [AboutActions]: the SAF
- * import/export needs an `ActivityResultRegistry`, and the theme's View-side
- * half — window chrome and the back-preview snapshot — is the Activity's
+ * Side effects the screen cannot own stay in [AboutActions]: the update check
+ * opens its release through the Activity, and the theme's View-side half —
+ * window chrome and the back-preview snapshot — is the Activity's
  * `applyAppearanceChange`. The palette itself never reaches the Activity: the
  * appearance rows write through [AppearanceState], whose setters invalidate
  * the engine, and the theme re-skins in place.
@@ -153,8 +153,6 @@ data class AboutActions(
     val onLicense: () -> Unit,
     val onLicenses: () -> Unit,
     val onThemeSettings: () -> Unit = {},
-    val onExport: () -> Unit,
-    val onImport: () -> Unit,
     /** Runs the update check; [report] carries back which answer to show. */
     val onCheckUpdate: (report: (UpdateOutcome) -> Unit) -> Unit,
     /** Opens the release page for the update just offered, and clears the badge. */
@@ -196,8 +194,11 @@ sealed interface UpdateOutcome {
     /** The check did not complete — no network, or nothing parseable came back. */
     data object Error : UpdateOutcome
 
-    /** A newer release exists; [version] is what the offer names. */
-    data class Available(val version: String) : UpdateOutcome
+    /** A newer release exists; [version] is what the offer names and [releaseNotes] is its body. */
+    data class Available(
+        val version: String,
+        val releaseNotes: String = ""
+    ) : UpdateOutcome
 }
 
 /** Theme modes in array order, i.e. [ThemePrefs.MODE_SYSTEM]..[ThemePrefs.MODE_DARK]. */
@@ -803,8 +804,6 @@ private fun AboutProjectSection(
     val checkingText = stringResource(R.string.update_checking)
     val noneText = stringResource(R.string.update_none)
     val errorText = stringResource(R.string.update_error)
-    val updateOpenLabel = stringResource(R.string.update_open)
-    val cancelLabel = stringResource(android.R.string.cancel)
     // Read here, in composition, not inside show(): LocalUiStyle.current is a
     // @Composable read and show() is a plain function.
     val miuixNow = LocalUiStyle.current.isMiuixBased
@@ -825,18 +824,16 @@ private fun AboutProjectSection(
     }
 
     updateOffer?.let { offer ->
-        AppDialog(
+        UpdateOfferDialog(
+            version = offer.version,
+            notes = offer.releaseNotes,
             onDismissRequest = { updateOffer = null },
-            title = stringResource(R.string.update_found_title),
             // The badge is cleared where the URL is opened, so the stored flag
             // and what is on screen can only move together.
-            text = stringResource(R.string.update_found, offer.version),
-            confirmLabel = updateOpenLabel,
             onConfirm = {
                 updateBadge = false
                 actions.onUpdateOpen()
-            },
-            dismissLabel = cancelLabel
+            }
         )
     }
 
@@ -1017,9 +1014,16 @@ private fun AboutBody(
     // is only the answer the UI last left behind (same rule as the experiment
     // page's mirrors).
     var wechatDozeKeepout by remember { mutableStateOf(Prefs.readLocalWechatDozeKeepout(context)) }
+    // 夜间休眠不断开 WiFi / 移动数据：前者是主开关，后者只在主开关开启时
+    // 出现并生效；关闭主开关会自动把后者写回关闭。hook 侧读移动数据键时
+    // 也要求 WiFi 主键为开，避免旧配置或导入备份里残留的单开数据生效。
     var sleepKeepalive by remember { mutableStateOf(Prefs.readLocalSleepKeepalive(context)) }
+    // 主开关关着时子项一律按关显示：旧配置/备份里若只有 data 键为真，
+    // 打开主开关时会被下面的同步写回清理掉，不会自动亮起子项。
     var sleepKeepaliveData by remember {
-        mutableStateOf(Prefs.readLocalSleepKeepaliveData(context))
+        mutableStateOf(
+            Prefs.readLocalSleepKeepalive(context) && Prefs.readLocalSleepKeepaliveData(context)
+        )
     }
     // 网络连接：弱 WiFi 保持连接 + 其阈值子项。读数一次，写入走 [Prefs]，
     // system_server 侧的下一次评分更新即生效。
@@ -1029,8 +1033,11 @@ private fun AboutBody(
     var wifiWeakSignalFloor by remember {
         mutableIntStateOf(Prefs.readLocalWifiWeakSignalFloor(context))
     }
-    val wifiFloorLabels = Prefs.WIFI_WEAK_SIGNAL_FLOORS.map {
-        stringResource(R.string.experiment_wifi_weak_signal_floor_item, it)
+    // 弱信号阈值滑杆的范围（30–50 连续整数，无极调节）。
+    val wifiFloorRange = Prefs.WIFI_WEAK_SIGNAL_FLOOR_MIN..Prefs.WIFI_WEAK_SIGNAL_FLOOR_MAX
+    // 滑杆上的档位标记：每 5 一格（旧四档 + 新上限 50），只是刻度不是吸附点。
+    val wifiFloorKeyPoints = remember(wifiFloorRange) {
+        (Prefs.WIFI_WEAK_SIGNAL_FLOOR_MIN..Prefs.WIFI_WEAK_SIGNAL_FLOOR_MAX step 5).toList()
     }
     val motion = MaterialTheme.motionScheme
     // 自动勾选新装应用：它不作用于某个 ROM 门，而是扩展应用页勾选状态的来源
@@ -1194,11 +1201,11 @@ private fun AboutBody(
         }
 
         item {
-            // 电池与后台：微信电池优化保活、睡眠模式的两路保网开关，再加两个
-            // 跳转（系统电池用量、自启动管理）。都不是实验——无探测、无门，
-            // hook 各读一个开关；自启动入口只做跳转，模块不写 ROM 的设置。
-            // 睡眠两档原先单开一节，2026-12-15 并入本区第 2、3 行；自启动入口
-            // 同日并入，同属省电与后台行为。
+            // 电池与后台：微信电池优化保活、夜间休眠不断开 WiFi 主开关及其
+            // 移动数据子项，再加两个跳转（系统电池用量、自启动管理）。都不是
+            // 实验——无探测、无门，hook 各读一个开关；自启动入口只做跳转，
+            // 模块不写 ROM 的设置。夜间休眠两行原为平级，2026-12-15 改为
+            // WiFi 主开关展开移动数据子项，关闭主开关自动禁用子项。
             SectionTitle(R.string.about_section_battery)
             SettingsGroup {
                 SettingsSwitchCard(
@@ -1213,32 +1220,63 @@ private fun AboutBody(
                     first = true,
                     last = false
                 )
-                // 睡眠模式的两路保网：两个射频各一档，无主开关——哪路开着，
-                // 哪路就整夜保留，另一路仍交给 ROM，所以两行恒在。
-                SettingsSwitchCard(
-                    iconRes = R.drawable.ic_signal_wifi_3_bar_lock,
-                    title = stringResource(R.string.experiment_sleep_keepalive),
-                    description = stringResource(R.string.experiment_sleep_keepalive_desc),
-                    checked = sleepKeepalive,
-                    onCheckedChange = { checked ->
-                        Prefs.writeSleepKeepalive(context, Prefs.remote(), checked)
-                        sleepKeepalive = checked
-                    },
-                    first = false,
-                    last = false
-                )
-                SettingsSwitchCard(
-                    iconRes = R.drawable.ic_network_locked,
-                    title = stringResource(R.string.experiment_sleep_keepalive_data),
-                    description = stringResource(R.string.experiment_sleep_keepalive_data_desc),
-                    checked = sleepKeepaliveData,
-                    onCheckedChange = { checked ->
-                        Prefs.writeSleepKeepaliveData(context, Prefs.remote(), checked)
-                        sleepKeepaliveData = checked
-                    },
-                    first = false,
-                    last = false
-                )
+                // 夜间休眠不断开 WiFi 是主开关，下面的移动数据行由它展开；
+                // 关闭主开关时同时把移动数据子开关写回关闭，避免留下看不到
+                // 却在 hook 侧仍生效的残留。
+                //
+                // 主从两行包在同一个 Column 里：Material 的 SettingsGroup 自身
+                // 有 spacedBy(2dp)，若把展开行直接作为它的孩子，主到子会先
+                // 拿到组缝 2dp、再叠加内容里的 GroupRowGap 变成 4dp。包成一块
+                // 后组缝只落在块与前后行之间，块内由 GroupRowGap 提供唯一一道
+                // 2dp，并在退出动画里随内容折叠。
+                Column {
+                    SettingsSwitchCard(
+                        iconRes = R.drawable.ic_signal_wifi_3_bar_lock,
+                        title = stringResource(R.string.experiment_sleep_keepalive),
+                        description = stringResource(R.string.experiment_sleep_keepalive_desc),
+                        checked = sleepKeepalive,
+                        onCheckedChange = { checked ->
+                            Prefs.writeSleepKeepalive(context, Prefs.remote(), checked)
+                            // 关闭主开关时子项跟着关；主刚从关打开时也写回一次，
+                            // 清掉旧配置里残留的单开 data 键。
+                            val data = checked && sleepKeepaliveData
+                            Prefs.writeSleepKeepaliveData(context, Prefs.remote(), data)
+                            sleepKeepaliveData = data
+                            sleepKeepalive = checked
+                        },
+                        first = false,
+                        last = false
+                    )
+                    CapturedAnimatedVisibility(
+                        visible = sleepKeepalive,
+                        enter = expandVertically(
+                            expandFrom = Alignment.Top,
+                            animationSpec = motion.defaultSpatialSpec()
+                        ) + fadeIn(animationSpec = motion.defaultEffectsSpec()),
+                        exit = shrinkVertically(
+                            shrinkTowards = Alignment.Top,
+                            animationSpec = motion.defaultSpatialSpec()
+                        ) + fadeOut(animationSpec = motion.defaultEffectsSpec())
+                    ) {
+                        Column {
+                            GroupRowGap()
+                            SettingsSwitchCard(
+                                iconRes = R.drawable.ic_network_locked,
+                                title = stringResource(R.string.experiment_sleep_keepalive_data),
+                                description = stringResource(
+                                    R.string.experiment_sleep_keepalive_data_desc
+                                ),
+                                checked = sleepKeepaliveData,
+                                onCheckedChange = { checked ->
+                                    Prefs.writeSleepKeepaliveData(context, Prefs.remote(), checked)
+                                    sleepKeepaliveData = checked
+                                },
+                                first = false,
+                                last = false
+                            )
+                        }
+                    }
+                }
                 NavCard(
                     iconRes = R.drawable.ic_battery_profile,
                     title = stringResource(R.string.about_battery_aosp_usage),
@@ -1323,20 +1361,18 @@ private fun AboutBody(
                 ) {
                     Column {
                         GroupRowGap()
-                        // 档位在两个观感里不是一个控件：Miuix 照系统设置用带档位点
-                        // 的滑杆，Material 用菜单。
+                        // 阈值两观感都用无极滑杆（30–50 连续整数）：Miuix 用库的
+                        // SliderPreference，Material 用 M3E 的 state-based Slider。
                         if (LocalUiStyle.current.isMiuixBased) {
                             MiuixSliderCard(
                                 title = stringResource(R.string.experiment_wifi_weak_signal_floor),
                                 summary = stringResource(
                                     R.string.experiment_wifi_weak_signal_floor_desc
                                 ),
-                                entries = wifiFloorLabels,
-                                currentIndex = Prefs.WIFI_WEAK_SIGNAL_FLOORS
-                                    .indexOf(wifiWeakSignalFloor)
-                                    .coerceAtLeast(0),
-                                onPick = { index ->
-                                    val picked = Prefs.WIFI_WEAK_SIGNAL_FLOORS[index]
+                                value = wifiWeakSignalFloor,
+                                valueRange = wifiFloorRange,
+                                keyPoints = wifiFloorKeyPoints,
+                                onValueChangeFinished = { picked ->
                                     Prefs.writeWifiWeakSignalFloor(context, Prefs.remote(), picked)
                                     wifiWeakSignalFloor = picked
                                 },
@@ -1344,23 +1380,19 @@ private fun AboutBody(
                                 last = true
                             )
                         } else {
-                            SettingsMenuCard(
+                            MaterialSliderCard(
                                 iconRes = R.drawable.ic_tune,
                                 title = stringResource(R.string.experiment_wifi_weak_signal_floor),
                                 description = stringResource(
                                     R.string.experiment_wifi_weak_signal_floor_desc
                                 ),
-                                entries = wifiFloorLabels,
-                                currentIndex = Prefs.WIFI_WEAK_SIGNAL_FLOORS
-                                    .indexOf(wifiWeakSignalFloor)
-                                    .coerceAtLeast(0),
-                                onPick = { index ->
-                                    val picked = Prefs.WIFI_WEAK_SIGNAL_FLOORS[index]
+                                value = wifiWeakSignalFloor,
+                                valueRange = wifiFloorRange,
+                                keyPoints = wifiFloorKeyPoints,
+                                onValueChangeFinished = { picked ->
                                     Prefs.writeWifiWeakSignalFloor(context, Prefs.remote(), picked)
                                     wifiWeakSignalFloor = picked
                                 },
-                                // 选项是纯数字，菜单按数字宽度收窄。
-                                menuMinWidth = MENU_NUMERIC_MIN_WIDTH,
                                 first = false,
                                 last = true
                             )
@@ -1437,31 +1469,6 @@ private fun AboutBody(
             }
         }
 
-        item {
-            // The data section sits directly above 关于, keeping the project
-            // rows as the closing group the way the system's own settings park
-            // theirs at the foot.
-            SectionTitle(R.string.about_section_backup)
-            SettingsGroup {
-                NavCard(
-                    iconRes = R.drawable.ic_export,
-                    title = stringResource(R.string.export_allowlist),
-                    subtitle = stringResource(R.string.about_sub_export),
-                    onClick = actions.onExport,
-                    first = true,
-                    last = false
-                )
-                NavCard(
-                    iconRes = R.drawable.ic_import,
-                    title = stringResource(R.string.import_allowlist),
-                    subtitle = stringResource(R.string.about_sub_import),
-                    onClick = actions.onImport,
-                    first = false,
-                    last = true
-                )
-            }
-        }
-
         if (showProjectSection) {
             item {
                 AboutProjectSection(
@@ -1534,8 +1541,6 @@ private fun AboutScreenPreview() {
                     onViewSource = {},
                     onLicense = {},
                     onLicenses = {},
-                    onExport = {},
-                    onImport = {},
                     onCheckUpdate = {},
                     onUpdateOpen = {},
                     versionLine = "当前版本 3.7.0 (45)",

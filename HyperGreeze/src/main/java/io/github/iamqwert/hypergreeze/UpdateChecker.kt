@@ -29,7 +29,12 @@ object UpdateChecker {
      * only implement [onResult] keep compiling as functional interfaces.
      */
     interface Callback {
-        fun onResult(updateAvailable: Boolean, latestVersion: String, downloadUrl: String)
+        fun onResult(
+            updateAvailable: Boolean,
+            latestVersion: String,
+            downloadUrl: String,
+            releaseNotes: String = ""
+        )
 
         /**
          * Invoked instead of [onResult] when the request failed (network,
@@ -52,6 +57,7 @@ object UpdateChecker {
     private const val KEY_UPDATE_AVAILABLE = "update_available"
     private const val KEY_UPDATE_VERSION = "update_version"
     private const val KEY_UPDATE_URL = "update_url"
+    private const val KEY_UPDATE_NOTES = "update_notes"
     private const val KEY_LAST_AUTO_CHECK = "update_last_auto_check"
     private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
@@ -84,7 +90,8 @@ object UpdateChecker {
                 callback?.onResult(
                     isUpdateAvailable(app),
                     cachedVersion(app),
-                    cachedUrl(app)
+                    cachedUrl(app),
+                    cachedNotes(app)
                 )
                 return
             }
@@ -92,6 +99,7 @@ object UpdateChecker {
         checkScope.launch {
             var latest: String? = null
             var htmlUrl = RELEASES_PAGE
+            var notes = ""
             var ok = false
             var conn: HttpURLConnection? = null
             try {
@@ -111,6 +119,7 @@ object UpdateChecker {
                     if (tag.isNotEmpty()) {
                         latest = tag
                         ok = true
+                        notes = json.optString("body", "")
                     }
                     val page = json.optString("html_url", "")
                     if (isTrustedReleasePage(page)) {
@@ -136,6 +145,7 @@ object UpdateChecker {
                     if (isTrustedReleasePage(atom[1])) {
                         htmlUrl = atom[1]!!
                     }
+                    notes = atom.getOrNull(2) ?: ""
                 }
             }
             if (ok) {
@@ -157,11 +167,12 @@ object UpdateChecker {
             val available = compareVersions(resolved, localVersionTag(app)) > 0
             val version = resolved
             val url = htmlUrl
-            saveState(app, available, version, url)
+            val releaseNotes = notes
+            saveState(app, available, version, url, releaseNotes)
             callback?.let { cb ->
                     val result = available
                     Handler(Looper.getMainLooper())
-                        .post { cb.onResult(result, version, url) }
+                        .post { cb.onResult(result, version, url, releaseNotes) }
                 }
         }
     }
@@ -181,16 +192,29 @@ object UpdateChecker {
         return prefs(context).getString(KEY_UPDATE_URL, "") ?: ""
     }
 
+    /** Release notes, as Markdown-like text, cached with the last successful check. */
     @JvmStatic
-    fun clearBadge(context: Context) {
-        saveState(context, false, "", "")
+    fun cachedNotes(context: Context): String {
+        return prefs(context).getString(KEY_UPDATE_NOTES, "") ?: ""
     }
 
-    private fun saveState(context: Context, available: Boolean, version: String?, url: String?) {
+    @JvmStatic
+    fun clearBadge(context: Context) {
+        saveState(context, false, "", "", "")
+    }
+
+    private fun saveState(
+        context: Context,
+        available: Boolean,
+        version: String?,
+        url: String?,
+        notes: String?
+    ) {
         prefs(context).edit()
             .putBoolean(KEY_UPDATE_AVAILABLE, available)
             .putString(KEY_UPDATE_VERSION, version ?: "")
             .putString(KEY_UPDATE_URL, url ?: "")
+            .putString(KEY_UPDATE_NOTES, notes ?: "")
             .apply()
     }
 
@@ -277,9 +301,10 @@ object UpdateChecker {
 
     /**
      * Fallback latest-release lookup over the public Atom feed.
-     * Returns `{version, pageUrl}` or null when the feed is unreachable or
-     * has no entry. String parsing keeps this dependency-free; the feed layout is
-     * stable (`<id>` ends with the tag, first href is the release page).
+     * Returns `{version, pageUrl, notes}` or null when the feed is unreachable
+     * or has no entry. String parsing keeps this dependency-free; the feed
+     * layout is stable (`<id>` ends with the tag, first href is the release
+     * page, `<content>` carries the release notes as escaped HTML).
      */
     private fun fetchLatestFromAtom(userAgent: String): Array<String?>? {
         var conn: HttpURLConnection? = null
@@ -301,10 +326,10 @@ object UpdateChecker {
     }
 
     /**
-     * Pure parse of the fetched release Atom feed. Returns `{version, pageUrl}`
-     * or null when the feed has no entry. String parsing keeps this
+     * Pure parse of the fetched release Atom feed. Returns `{version, pageUrl,
+     * notes}` or null when the feed has no entry. String parsing keeps this
      * dependency-free; the feed layout is stable (`<id>` ends with the tag,
-     * first href is the release page).
+     * first href is the release page, `<content>` holds escaped HTML notes).
      *
      * Pulled out of the network path so the unit tests can pin the parsing —
      * this is hand-rolled string handling against an external feed, exactly
@@ -329,7 +354,19 @@ object UpdateChecker {
         if (!isTrustedReleasePage(page)) {
             page = RELEASES_PAGE
         }
-        return arrayOf(tag, page)
+        val notes = ReleaseNotes.fromAtomHtml(extractAtomContent(first))
+        return arrayOf(tag, page, notes)
+    }
+
+    /** Raw XML text of the first entry's `<content>` element, or empty. */
+    private fun extractAtomContent(entry: String): String {
+        val openStart = entry.indexOf("<content")
+        if (openStart < 0) return ""
+        val openEnd = entry.indexOf('>', openStart)
+        if (openEnd < 0) return ""
+        val close = entry.indexOf("</content>", openEnd + 1)
+        if (close < 0) return ""
+        return entry.substring(openEnd + 1, close)
     }
 
     /**

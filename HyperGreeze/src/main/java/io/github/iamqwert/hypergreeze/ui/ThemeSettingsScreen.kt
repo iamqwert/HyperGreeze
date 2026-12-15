@@ -28,6 +28,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -94,6 +95,7 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -1079,7 +1081,14 @@ private fun GlobalScaleCard(
                 }
                 MaterialSlider(
                     state = materialSliderState,
-                    onValueChange = { draftPercent = it },
+                    // State-based Slider only calls back when onValueChange is
+                    // non-null (it does not move SliderState.value itself), so
+                    // the draft AND the state have to be written here or the
+                    // thumb freezes in place.
+                    onValueChange = {
+                        draftPercent = it
+                        materialSliderState.value = it
+                    },
                     onValueChangeFinished = { commitPercent(materialSliderState.value) },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1091,18 +1100,38 @@ private fun GlobalScaleCard(
         val isMiuix = LocalUiStyle.current.isMiuixBased
         val miuixScaleState = rememberTextFieldState(initialText = inputText)
         val materialScaleState = rememberTextFieldState(initialText = inputText)
+        var inputError by remember { mutableStateOf(false) }
+        val minValue = minPct.toInt()
+        val maxValue = maxPct.toInt()
+        val errorText = stringResource(R.string.global_scale_invalid, minValue, maxValue)
+        // 一旦重新编辑就撤下错误提示：错误只在“确认”那一刻对当前输入成立。
+        val currentText = if (isMiuix) miuixScaleState.text else materialScaleState.text
+        LaunchedEffect(currentText) {
+            if (inputError) inputError = false
+        }
         AppDialog(
             onDismissRequest = { showDialog = false },
             title = stringResource(R.string.global_scale),
             confirmLabel = stringResource(android.R.string.ok),
             onConfirm = {
-                val raw = if (isMiuix) miuixScaleState.text.toString() else materialScaleState.text.toString()
-                val parsed = raw.toIntOrNull()?.toFloat() ?: draftPercent
-                commitPercent(parsed)
-                showDialog = false
+                val raw = if (isMiuix) {
+                    miuixScaleState.text.toString()
+                } else {
+                    materialScaleState.text.toString()
+                }
+                // 超出 80%–110% 时不再静默夹到边界，而是留在对话框里报错，
+                // 让用户看到并改正；只有合法值才提交并关闭。
+                val parsed = raw.trim().toIntOrNull()
+                if (parsed == null || parsed < minValue || parsed > maxValue) {
+                    inputError = true
+                } else {
+                    commitPercent(parsed.toFloat())
+                    showDialog = false
+                }
             },
             dismissLabel = stringResource(android.R.string.cancel),
             onDismiss = { showDialog = false },
+            dismissOnConfirm = false,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppText(
@@ -1117,7 +1146,28 @@ private fun GlobalScaleCard(
                 if (isMiuix) {
                     GlassTextField(
                         state = miuixScaleState,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (inputError) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = MiuixTheme.colorScheme.error,
+                                        shape = RoundedCornerShape(
+                                            GlassTextFieldDefaults.CornerRadius
+                                        ),
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        colors = GlassTextFieldDefaults.textFieldColors(
+                            borderColor = if (inputError) {
+                                MiuixTheme.colorScheme.error
+                            } else {
+                                MiuixTheme.colorScheme.primary
+                            },
+                        ),
                         lineLimits = TextFieldLineLimits.SingleLine,
                         inputTransformation = InputTransformation {
                             if (length > 3 || asCharSequence().any { !it.isDigit() }) {
@@ -1133,6 +1183,13 @@ private fun GlobalScaleCard(
                             )
                         },
                     )
+                    if (inputError) {
+                        MiuixText(
+                            text = errorText,
+                            color = MiuixTheme.colorScheme.error,
+                            style = MiuixTheme.textStyles.body2,
+                        )
+                    }
                 } else {
                     OutlinedTextField(
                         state = materialScaleState,
@@ -1145,6 +1202,12 @@ private fun GlobalScaleCard(
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         suffix = { Text("%") },
+                        isError = inputError,
+                        supportingText = if (inputError) {
+                            { Text(errorText) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }

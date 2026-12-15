@@ -138,16 +138,14 @@ fun ModuleStatusScreen(
     }
 
     updateOffer?.let { offer ->
-        AppDialog(
+        UpdateOfferDialog(
+            version = offer.version,
+            notes = offer.releaseNotes,
             onDismissRequest = { updateOffer = null },
-            title = stringResource(R.string.update_found_title),
-            text = stringResource(R.string.update_found, offer.version),
-            confirmLabel = stringResource(R.string.update_open),
             onConfirm = {
                 updateBadge = false
                 onUpdateOpen()
-            },
-            dismissLabel = stringResource(android.R.string.cancel)
+            }
         )
     }
 

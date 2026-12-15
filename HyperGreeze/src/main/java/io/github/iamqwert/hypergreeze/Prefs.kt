@@ -57,11 +57,12 @@ import java.util.concurrent.Executors
  * section of its own because it gates a different ROM mechanism from the
  * AOSP stopped state the shipped hop opens (the MIUI autostart AppOp), and it
  * is the one experiment that writes a user-visible setting. `sleep_keepalive` and
- * `sleep_keepalive_data` used to be one of these and are now **peers**: each
- * radio in sleep mode's cutoff follows its own key, neither gates the other, and
- * the screen shows both rows — see
- * `isSleepKeepaliveDataEnabled()` in SleepModeGate.kt for why rule 1 stopped applying
- * to that pair. A `…_charging_only` sibling
+ * `sleep_keepalive_data` were once **peers**, were merged into one switch, and
+ * are now **master and sub-switch** again: WiFi under `sleep_keepalive` is the
+ * master, mobile data under `sleep_keepalive_data` is honoured only while the
+ * master is on. The settings page shows the mobile-data row only while the WiFi
+ * switch is on and writes the data key off when the master is turned off — see
+ * `isSleepKeepaliveDataEnabled()` in SleepModeGate.kt. A `…_charging_only` sibling
  * used to live beside them and was later removed — see
  * FCM_HOOK_TECH_DOC.md §5.8 for why ("only while charging" narrowed the
  * master and could never widen it, and the premise it was justified by turned
@@ -130,14 +131,13 @@ object Prefs {
     private const val KEY_SLEEP_KEEPALIVE_PENDING_PUSH = "sleep_keepalive_pending_push"
 
     /**
-     * Remote + local: "keep mobile data up during sleep".
+     * Remote + local: "keep mobile data up during sleep" — the sub-switch of
+     * [KEY_SLEEP_KEEPALIVE].
      *
-     * A **peer** of [KEY_SLEEP_KEEPALIVE], not its sub-switch. Each of the two
-     * radios in sleep mode's cutoff follows its own key and this one is read on
-     * its own, so turning the WiFi switch off no longer silences it. With both
-     * on the pair behaves like a single "keep the whole network up" switch —
-     * both radios survive the night, at a higher cost — but either half can
-     * also be had without the other.
+     * Only honoured while the WiFi master switch is on: turning the master off
+     * writes this key off in the UI and the hook gates on the master at read
+     * time, so a leftover true (older builds, an imported backup) cannot keep
+     * the cellular radio up by itself.
      *
      * Default **off**, same reasoning as the WiFi switch — ask before
      * holding a radio open overnight.
@@ -221,12 +221,16 @@ object Prefs {
      * trying to avoid. Nothing is gained by pretending otherwise, and the
      * description on screen says so.
      *
-     * The four values step by five. The ROM's own floor is 50; around 45 is the
-     * marginal band that produced the recovery decisions in the V816 samples —
-     * one gaming window (1409 samples) reached 33 with only four samples below
-     * 35, and another (1245 samples) never went below 44 — so 30 is offered
-     * rather than proved, as the far end of a scale the middle of which is
-     * where the measurement actually sits.
+     * The slider is stepless over 30..50, one point per integer: the four-value
+     * list (45/40/35/30) it replaced was the same idea at a coarser grain. The
+     * ROM's own floor is 50, so 50 is the top of the range and needed no
+     * special case — the hook's `reported < 50 && reported >= floor` condition
+     * simply never fires there; around 45 is the marginal band that produced
+     * the recovery decisions in the V816 samples — one gaming window (1409
+     * samples) reached 33 with only four samples below 35, and another (1245
+     * samples) never went below 44 — so 30 is offered rather than proved, as
+     * the far end of a scale the middle of which is where the measurement
+     * actually sits.
      *
      * Default **45**: the narrowest rescue, so switching the master on changes
      * the least. Anything deeper is a deliberate widening, not a default.
@@ -235,8 +239,10 @@ object Prefs {
     /** UI-only: set while the mirror holds a floor change the module never saw. */
     private const val KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH =
         "wifi_weak_signal_floor_pending_push"
-    /** Offered floors, narrowest first. */
-    val WIFI_WEAK_SIGNAL_FLOORS: IntArray = intArrayOf(45, 40, 35, 30)
+    /** Lowest floor offered by the stepless slider: [KEY_WIFI_WEAK_SIGNAL_FLOOR]. */
+    const val WIFI_WEAK_SIGNAL_FLOOR_MIN = 30
+    /** Highest floor offered by the stepless slider; equal to the ROM's usable cutoff. */
+    const val WIFI_WEAK_SIGNAL_FLOOR_MAX = 50
     /** Default floor: see [KEY_WIFI_WEAK_SIGNAL_FLOOR]. */
     const val WIFI_WEAK_SIGNAL_FLOOR_DEFAULT = 45
 
@@ -603,21 +609,16 @@ object Prefs {
         }
     }
 
-    /** True when [value] is one of the offered floors. */
+    /** True when [value] is within the stepless slider's range. */
     @JvmStatic
     fun isValidWeakSignalFloor(value: Int): Boolean {
-        for (floor in WIFI_WEAK_SIGNAL_FLOORS) {
-            if (floor == value) {
-                return true
-            }
-        }
-        return false
+        return value in WIFI_WEAK_SIGNAL_FLOOR_MIN..WIFI_WEAK_SIGNAL_FLOOR_MAX
     }
 
     /**
-     * Fall back to the default rather than acting on an unknown value: a floor
-     * left over from a wider list of options would otherwise be read as a
-     * depth nobody offers any more, and the two failures look alike.
+     * Fall back to the default rather than acting on an unknown value: an
+     * out-of-range floor would otherwise be read as a depth nobody offers, and
+     * the two failures look alike.
      */
     @JvmStatic
     fun sanitizeWeakSignalFloor(value: Int): Int {

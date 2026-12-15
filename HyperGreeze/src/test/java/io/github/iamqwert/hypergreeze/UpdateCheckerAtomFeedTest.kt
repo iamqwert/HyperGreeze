@@ -38,6 +38,25 @@ class UpdateCheckerAtomFeedTest {
     }
 
     @Test
+    fun entryContentBecomesReleaseNotes() {
+        val withContent = feed.replace(
+            "</entry>",
+            """
+            <content type="html">&lt;h4&gt;Fixes&lt;/h4&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Fast start&lt;/strong&gt;: quicker launch.&lt;/li&gt;&lt;/ul&gt;</content>
+            </entry>
+            """.trimIndent()
+        )
+        val parsed = UpdateChecker.parseAtomFeed(withContent)!!
+        assertEquals("1.8.0.18", parsed[0])
+        assertEquals("#### Fixes\n\n- **Fast start**: quicker launch.", parsed[2])
+    }
+
+    @Test
+    fun entryWithoutContentHasEmptyNotes() {
+        assertEquals("", UpdateChecker.parseAtomFeed(feed)!![2])
+    }
+
+    @Test
     fun tagWithoutVPrefixIsTakenVerbatim() {
         val noV = feed.replace("/v1.8.0.18</id>", "/1.8.0.18</id>")
         assertEquals("1.8.0.18", UpdateChecker.parseAtomFeed(noV)!![0])

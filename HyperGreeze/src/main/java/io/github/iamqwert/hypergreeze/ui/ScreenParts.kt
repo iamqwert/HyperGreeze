@@ -3,12 +3,15 @@ package io.github.iamqwert.hypergreeze.ui
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -42,6 +45,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Slider as MaterialSlider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,10 +59,12 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
@@ -74,6 +81,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -92,14 +101,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import io.github.iamqwert.hypergreeze.AppLocale
 import io.github.iamqwert.hypergreeze.R
+import io.github.iamqwert.hypergreeze.ReleaseNoteLine
+import io.github.iamqwert.hypergreeze.ReleaseNotes
 import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalIsExpressive
@@ -119,6 +134,7 @@ import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.VerticalScrollBar
@@ -1504,63 +1520,216 @@ internal fun MiuixSwitchSlice(
 
 /**
  * A **numeric** choice under the Miuix look, as the library draws one: the
- * values live on a slider in the row's bottom action, not in a popup menu.
+ * value lives on a stepless slider in the row's bottom action, not in a popup
+ * menu.
  *
- * The Material look answers the same row with [SettingsMenuCard] — a menu of
- * entries — and that is right for it: M3 has no stepped slider in a settings
- * row, and a menu keeps the row one line tall. Under Miuix the menu is the odd
- * one out. The system's own settings put an ordinal (brightness, font size,
- * a signal threshold) on a `SliderPreferences` track, because a menu hides
- * every alternative until it is opened while a slider shows where the current
- * value sits in the range — which is the whole reason the user opened the
- * page. It also stops a four-entry value from looking like a navigation.
+ * Both looks now use a slider for the weak-signal floor: the library's own
+ * `SliderPreference` here, and [MaterialSliderCard] under M3E. The system's
+ * settings put an ordinal (brightness, font size, a signal threshold) on a
+ * `SliderPreferences` track, because a menu hides every alternative until it
+ * is opened while a slider shows where the current value sits in the range.
  *
  * The write is deferred to `onValueChangeFinished` on purpose: a drag produces
- * a new index every few pixels, and every one of them would broadcast to the
+ * a new value every few pixels, and every one of them would broadcast to the
  * PowerKeeper hook. The track and the value text follow the finger; the system
- * setting moves once, when the finger lifts.
+ * setting moves once, when the finger lifts. `steps = 0` keeps the scale
+ * continuous — any integer in [valueRange] is reachable — while [keyPoints]
+ * draws the standard marks on the track and gives a light magnet
+ * (`magnetThreshold = 0.01f`, the same as the global-scale slider) at those
+ * marks without making the values between them unreachable.
  *
- * @param entries the labels, in value order — index is the slider's value.
- * @param currentIndex the selected entry; coerced into range.
- * @param onPick called with the index the user settled on, only when it moved.
+ * @param value the current value; coerced into [valueRange].
+ * @param valueRange inclusive range of the slider.
+ * @param onValueChangeFinished called with the integer the user settled on,
+ *   only when it moved.
+ * @param keyPoints mark positions (in value units) drawn on the track; optional.
  */
 @Composable
 fun MiuixSliderCard(
     title: String,
-    entries: List<String>,
-    currentIndex: Int,
-    onPick: (Int) -> Unit,
+    value: Int,
+    valueRange: IntRange,
+    onValueChangeFinished: (Int) -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
+    keyPoints: List<Int> = emptyList(),
     first: Boolean = true,
     last: Boolean = true
 ) {
-    if (entries.size < 2) return
-    val lastIndex = entries.lastIndex
-    val index = currentIndex.coerceIn(0, lastIndex)
-    // Keyed on the settled index, not on every frame of the drag: an outside
+    val floor = valueRange.first
+    val ceil = valueRange.last.coerceAtLeast(floor)
+    if (ceil <= floor) return
+    val coerced = value.coerceIn(floor, ceil)
+    val keyPointValues = remember(keyPoints) { keyPoints.map { it.toFloat() } }
+    // Keyed on the settled value, not on every frame of the drag: an outside
     // change (a restored pref, a re-read) re-seats the thumb, a drag does not.
-    var draft by remember(entries, index) { mutableFloatStateOf(index.toFloat()) }
-    val settled = draft.roundToInt().coerceIn(0, lastIndex)
+    var draft by remember(valueRange, coerced) { mutableFloatStateOf(coerced.toFloat()) }
+    val settled = draft.roundToInt().coerceIn(floor, ceil)
     MiuixCardSurface(shape = connectedGroupShape(first, last), modifier = modifier) {
         SliderPreference(
             value = draft,
             onValueChange = { draft = it },
             onValueChangeFinished = {
                 draft = settled.toFloat()
-                if (settled != index) onPick(settled)
+                if (settled != coerced) onValueChangeFinished(settled)
             },
             title = title,
             summary = summary,
-            valueText = entries[settled],
-            valueRange = 0f..lastIndex.toFloat(),
-            // The library's own reading: N positions need N-2 intermediate
-            // stops, so a four-entry list lands on 0 / 1 / 2 / 3 exactly.
-            steps = (entries.size - 2).coerceAtLeast(0),
-            // The stops are the point of the track: without the dots the thumb
-            // reads as continuous and the values it can land on are invisible.
-            showKeyPoints = true
+            valueText = settled.toString(),
+            valueRange = floor.toFloat()..ceil.toFloat(),
+            // 0 steps keeps the scale continuous; the marks come from keyPoints.
+            steps = 0,
+            showKeyPoints = keyPointValues.isNotEmpty(),
+            keyPoints = keyPointValues.takeIf { it.isNotEmpty() },
+            magnetThreshold = 0.01f,
+            hapticEffect = MiuixSliderDefaults.SliderHapticEffect.Step
         )
+    }
+}
+
+/**
+ * The Material-side twin of [MiuixSliderCard]: a stepless numeric slider under
+ * the M3E look, not a value menu.
+ *
+ * M3E's `Slider` (material3 1.6) is state-based — the thumb follows
+ * [SliderState] — so the settled value lives in [rememberSliderState] and an
+ * outside change (a restored pref, a re-read) re-seats it through
+ * [LaunchedEffect]. `steps = 0` keeps the scale continuous over the same
+ * inclusive integer range as the Miuix twin. M3E ties visible ticks to `steps`,
+ * which would quantize the drag, so [keyPoints] are drawn by the track itself
+ * as stop indicators at those positions; the value between them stays free.
+ * The write is still deferred to `onValueChangeFinished`, so dragging
+ * broadcasts once, when the finger lifts.
+ *
+ * @param value the current value; coerced into [valueRange].
+ * @param valueRange inclusive range of the slider.
+ * @param onValueChangeFinished called with the integer the user settled on,
+ *   only when it moved.
+ * @param keyPoints mark positions (in value units) drawn on the track; optional.
+ */
+@Composable
+fun MaterialSliderCard(
+    iconRes: Int,
+    title: String,
+    description: String,
+    value: Int,
+    valueRange: IntRange,
+    onValueChangeFinished: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    keyPoints: List<Int> = emptyList(),
+    first: Boolean = true,
+    last: Boolean = true
+) {
+    val floor = valueRange.first
+    val ceil = valueRange.last.coerceAtLeast(floor)
+    if (ceil <= floor) return
+    val coerced = value.coerceIn(floor, ceil)
+    val sliderState = rememberSliderState(
+        value = coerced.toFloat(),
+        steps = 0,
+        trackRange = floor.toFloat()..ceil.toFloat(),
+    )
+    LaunchedEffect(coerced) {
+        sliderState.value = coerced.toFloat()
+    }
+    val keyFractions = remember(keyPoints, floor, ceil) {
+        val span = (ceil - floor).toFloat()
+        keyPoints.filter { it in floor..ceil }.map { (it - floor) / span }
+    }
+    val sliderColors = SliderDefaults.colors()
+    val settled = sliderState.value.roundToInt().coerceIn(floor, ceil)
+    val shape = connectedGroupShape(first, last)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = LocalAppSurfaces.current.card,
+        shape = shape,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RowIcon(painter = painterResource(iconRes))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (description.isNotEmpty()) {
+                        Text(
+                            // Two-line item: title 24 + summary 20 + 14/14 is
+                            // the 72dp token, so no gap between the lines.
+                            text = description,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = pageSecondaryStyle(),
+                        )
+                    }
+                }
+                Text(
+                    text = settled.toString(),
+                    modifier = Modifier.padding(start = 12.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            MaterialSlider(
+                state = sliderState,
+                // The state-based Slider does NOT write the state by itself:
+                // when onValueChange is non-null, SliderState.dispatchRawDeltaInternal
+                // only calls it and leaves `value` untouched, so an empty lambda
+                // freezes the thumb (it cannot be dragged). This callback is the
+                // single place the state moves during a drag.
+                onValueChange = { sliderState.value = it },
+                onValueChangeFinished = {
+                    val picked = sliderState.value.roundToInt().coerceIn(floor, ceil)
+                    // Settle on the integer that is shown and written.
+                    sliderState.value = picked.toFloat()
+                    if (picked != coerced) onValueChangeFinished(picked)
+                },
+                colors = sliderColors,
+                // SliderDefaults.Track only draws ticks for a non-zero `steps`,
+                // and steps would snap the drag. Draw the same stop indicators
+                // ourselves after the track content: rounded track ends leave
+                // the inset `corner .. width - corner` as the usable span.
+                track = { state ->
+                    SliderDefaults.Track(
+                        sliderState = state,
+                        colors = sliderColors,
+                        modifier = if (keyFractions.isEmpty()) {
+                            Modifier
+                        } else {
+                            Modifier.drawWithContent {
+                                drawContent()
+                                val corner = size.height / 2f
+                                val start = corner
+                                val end = size.width - corner
+                                val activeFraction = state.coercedValueAsFraction
+                                keyFractions.forEach { fraction ->
+                                    drawCircle(
+                                        color = if (fraction <= activeFraction) {
+                                            sliderColors.activeTickColor
+                                        } else {
+                                            sliderColors.inactiveTickColor
+                                        },
+                                        radius = SliderDefaults.TickSize.toPx() / 2f,
+                                        center = Offset(
+                                            x = start + (end - start) * fraction,
+                                            y = size.height / 2f
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            )
+        }
     }
 }
 
@@ -1992,6 +2161,13 @@ fun AppDialog(
     // end. The Miuix branch ignores it — Miuix dialogs
     // that need an extra action lay their own foot row (MiuixLicenseDialog).
     neutralButton: (@Composable () -> Unit)? = null,
+    /**
+     * False keeps the dialog open after [onConfirm] — the caller validates the
+     * input and closes the dialog itself on success. Defaults to true, the
+     * contract every other caller relies on (confirm dismisses). Sits before
+     * [content] so the trailing content lambda keeps binding to it.
+     */
+    dismissOnConfirm: Boolean = true,
     content: (@Composable () -> Unit)? = null
 ) {
     if (LocalUiStyle.current.isMiuixBased) {
@@ -2037,7 +2213,7 @@ fun AppDialog(
                         GlassDialogButton(
                             onClick = {
                                 onConfirm()
-                                onDismissRequest()
+                                if (dismissOnConfirm) onDismissRequest()
                             },
                             modifier = Modifier.weight(1f),
                             role = GlassDialogButtonRole.Primary,
@@ -2093,7 +2269,7 @@ fun AppDialog(
                     TextButton(
                         onClick = {
                             onConfirm()
-                            onDismissRequest()
+                            if (dismissOnConfirm) onDismissRequest()
                         },
                         shapes = ButtonDefaults.shapes(),
                     ) { Text(confirmLabel) }
@@ -2112,4 +2288,174 @@ fun AppDialog(
             }
         }
     )
+}
+
+/**
+ * The「发现新版本」dialog shared by the module tab and the settings page.
+ *
+ * Keeps the version line up top and shows the release notes beneath it in a
+ * capped scroll area. The notes are filtered to the app's display language and
+ * rendered with the current look's own typography through [pageProseStyle] /
+ * [AppAnnotatedText], so Miuix and Material each keep their dialog's reading
+ * style. A release with no notes falls back to the version line plus a pointer
+ * to the release page instead of an empty dialog body.
+ */
+@Composable
+fun UpdateOfferDialog(
+    version: String,
+    notes: String,
+    onDismissRequest: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val context = LocalContext.current
+    val chinese = AppLocale.current(context) == AppLocale.INDEX_CHINESE
+    val section = remember(notes, chinese) { ReleaseNotes.forLanguage(notes, chinese) }
+    val lines = remember(section) { ReleaseNotes.parseLines(section) }
+    val isMiuix = LocalUiStyle.current.isMiuixBased
+    val proseColor = if (isMiuix) {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val headingColor = if (isMiuix) {
+        MiuixTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    AppDialog(
+        onDismissRequest = onDismissRequest,
+        title = stringResource(R.string.update_found_title),
+        confirmLabel = stringResource(R.string.update_open),
+        onConfirm = onConfirm,
+        dismissLabel = stringResource(android.R.string.cancel),
+        content = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                AppText(
+                    text = stringResource(R.string.update_found, version),
+                    color = proseColor,
+                    style = pageProseStyle(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (lines.isEmpty()) {
+                    AppText(
+                        text = stringResource(R.string.update_notes_unavailable),
+                        color = proseColor,
+                        style = pageProseStyle(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        lines.forEachIndexed { index, line ->
+                            when (line) {
+                                is ReleaseNoteLine.Section -> {
+                                    AppText(
+                                        text = line.text,
+                                        color = headingColor,
+                                        style = pageProseStyle().copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        modifier = Modifier.padding(
+                                            top = if (index == 0) 0.dp else 12.dp,
+                                            bottom = 4.dp
+                                        )
+                                    )
+                                }
+
+                                is ReleaseNoteLine.Bullet -> {
+                                    Row(modifier = Modifier.padding(vertical = 3.dp)) {
+                                        AppText(
+                                            text = "•",
+                                            color = proseColor,
+                                            style = pageProseStyle(),
+                                            modifier = Modifier.padding(end = 8.dp)
+                                        )
+                                        AppAnnotatedText(
+                                            text = releaseNoteInline(line.text),
+                                            color = proseColor,
+                                            style = pageProseStyle(),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+
+                                is ReleaseNoteLine.Paragraph -> {
+                                    AppAnnotatedText(
+                                        text = releaseNoteInline(line.text),
+                                        color = proseColor,
+                                        style = pageProseStyle(),
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    )
+}
+
+/** Text primitive for an already-styled [AnnotatedString], in either look. */
+@Composable
+private fun AppAnnotatedText(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    style: TextStyle = TextStyle.Default
+) {
+    if (LocalUiStyle.current.isMiuixBased) {
+        MiuixText(
+            text = text,
+            modifier = modifier,
+            color = color,
+            style = style
+        )
+    } else {
+        Text(
+            text = text,
+            modifier = modifier,
+            color = color,
+            style = style
+        )
+    }
+}
+
+/**
+ * Inline formatting for one release-notes line: `**bold**` becomes a bold
+ * span, backticks around code are dropped, and everything else prints as-is.
+ */
+private fun releaseNoteInline(text: String): AnnotatedString = buildAnnotatedString {
+    var bold = false
+    val chunk = StringBuilder()
+    fun flush() {
+        if (chunk.isEmpty()) return
+        if (bold) pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold))
+        append(chunk.toString())
+        if (bold) pop()
+        chunk.setLength(0)
+    }
+    var i = 0
+    while (i < text.length) {
+        if (text.startsWith("**", i)) {
+            flush()
+            bold = !bold
+            i += 2
+            continue
+        }
+        if (text[i] == '`') {
+            i++
+            continue
+        }
+        chunk.append(text[i])
+        i++
+    }
+    flush()
 }

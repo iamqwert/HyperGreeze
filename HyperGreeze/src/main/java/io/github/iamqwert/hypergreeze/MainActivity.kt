@@ -302,9 +302,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The settings tab's feedback line and its Activity-bound capabilities —
-     * the SAF contracts, the update check, the release opening — in one
-     * [AboutDelegate]. Created in [onCreate]: the SAF contracts must register
-     * before the window is STARTED.
+     * the update check, the release opening — in one [AboutDelegate]. Created
+     * in [onCreate] so it exists before the window is STARTED.
      */
     private val settingsSnackbarHostState = SnackbarHostState()
     private lateinit var aboutDelegate: AboutDelegate
@@ -399,8 +398,8 @@ class MainActivity : ComponentActivity() {
         }
         homeTab = savedTab ?: retainedTab ?: configuredStartTab
 
-        // The settings tab's Activity-bound half (SAF contracts, update check,
-        // links). Must exist before the window is STARTED.
+        // The settings tab's Activity-bound half (update check, links). Must
+        // exist before the window is STARTED.
         aboutDelegate = AboutDelegate(this, ::showSettingsMessage)
         try {
             val info = packageManager.getPackageInfo(packageName, 0)
@@ -837,8 +836,6 @@ class MainActivity : ComponentActivity() {
         onLicense = { aboutDelegate.openLink(AboutDelegate.GPL3_URL) },
         onLicenses = { pages.push(Route.Licenses) },
         onThemeSettings = { pages.push(Route.ThemeSettings) },
-        onExport = aboutDelegate::exportConfig,
-        onImport = aboutDelegate::importConfig,
         onCheckUpdate = aboutDelegate::checkForUpdates,
         onUpdateOpen = aboutDelegate::openPendingUpdate,
         versionLine = settingsVersionLine,
@@ -852,7 +849,7 @@ class MainActivity : ComponentActivity() {
     /**
      * [Route.About]: the page the home's「关于」row opens, which is [AboutScreen]
      * cut down to the hero and the project rows — the appearance rows and the
-     * backup / update rows only exist on the settings tab itself.
+     * update rows only exist on the settings tab itself.
      *
      * Its feedback line is the settings tab's, not one of its own: the messages
      * this page can raise come from [aboutDelegate], which writes to that state,
@@ -867,8 +864,6 @@ class MainActivity : ComponentActivity() {
                 onHelp = { UiUtils.openUrl(this, AboutDelegate.helpUrl(this)) },
                 onLicense = { aboutDelegate.openLink(AboutDelegate.GPL3_URL) },
                 onLicenses = { pages.push(Route.Licenses) },
-                onExport = {},
-                onImport = {},
                 onCheckUpdate = {},
                 onUpdateOpen = {},
                 versionLine = settingsVersionLine,
@@ -906,10 +901,10 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The settings tab's feedback line — the [AboutDelegate] for the home
-     * lands its SAF/export and update messages here, drawn by the tab's own
-     * host. Under Miuix this delegate is never driven (the settings page lives
-     * in AboutActivity there), but the style can flip while a SAF result is in
-     * flight, so the toast branch stands anyway.
+     * lands its link-error messages here, drawn by the tab's own host. Under
+     * Miuix this delegate is never driven (the settings page lives in
+     * AboutActivity there), but the style can flip while an Activity result is
+     * in flight, so the toast branch stands anyway.
      */
     private fun showSettingsMessage(text: String) {
         if (miuixFeedbackNow) {
@@ -1067,7 +1062,8 @@ class MainActivity : ComponentActivity() {
             override fun onResult(
                 updateAvailable: Boolean,
                 latestVersion: String,
-                downloadUrl: String
+                downloadUrl: String,
+                releaseNotes: String
             ) {
                 if (updateAvailable) {
                     runOnUiThreadSafe {

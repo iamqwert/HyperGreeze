@@ -427,15 +427,13 @@ internal object SleepModeGate {
      * this module has no opinion about it either way — it runs because the
      * block runs, not because we chose it.
      *
-     * Policy — each radio follows its own switch: WiFi under
-     * `Prefs.KEY_SLEEP_KEEPALIVE`, mobile data under
-     * `Prefs.KEY_SLEEP_KEEPALIVE_DATA`. Both keys are read lazily at each cutoff
-     * call, so a flip lands on the next sleep entry without a reboot, and
-     * neither key gates the other — a night that keeps exactly one radio up is
-     * a configuration the user can ask for, which is why the settings page
-     * draws the two switches as peers rather than as a master and a sub. Who
-     * may actually use the restored network is still decided by Doze's per-uid
-     * chain, which this hook leaves alone.
+     * Policy — WiFi follows the master key `Prefs.KEY_SLEEP_KEEPALIVE`; mobile
+     * data follows `Prefs.KEY_SLEEP_KEEPALIVE_DATA` **only while the master is
+     * on** (the settings page shows the data row only under the WiFi switch and
+     * writes it off when the master is turned off). Both keys are read lazily
+     * at each cutoff call, so a flip lands on the next sleep entry without a
+     * reboot. Who may actually use the restored network is still decided by
+     * Doze's per-uid chain, which this hook leaves alone.
      *
      * Two limits are stated here rather than left to be discovered:
      *  - If **either** cutoff method cannot be hooked, this switch does not arm
@@ -531,24 +529,22 @@ internal object SleepModeGate {
                 return@intercept chain.proceed()
             }
             // One line per sleep entry either way, so the night's log states
-            // which policy ran instead of leaving it to be inferred. This used
-            // to name two reasons — the WiFi switch off, or this one — because
-            // the data switch was gated by the WiFi one; the two are peers now,
-            // so there is exactly one way this hook declines.
+            // which policy ran instead of leaving it to be inferred. The reason
+            // is either switch off: the master (WiFi) off also turns the data
+            // sub-switch off.
             if (!isSleepKeepaliveDataEnabled(module)) {
                 module.logGated(
                     Log.INFO, HookerSupport.TAG,
                     "sleep-mode: mobile data left to the ROM policy " +
-                        "(keepalive data switch off)"
+                        "(mobile-data switch off, or Wi-Fi master switch off)"
                 )
                 return@intercept chain.proceed()
             }
-            // No pairing rule with the WiFi hook: each radio follows its own
-            // switch, and a night where only one of them is kept up is a
-            // configuration the user can ask for.
+            // The data switch is a sub-switch: it only counts while the WiFi
+            // master is on, which [isSleepKeepaliveDataEnabled] already checked.
             module.logGated(
                 Log.INFO, HookerSupport.TAG,
-                "sleep-mode: kept mobile data on (keepalive data switch is on)"
+                "sleep-mode: kept mobile data on (Wi-Fi master and data sub-switch on)"
             )
             null
         }
@@ -560,9 +556,9 @@ internal object SleepModeGate {
         module.logGated(
             Log.INFO, HookerSupport.TAG,
             "Sleep-mode network keepalive hooked: idle until an experiment " +
-                "switch is on, then each radio stays up under its own switch " +
-                "(WiFi / mobile data); the ROM runs its full cutoff path so " +
-                "SleepState still records what to restore."
+                "switch is on, then WiFi stays up under its master switch and " +
+                "mobile data follows its sub-switch; the ROM runs its full " +
+                "cutoff path so SleepState still records what to restore."
         )
     }
 
@@ -589,14 +585,19 @@ internal object SleepModeGate {
 
     internal fun refreshSwitches(prefs: android.content.SharedPreferences) {
         sleepKeepaliveEnabled = prefs.getBoolean(Prefs.KEY_SLEEP_KEEPALIVE, false)
-        sleepKeepaliveDataEnabled = prefs.getBoolean(Prefs.KEY_SLEEP_KEEPALIVE_DATA, false)
+        // The mobile-data row only exists under the Wi-Fi master switch, so its
+        // key is honoured only while the master is on — a leftover
+        // sleep_keepalive_data=true with the master off (older builds, an
+        // imported backup) must not keep the cellular radio up by itself.
+        sleepKeepaliveDataEnabled = sleepKeepaliveEnabled &&
+            prefs.getBoolean(Prefs.KEY_SLEEP_KEEPALIVE_DATA, false)
         sleepSwitchesLoaded = true
     }
 
     /**
-     * Keepalive switch, served from the in-memory snapshot maintained by
-     * [RemotePrefsObserver] (fail-closed default off), with a lazy fallback
-     * only if the observer has not attached yet.
+     * WiFi keepalive master switch, served from the in-memory snapshot
+     * maintained by [RemotePrefsObserver] (fail-closed default off), with a
+     * lazy fallback only if the observer has not attached yet.
      */
     private fun isSleepKeepaliveEnabled(module: XposedInterface): Boolean {
         if (sleepSwitchesLoaded) {
@@ -613,8 +614,10 @@ internal object SleepModeGate {
     }
 
     /**
-     * Mobile-data switch, peer of [isSleepKeepaliveEnabled], served from the
+     * Mobile-data sub-switch of [isSleepKeepaliveEnabled], served from the
      * same [RemotePrefsObserver]-maintained snapshot (fail-closed default off).
+     * [refreshSwitches] already folds the WiFi master into the snapshot, so a
+     * leftover data key cannot answer true while the master is off.
      */
     private fun isSleepKeepaliveDataEnabled(module: XposedInterface): Boolean {
         if (sleepSwitchesLoaded) {
