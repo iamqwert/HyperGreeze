@@ -106,7 +106,7 @@ flowchart TD
 
 ## 3. AOSP 与 HyperOS 门控对照（OTA 复查基线）
 
-本表对照 `services.jar` / `miui-services.jar` 与 GMS 26.41.62 实证，用于 ROM OTA 后按门复查：
+本表对照 `services.jar` / `miui-services.jar` 与 GMS 26.50.31 实证（26.41.62 时期结论已于 2026-12-16 在 26.50.31 复核），用于 ROM OTA 后按门复查：
 
 | 机制（High / Normal） | 本 ROM 实门 | 模块干预 | 边界结论 |
 | --- | --- | --- | --- |
@@ -160,16 +160,16 @@ flowchart TD
 | S8 | OS3/OS4 | `com.miui.server.greeze.power.ListAppsManager` | 构造器；字段 `mUseDataWhiteList` / `USE_DATA_WHITE_LIST` | 构造后置/集合修改 | 构造后将 GMS 加入 use-data 白名单，获得 `preCheckSystemApp` 的 `whiteapp` 豁免 | 字段缺失 ERROR；不再剪除 `SYSTEM_BLACK_LIST`（该表为充电免冻理由） |
 | S9 | OS3/OS4 | `BroadcastQueueModernStubImpl` | `checkApplicationAutoStart(BroadcastQueue, BroadcastRecord, ResolveInfo)` | 替换返回值 | `caller=GMS`（支持 `callingUid` 兜底）+ c2dm + 目标允许（支持 `activityInfo` 兜底）→ 入口返 `true` | 异常 ERROR + `proceed`；仅放行 GMS→c2dm |
 | S10 | OS3/OS4 | `GreezeManagerService` | `isRestrictReceiver(Intent, int, String, int, String)`、`isUidFrozen(int)`、`thawUidAsync(int, int, String)`、`tryDelayFreeze(int, long, boolean)`、`isJobRestrict(int)` | 替换返回值 + 显式调用 | c2dm 命中：记 10s 唤醒窗，先 `tryDelayFreeze(uid, 10000L, true)`，仅 `isUidFrozen` 为 true 时 `thawUidAsync`，再返 `false`；`isJobRestrict` 仅在 ROM 判 true 且 uid 处于 10s 窗内改答 `false` | 缺失 INFO/ERROR；`tryDelayFreeze` 内部取 `max` 不截断更长宽限；刻意不短接 `checkReceiverIfRestricted` |
-| S12 | OS3/OS4 | `AurogonImmobulusMode` | `isNoRestrictApp(String)`、`isNoRestrictFreezeable(String, int)`、`triggerQuickFreeze(int, int)` | 替换返回值 | GMS → `true` / `false` / skip，作为冻结主链安全网 | 缺失 INFO 或跨代 DEBUG（`isNoRestrictFreezeable` 为 OS4 新增） |
+| S12 | OS4 | `AurogonImmobulusMode` | `isNoRestrictApp(String)`、`isNoRestrictFreezeable(String, int)`、`triggerQuickFreeze(int, int)` | 替换返回值 | GMS → `true` / `false` / skip，作为冻结主链安全网 | 缺失 INFO 或跨代 DEBUG；`isNoRestrictFreezeable` 为 OS4 新增（OS3 16OS3.1.260917 构建无此方法；`isNoRestrictApp`/`triggerQuickFreeze` 仍跨代存在） |
 | S13 | OS3/OS4 | `PolicyMaker` | `isAllowFreeze(int)` | 替换返回值 | GMS uid → `0`（`CANNOT_FREEZE`） | 缺失 INFO；注意返回类型为 `int` 而非 `boolean` |
 | S14 | OS3/OS4 | `ProcessPolicy` | `getWhiteList(int)` | 方法后置/返回值 | `flags` bit0 命中且结果缺 GMS 时追加 GMS | 异常 ERROR；OS4 静态种子已含 GMS，保留作 OS3 兜底；已配 `deoptimize` |
 | S15 | OS3/OS4 | `AwareResourceControl` | 构造器；字段 `mNoNetworkBlackUids` | 构造后置/集合修改 | 构造后按包名从 `List<String>` 移除 GMS，防止列入无网黑名单 | 字段异常 ERROR；不匹配打 INFO |
 | S16 | OS3/OS4 | `MiuiNetworkPolicyManagerService` | `setSleepModeWhitelistUidRules()`、`enableSleepModeChain(boolean)`；字段 `mSleepModeWhitelistUids` | 方法前/后置 + sentinel | 旧代睡眠链注入 GMS 白名单；仅当本次开机观测到 `enableSleepModeChain(true)` 且 GMS 未入白名单时，退出才触发 P4 重连 | 缺失跨代 DEBUG；OS4/V816 睡眠断网在 PowerKeeper，本链作哨兵与 OS3 保护 |
 | S17 | OS3/OS4 | `ActivityManagerService` | `broadcastIntentWithFeature`（多签名）/ `broadcastIntent` | 方法后置/字段修改 | GMS + c2dm + 目标允许：仅补 `FLAG_INCLUDE_STOPPED_PACKAGES` | 缺失 ERROR；不再覆盖写 2s temp allowlist（见 §3） |
-| S19 | OS3/OS4 | `GreezeManagerService` | `udpPackageRestrict(int, boolean)` | 替换返回值 | GMS uid 且 `allow=true` → 跳过（`null`），防止冻结路径挂载 UDP 过滤 | 缺失 INFO；仅跳过 `true` 避免卡死解除路径 |
+| S19 | OS4 | `GreezeManagerService` | `udpPackageRestrict(int, boolean)` | 替换返回值 | GMS uid 且 `allow=true` → 跳过（`null`），防止冻结路径挂载 UDP 过滤 | 缺失 INFO；仅跳过 `true` 避免卡死解除路径；OS3 16OS3.1.260917 构建缺失（旧 OS3 文件来自小米 17 Pro Max 另一构建），缺失时跳过 |
 | S20 | OS3/OS4 | `ProcessManagerService` | `isForceStopEnable(ProcessRecord, int)` | 方法后置/替换 | ROM 判 `true` + 白名单 + FCM 客户端 + `policy ≠ 13` → `false`（降级为普通杀） | 异常 ERROR；下沉至 `ProcessManagerService` 同时覆盖常规清理与内存压力清理；已配 `deoptimize` |
 | S21 | OS3/OS4 | `AlarmManagerServiceStubImpl` / `AlarmManagerServiceStub` | `checkAlarmIsAllowedSend(Context, Alarm)`、`alignAlarmLocked(Alarm)`、`adjustAlarmLocked(Alarm)`、`isExemptFromSsru(Alarm)` | 方法前/后置替换 | GMS/GSF uid：投递与 SSRU 判 `false` 时改答 `true`；`align` 入口返 `false`；`adjust` 清零 `POWER_PENDING_POLICY_INDEX`（`setPolicyElapsed`）并透传真实变更结果以触发重调度，同时 `deoptimize` 私有调用者 `proxyAlarm`/`-$$Nest$madjustAlarmLocked` | 缺失 INFO / 跨代 DEBUG；✅ OS3/OS4 签名一致，国行 `ADJUST_WHITE_LIST` 不含 GMS；`setPolicyElapsed` 不可用时安全回退返 `false` |
-| S22 | OS4（OS3 待验证） | `AmlMiuiThirdPartScorer` | `notifyScoreAndIsUsable()`；字段 `mLegacyIntScore` | 方法前后置/字段 | 弱 WiFi 开关开且 `50 > score ≥ floor`：临时置 `51`，调用后还原 | 解析失败跨代 DEBUG；位于 `miui-wifi-service.jar`，异步重试解析 |
+| S22 | OS4 | `AmlMiuiThirdPartScorer` | `notifyScoreAndIsUsable()`；字段 `mLegacyIntScore` | 方法前后置/字段 | 弱 WiFi 开关开且 `50 > score ≥ floor`：临时置 `51`，调用后还原 | 解析失败跨代 DEBUG；位于 `miui-wifi-service.jar`，异步重试解析；OS3 16OS3.1.260917 构建无此方法 |
 | S30 | OS3/OS4 | `GreezeManagerService` | `isAllowWakeUpList(int)` | 替换返回值 | GMS uid → `true`，防止缓存/冻结态 partial wakelock 被禁 | 缺失 INFO；每次 app partial wakelock 均会查询 |
 | S32 | OS3/OS4 | `com.android.server.power.PowerManagerServiceImpl` | `isWakelockDisabledByPolicy(WakeLock)`、`setUidPartialWakeLockDisabledState(int, String, boolean)`、`setUidPartialWakeLockDisabledState(int, String, boolean, String)` | 方法后置/前置替换 | `isWakelockDisabledByPolicy` 先 `proceed()`，仅 ROM 判 `true` 且 `PARTIAL_WAKE_LOCK` 全部 `getRealOwners` 均为 GMS 时改答 `false`；`setUidPartialWakeLockDisabledState` 仅忽略 GMS 的 `disabled=true` 请求（不翻转为 `false`） | 缺失 INFO；OS4 `PowerKeeperPolicy#isWakelockDisabledByPolicy` 仅由前者调用故不重复挂钩 |
 
@@ -263,10 +263,10 @@ adb shell am broadcast -a io.github.iamqwert.hypergreeze.ALLOWLIST_CHANGED  # �
 
 ### 5.3 GcmService Dump 判读指南
 
-基于 GMS 26.41.62 字节码（全表见本地参考文档 `FCM_DIAGNOSTICS_FORMATS.md`）与真机实证：
+基于 GMS 26.50.31 字节码（close code 表与 26.41.62 逐行一致；全表见本地参考文档 `FCM_DIAGNOSTICS_FORMATS.md`）与真机实证：
 
 1. **`Close err:N` 必须结合前后行与重连代价分级**：
-   | code | 官方名（`Ljjap;->a(I)`） | 共现特征 | 实测重连空窗 | 归因 |
+   | code | 官方名（`Ljxoc;->a(I)`，26.50.31） | 共现特征 | 实测重连空窗 | 归因 |
    | --- | --- | --- | --- | --- |
    | `27` | `ERR_CLOSE_BY_NEW_CONNECTION` | `Active network switched` + `Starting parallel McsConnection` | 0.4 – 1.7 s（均 0.88 s） | 默认网络切换，并行建连优雅替换 |
    | `20` / `25` | `ERR_IO_FIN` / `ERR_CONNECTION_REFUSED_REMOTELY` | **成对出现且 `time:S` 相同**，伴 `Active network went away` | 0.9 – 22 s（均 7 – 9 s） | 旧网络失效（同一事件的读/写两侧，统计故障不可重复计数） |

@@ -200,8 +200,8 @@
     {
       "id": "S12",
       "host": "system_server",
-      "generation": "OS3/OS4",
-      "os3": true,
+      "generation": "OS4",
+      "os3": false,
       "os4": true,
       "methods": [
         "isNoRestrictApp",
@@ -243,8 +243,8 @@
     {
       "id": "S19",
       "host": "system_server",
-      "generation": "OS3/OS4",
-      "os3": true,
+      "generation": "OS4",
+      "os3": false,
       "os4": true,
       "methods": [
         "udpPackageRestrict"
@@ -276,8 +276,8 @@
     {
       "id": "S22",
       "host": "system_server",
-      "generation": "OS4（OS3 待验证）",
-      "os3": true,
+      "generation": "OS4",
+      "os3": false,
       "os4": true,
       "methods": [
         "notifyScoreAndIsUsable"

@@ -92,8 +92,8 @@ data class CloseDetail(val code: Int, val ageSeconds: Int)
 
 /**
  * GMS's own close-code → name table, extracted from the binary that displays
- * it (`Ljjap;->a(I)`, the "Last close code:" line of FCM Diagnostics' advanced
- * view) — GMS 26.41.62. These are the official semantics; observation only
+ * it (`Ljxoc;->a(I)`, the "Last close code:" line of FCM Diagnostics' advanced
+ * view) — GMS 26.50.31 (table identical to 26.41.62's `Ljjap`). These are the official semantics; observation only
  * adds context around them. See FCM_DIAGNOSTICS_FORMATS.md §7.
  */
 object CloseCodes {
@@ -1035,7 +1035,7 @@ object GcmDumpParser {
             else -> null
         } ?: return null
         val previous = networkRefOf(raw) ?: return null
-        // GMS printed this line, so something DID change: its `Lcogi;->n`
+        // GMS printed this line, so something DID change: its `Lctrf;->n` (`Lcogi;->n` in 26.41.62)
         // prints the handover only when the two networks are not `equals`,
         // and `Lcoew;->equals` compares the netId carrier, the transport
         // type and four state flags — the `DISCONNECTED` one among them.
