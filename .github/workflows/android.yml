@@ -188,7 +188,7 @@ jobs:
           echo "$perms" | grep -q "android.permission.INTERNET"
           unexpected=$(echo "$perms" | grep "uses-permission:" \
             | grep -v "android.permission.INTERNET" \
-            | grep -v "android.permission.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" || true)
+            | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" || true)
           if [ -n "$unexpected" ]; then
             echo "Unexpected permission(s): $unexpected"
             exit 1
