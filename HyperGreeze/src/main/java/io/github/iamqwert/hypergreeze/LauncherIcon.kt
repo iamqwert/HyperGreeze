@@ -179,8 +179,9 @@ object LauncherIcon {
             changed.putExtra(Intent.EXTRA_CHANGED_COMPONENT_NAME, activeName)
             context.sendBroadcast(changed)
         } catch (t: Throwable) {
-            // The component write above already landed; this broadcast only asks
-            // launchers to re-read. Worth a line, not worth failing the call.
+            // The component write above already landed; this deprecated
+            // PACKAGE_CHANGED broadcast is best-effort (some newer ROMs drop it).
+            // Worth a line, not worth failing the call.
             Log.w(TAG, "PACKAGE_CHANGED notify failed", t)
         }
         return applied

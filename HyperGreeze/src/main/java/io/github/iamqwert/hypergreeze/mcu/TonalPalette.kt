@@ -237,14 +237,14 @@ internal class TemperatureCache(private val input: Hct) {
             val endHue = if (startHueIsColdestToWarmest) coldestHue else warmestHue
             val directionOfRotation = 1.0
             var smallestError = 1000.0
-            var answer = hctsByHue[Math.round(input.hue).toInt()]!!
+            var answer = hctsByHue[Math.round(input.hue).toInt()]
 
             val complementRelativeTemp = 1.0 - getRelativeTemperature(input)
             var hueAddend = 0.0
             while (hueAddend <= 360.0) {
                 val hue = MathUtils.sanitizeDegreesDouble(startHue + directionOfRotation * hueAddend)
                 if (isBetween(hue, startHue, endHue)) {
-                    val possibleAnswer = hctsByHue[Math.round(hue).toInt()]!!
+                    val possibleAnswer = hctsByHue[Math.round(hue).toInt()]
                     val relativeTemp = (tempsByHct[possibleAnswer]!! - coldestTemp) / range
                     val error = Math.abs(complementRelativeTemp - relativeTemp)
                     if (error < smallestError) {
@@ -260,7 +260,7 @@ internal class TemperatureCache(private val input: Hct) {
 
     fun getAnalogousColors(count: Int, divisions: Int): List<Hct> {
         val startHue = Math.round(input.hue).toInt()
-        val startHct = hctsByHue[startHue]!!
+        val startHct = hctsByHue[startHue]
         var lastTemp = getRelativeTemperature(startHct)
 
         val allColors = ArrayList<Hct>()
@@ -269,7 +269,7 @@ internal class TemperatureCache(private val input: Hct) {
         var absoluteTotalTempDelta = 0.0
         for (i in 0 until 360) {
             val hue = MathUtils.sanitizeDegreesInt(startHue + i)
-            val hct = hctsByHue[hue]!!
+            val hct = hctsByHue[hue]
             val temp = getRelativeTemperature(hct)
             val tempDelta = Math.abs(temp - lastTemp)
             lastTemp = temp
@@ -282,7 +282,7 @@ internal class TemperatureCache(private val input: Hct) {
         lastTemp = getRelativeTemperature(startHct)
         while (allColors.size < divisions) {
             val hue = MathUtils.sanitizeDegreesInt(startHue + hueAddend)
-            val hct = hctsByHue[hue]!!
+            val hct = hctsByHue[hue]
             val temp = getRelativeTemperature(hct)
             val tempDelta = Math.abs(temp - lastTemp)
             totalTempDelta += tempDelta

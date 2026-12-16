@@ -1244,7 +1244,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Launcher shortcut entry: open GMS diagnostics immediately when asked. */
+    /**
+     * Launcher shortcut entry: these actions carry no extras and only navigate
+     * or open GMS diagnostics, so an external explicit launch has no state or
+     * data side effect beyond the same navigation the launcher shortcut does.
+     */
     private fun handleShortcutIntent(intent: Intent?) {
         when (intent?.action) {
             ACTION_FCM_DIAGNOSTICS -> openFcmDiagnostics()

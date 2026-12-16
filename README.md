@@ -27,7 +27,7 @@
 ### 环境要求
 
 - **系统**：HyperOS 3 / 4（Android 15+）
-- **框架**：LSPosed（API ≥ 101，建议 API ≥ 102 以支持自动热重载）
+- **框架**：LSPosed（API ≥ 102）
 - **服务**：设备已启用 Google Play 服务（GMS）
 
 ### 安装步骤

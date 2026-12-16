@@ -27,7 +27,7 @@ This module lifts those gates at the framework level (`system` and `com.miui.pow
 ### Requirements
 
 - **OS**: HyperOS 3 / 4 (Android 15+)
-- **Framework**: LSPosed (API ≥ 101; API ≥ 102 recommended for automatic hot-reload)
+- **Framework**: LSPosed (API ≥ 102)
 - **Services**: Working Google Play services (GMS)
 
 ### Installation

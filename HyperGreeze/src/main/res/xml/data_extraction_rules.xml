@@ -11,7 +11,9 @@
   So only `sharedpref` is carried over. Naming it is enough: a domain that is
   neither included nor excluded is not extracted, which is why there is no
   matching `exclude`. The cloud-backup block restates the same scope for
-  symmetry; with `allowBackup="false"` it is inert.
+  symmetry; with `allowBackup="false"` it is inert. The transferred prefs hold
+  the allowlist, theme choices and update-check cache — no credentials or
+  GCM/record data (`filesDir` is excluded by omission).
 -->
 <data-extraction-rules>
     <cloud-backup>

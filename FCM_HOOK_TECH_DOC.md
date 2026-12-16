@@ -21,7 +21,7 @@
 ### 1.1 加载、分组隔离与热重载
 
 ```text
-LSPosed (META-INF/xposed/module.prop: minApi=101, targetApi=102, staticScope=true, autoHotReload=true)
+LSPosed (META-INF/xposed/module.prop: minApi=102, targetApi=102, staticScope=true, autoHotReload=true)
   ├─ system_server        → Hooker.onSystemServerStarting → HookLog.refresh → systemServerGroups (21 groups) → logSummary
   └─ com.miui.powerkeeper → Hooker.onPackageReady [isFirstPackage] → HookLog.refresh → powerKeeperGroups (6 groups) → logSummary
 ```

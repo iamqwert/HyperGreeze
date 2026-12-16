@@ -456,7 +456,9 @@ internal object AllowlistGate {
             // Config sync is driven directly by RemotePrefsObserver (libxposed
             // OnSharedPreferenceChangeListener); only system-protected package
             // broadcasts remain here to trigger the auto-check FCM scan on new
-            // installs / updates.
+            // installs / updates. PACKAGE_ADDED/REPLACED are protected system
+            // broadcasts, so no third-party sender check is needed; only these
+            // two actions are registered and handled.
             val packageReceiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     when (intent.action) {

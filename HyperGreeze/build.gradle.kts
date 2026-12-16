@@ -153,6 +153,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigationevent.compose)
     implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     // Jetpack Compose + Material 3 Expressive.
     implementation(libs.compose.ui)
