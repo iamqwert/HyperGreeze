@@ -18,7 +18,8 @@ import java.util.Locale
  * a chat, so the layout is one fact per line, oldest events first, and every
  * row keeps the raw `text` (the page's prettified title is derived from it, and
  * a regression like `GcmNetwork{…}` reaching the screen is only reproducible
- * from the raw line).
+ * from the raw line). Field labels stay fixed Chinese across locales so reports
+ * from both UI languages diff against the same template.
  *
  * The dump's `DeviceID:` is never parsed anywhere in this module, so it cannot
  * appear here; message bodies are not in the dump at all.

@@ -36,7 +36,7 @@ fun SearchBarFake(
         leadingIcon = {
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Search, defaultSize = 20.dp),
-                contentDescription = "Search",
+                contentDescription = label,
                 modifier = Modifier
                     .size(44.dp)
                     .padding(start = 16.dp, end = 8.dp),

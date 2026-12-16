@@ -34,6 +34,37 @@ object RecordsStore {
     const val RETENTION_MS = 7L * 24 * 60 * 60 * 1000
 
     /**
+     * Serialises the read-modify-write of the archive and the shared `.tmp`
+     * filename: a pull-to-refresh can cancel a coroutine while its blocking IO
+     * is still finishing, so a new read could otherwise overlap the old write.
+     */
+    private val storeLock = Any()
+
+    @Volatile
+    private var writeFailureLogged = false
+
+    @Volatile
+    private var corruptReadLogged = false
+
+    private fun logWriteFailure(t: Throwable) {
+        if (writeFailureLogged) return
+        writeFailureLogged = true
+        try {
+            android.util.Log.w("RecordsStore", "capture failed; keeping previous archive", t)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun logCorruptRead() {
+        if (corruptReadLogged) return
+        corruptReadLogged = true
+        try {
+            android.util.Log.w("RecordsStore", "records archive unreadable; starting fresh")
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
      * How much of a second a gap has to cover before it is worth a row. Two
      * polls normally leave a minute of silence with no events; the ring only
      * stops being continuous when its oldest line is NEWER than the cursor,
@@ -81,7 +112,9 @@ object RecordsStore {
         val gmsRestarted: Boolean
     )
 
-    fun load(context: Context): Archive = read(file(context)).archive
+    fun load(context: Context): Archive = loadFrom(file(context))
+
+    internal fun loadFrom(file: File): Archive = synchronized(storeLock) { read(file).archive }
 
     /**
      * Merges [dump] into the stored archive and persists it.
@@ -104,12 +137,27 @@ object RecordsStore {
         hookSummary: String? = null,
         standbyBuckets: Map<String, Int> = emptyMap(),
         now: Long = System.currentTimeMillis()
-    ): Capture {
-        val file = file(context)
+    ): Capture = captureTo(
+        file = file(context),
+        dump = dump,
+        maxRows = Prefs.readRecordRows(context),
+        hookSummary = hookSummary,
+        standbyBuckets = standbyBuckets,
+        now = now
+    )
+
+    internal fun captureTo(
+        file: File,
+        dump: GcmDump,
+        maxRows: Int,
+        hookSummary: String? = null,
+        standbyBuckets: Map<String, Int> = emptyMap(),
+        now: Long = System.currentTimeMillis()
+    ): Capture = synchronized(storeLock) {
         val persisted = read(file)
         val stored = persisted.archive
         val cursor = persisted.cursor
-        return try {
+        try {
             val restarted = stored.snapshot != null && cursor.pid != dump.snapshot.pid
             val fresh = if (cursor.pid != dump.snapshot.pid) {
                 dump.events
@@ -149,12 +197,15 @@ object RecordsStore {
             } else {
                 emptyList()
             }
-            val merged = trim(context, fresh + marker + gapMarker + stored.events, now)
-            android.util.Log.d(
-                "RecordsStore",
-                "capture pid=${dump.snapshot.pid} ring=${dump.events.size} fresh=${fresh.size} " +
-                    "merged=${merged.size} lost=${lostMs / 1000}s"
-            )
+            val merged = trim(fresh + marker + gapMarker + stored.events, now, maxRows)
+            try {
+                android.util.Log.d(
+                    "RecordsStore",
+                    "capture pid=${dump.snapshot.pid} ring=${dump.events.size} fresh=${fresh.size} " +
+                        "merged=${merged.size} lost=${lostMs / 1000}s"
+                )
+            } catch (_: Throwable) {
+            }
             val archive = Archive(
                 snapshot = dump.snapshot,
                 fetchedAt = now,
@@ -181,22 +232,27 @@ object RecordsStore {
                 )
             )
             Capture(archive = archive, gmsRestarted = restarted)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
             // A failed write must not blank the page: keep what was on disk.
+            logWriteFailure(t)
             Capture(archive = stored, gmsRestarted = false)
         }
     }
 
     fun clear(context: Context) {
-        file(context).delete()
+        clearFile(file(context))
     }
 
-    private fun trim(context: Context, events: List<GcmEvent>, now: Long): List<GcmEvent> =
+    internal fun clearFile(file: File) {
+        synchronized(storeLock) { file.delete() }
+    }
+
+    private fun trim(events: List<GcmEvent>, now: Long, maxRows: Int): List<GcmEvent> =
         events.asSequence()
             .filter { it.ts >= now - RETENTION_MS }
             .sortedByDescending { it.ts }
             .distinctBy { it.ts to it.text }
-            .take(Prefs.readRecordRows(context))
+            .take(maxRows)
             .toList()
 
     private data class Cursor(val pid: Int, val ts: Long, val text: String)
@@ -232,6 +288,7 @@ object RecordsStore {
             )
         } catch (_: Throwable) {
             // A corrupt file is not worth a dialog: start over from the next dump.
+            logCorruptRead()
             empty
         }
     }

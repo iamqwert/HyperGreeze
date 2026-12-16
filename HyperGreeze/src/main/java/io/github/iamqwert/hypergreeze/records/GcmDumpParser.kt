@@ -646,6 +646,9 @@ object GcmDumpParser {
                 .filter { kotlin.math.abs(it.at - event.ts) <= SAME_CHANGE_WINDOW_MS }
                 .minByOrNull { kotlin.math.abs(it.at - event.ts) }
             event.copy(previousNetwork = partner?.previous)
+            // The ring can repeat an identical line; collapse it to one row.
+            // Two genuinely distinct events at the same millisecond with the
+            // same text are indistinguishable in the dump format anyway.
         }.distinctBy { it.ts to it.text }
     }
 
@@ -678,10 +681,18 @@ object GcmDumpParser {
      * more than a month ahead as last year's — a dump taken on New Year's Day
      * still holds December's lines.
      */
-    private fun timestamp(m: Int, d: Int, h: Int, min: Int, s: Int, ms: Int): Long? {
+    internal fun timestamp(
+        m: Int,
+        d: Int,
+        h: Int,
+        min: Int,
+        s: Int,
+        ms: Int,
+        now: Long = System.currentTimeMillis()
+    ): Long? {
         return try {
             val cal = Calendar.getInstance()
-            val now = cal.timeInMillis
+            cal.timeInMillis = now
             cal.set(Calendar.MONTH, m - 1)
             cal.set(Calendar.DAY_OF_MONTH, d)
             cal.set(Calendar.HOUR_OF_DAY, h)

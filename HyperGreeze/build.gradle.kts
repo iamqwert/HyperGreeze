@@ -179,6 +179,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.libxposed.api)
+    testImplementation(libs.org.json)
 }
 
 // Dependabot alert #20 (GHSA-xxph-c9ww-hj94 / CVE-2026-102554): AGP's Android

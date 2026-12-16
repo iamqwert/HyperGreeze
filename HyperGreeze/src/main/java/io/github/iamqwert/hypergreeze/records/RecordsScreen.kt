@@ -151,6 +151,8 @@ import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -258,6 +260,15 @@ fun RecordsScreen(
             }.isSuccess
         }
     }
+    val onExport: () -> Unit = {
+        exportText = diagnosticsReport(
+            archive = archive,
+            versionName = versionName,
+            exportedAt = System.currentTimeMillis(),
+            env = env
+        )
+        createDoc.launch(exportFileName())
+    }
     val pageTab = PageTab.entries[pageTabIndex.coerceIn(PageTab.entries.indices)]
     val selectedEventTab =
         EventTab.entries[eventTabIndex.coerceIn(EventTab.entries.indices)]
@@ -335,7 +346,9 @@ fun RecordsScreen(
             refreshing = false
             return@LaunchedEffect
         }
-        archive = withContext(Dispatchers.IO) { RecordsStore.load(context) }
+        archive = withContext(Dispatchers.IO) {
+            recordsReadMutex.withLock { RecordsStore.load(context) }
+        }
         problem = null
         if (noSource) {
             loading = false
@@ -344,7 +357,9 @@ fun RecordsScreen(
         }
         loading = true
         while (isActive) {
-            when (val outcome = withContext(Dispatchers.IO) { read(context) }) {
+            when (val outcome = withContext(Dispatchers.IO) {
+                recordsReadMutex.withLock { read(context) }
+            }) {
                 is Outcome.Ok -> {
                     archive = outcome.archive
                     problem = null
@@ -377,29 +392,13 @@ fun RecordsScreen(
                 TopBarIconButton(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Share),
                     description = stringResource(R.string.records_export),
-                    onClick = {
-                        exportText = diagnosticsReport(
-                            archive = archive,
-                            versionName = versionName,
-                            exportedAt = System.currentTimeMillis(),
-                            env = env
-                        )
-                        createDoc.launch(exportFileName())
-                    }
+                    onClick = onExport
                 )
             } else {
                 // Material keeps the same long-press tooltip as other bar icons.
                 LongPressTooltip(label = stringResource(R.string.records_export)) {
                     IconButton(
-                        onClick = {
-                            exportText = diagnosticsReport(
-                                archive = archive,
-                                versionName = versionName,
-                                exportedAt = System.currentTimeMillis(),
-                                env = env
-                            )
-                            createDoc.launch(exportFileName())
-                        },
+                        onClick = onExport,
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
@@ -2929,6 +2928,9 @@ private const val SCROLL_LOG = "RecordsScroll"
  * last.
  */
 private val GLASS_RAMP = 48.dp
+
+/** Serialises overlapping reads when a pull-to-refresh restarts the poll coroutine. */
+private val recordsReadMutex = Mutex()
 
 /** One poll's result, mapped to a string resource by the caller. */
 private sealed interface Outcome {
