@@ -1,5 +1,73 @@
 # Changelog
 
+## 5.0.0 (70)
+
+### 简体中文
+
+---
+
+#### 升级提示
+
+- 最低要求 libxposed API 102；请确认 LSPosed 管理器支持 API 102。
+- 独立的「实验」页面已移除，原有实验开关已并入设置页分区。
+- 配置备份/还原功能已移除。
+
+#### 设置与界面
+
+- **设置页结构重组**
+- **睡眠保活开关细化**：拆分为「夜间休眠不断开 WiFi」（主开关）与「夜间休眠不断开移动数据」（子开关）
+- **弱信号阈值连续调节**：WiFi 弱信号标准由档位改为 30–50 连续滑块
+- **更新说明在线拉取**：从 GitHub API / Atom 获取并缓存 Release Notes，以本地化可滚动对话框展示。
+- **视觉与交互细节**：未激活状态徽标改用叉号实心圆图标；关于页图标支持 Miuix 动态磨砂背景；修复 Miuix 冷启动首帧闪现 M3 主题色；Miuix 适配 `0.9.5-rc06` 规范；开源许可页补充上游 MIT 声明及最新依赖版本。
+- **移除配置备份/还原**：移除相关入口、实现、资源与文档。
+
+#### 推送与 Hook
+
+- **精简实验性钩子**：退役服务绑定门、进程释放门、网络释放门与 Smart Power 拦截等实验开关。
+- **拆分广播链路与容错加固**：自启动检查与 c2dm 接收放行拆分为独立 Hook 组，字段缺失可独立跳过，避免单点变化连带失效；运行期异常统一 fail-open 并启用限频错误日志。
+- **后台生命周期优化**：外置白名单 Receiver 注册移出 Hook 热路径；记录桥接热重载时主动退役旧线程与接收器；安装摘要增加失败组计数。
+- **热路径性能**：缓存常用反射 Invoker，减少每次回调的反射开销。
+- **兼容性基线**：核准 HyperOS 4/3 构建及 GMS 26.50.31 对应钩点。
+
+#### 记录与稳定性
+
+- **记录归档并发修复**：串行化归档读写，避免下拉刷新取消旧协程时并发写入同一 JSON 文件；写入失败与归档损坏增加一次性诊断日志。
+- **解析与时间戳测试增强**：时间戳年份推断支持注入当前时间，补充跨年、闰年、时区等边界测试；记录页导出逻辑去重。
+- **配置同步加固**：跨进程配置仅在远端 `commit()` 成功且无更新写入排队后清除 pending 标记，避免失败丢失同步；偏好项类型损坏时安全回落默认值。
+
+### English
+
+---
+
+#### Upgrade Notes
+
+- Requires libxposed API 102; make sure your LSPosed manager supports API 102.
+- The standalone Experiments page has been removed; existing experimental switches have been merged into settings sections.
+- Configuration backup/restore has been removed.
+
+#### Settings & UI
+
+- **Reorganized settings**
+- **Sleep keep-alive switches refined**: split into "Keep Wi-Fi on during night sleep" (master) and "Keep mobile data on during night sleep" (sub-switch).
+- **Continuous weak-signal threshold**: WiFi weak-signal standard changed from presets to a continuous 30–50 slider.
+- **Online release notes**: fetch and cache Release Notes from GitHub API / Atom, shown in a localized scrollable dialog.
+- **Visual and interaction polish**: new disc-with-cross glyph for the inactive activation badge; textureBlur dynamic backdrop on the About hero icon; fixed M3 page-color flash on Miuix cold start; Miuix aligned with `0.9.5-rc06` conventions; added upstream MIT notices and latest dependency versions on the open-source licenses page.
+- **Removed configuration backup/restore**: removed its entry points, implementation, resources and docs.
+
+#### Push & Hooks
+
+- **Retired experimental hooks**: removed the service-bind gate, process-release gate, network-release gate and Smart Power interception, etc.
+- **Split broadcast gates and fail-open hardening**: auto-start check and c2dm receiver bypass are now separate hook groups; missing fields are skipped independently to avoid single-point failure; runtime exceptions fail open with throttled error logging.
+- **Background lifecycle optimization**: allowlist receiver registration moved off the hook hot path; records bridge actively retires old workers and receivers on hot reload; install summary reports failed group count.
+- **Hot-path performance**: cached common reflection invokers to reduce lookup overhead per callback.
+- **Compatibility baseline**: verified hook targets for HyperOS 4/3 builds and GMS 26.50.31.
+
+#### Records & Stability
+
+- **Records archive concurrency fix**: serialized archive read/write to avoid concurrent writes to the same JSON file when pull-to-refresh cancels an old coroutine; added one-shot diagnostic logs for write failures and archive corruption.
+- **Parser and timestamp test coverage**: timestamp year inference accepts injectable current time, with added boundary tests for year rollover, leap years and timezones; deduplicated records export logic.
+- **Config sync hardening**: cross-process writes clear the pending flag only after remote `commit()` succeeds and no newer write is queued, preventing lost sync on failure; corrupted preference types safely fall back to defaults.
+
 ## 4.8.0 (61)
 
 ### 简体中文
