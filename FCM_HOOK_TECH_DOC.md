@@ -58,14 +58,14 @@ LSPosed (META-INF/xposed/module.prop: minApi=101, targetApi=102, staticScope=tru
 | [InstallBookkeeping.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/InstallBookkeeping.kt) | hook 计数、`setId` 去重、两级缺失与探针合并摘要 |
 | [HookLog.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/HookLog.kt) | `HyperGreeze` 调试日志门控 |
 | [AllowlistGate.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/AllowlistGate.kt) | 白名单加载/刷新、自动勾选与发送者校验 |
-| [GreezeHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/GreezeHooks.kt) | greeze 冻结、广播、网络、wakelock、c2dm 后 10s Job 放行 |
-| [GmsSupport.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/GmsSupport.kt) | `GmsObserver`、`NetdExecutor`、不限制名单、场景编译、P4 恢复 |
+| [GreezeHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/GreezeHooks.kt) | greeze 冻结/广播/网络/wakelock 安全网、c2dm 后 10s Job 放行、`isRestrictReceiver` |
+| [GmsSupport.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/GmsSupport.kt) | 不限制名单持久化修复、userTable 回写、P4 恢复与探测工具 |
 | [AmsHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/AmsHooks.kt) | AMS 广播投递（补 `FLAG_INCLUDE_STOPPED_PACKAGES`） |
 | [ProcessCleanerHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/ProcessCleanerHooks.kt) | `ProcessManagerService#isForceStopEnable` 防误强停与 FCM 识别 |
 | [AlarmGate.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/AlarmGate.kt) | GMS Alarm 投递、息屏对齐/延迟跳过与 SSRU 豁免 |
 | [SleepModeGate.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/SleepModeGate.kt) | 旧代睡眠链保护 + PowerKeeper 手机/平板睡眠保网 |
 | [WifiWeakSignalSwitch.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/WifiWeakSignalSwitch.kt) | 弱 WiFi 评分临时 clamp |
-| [PowerKeeperHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/PowerKeeperHooks.kt) | `AppStandbyController`、不限制名单、微信 doze keepout |
+| [PowerKeeperHooks.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/PowerKeeperHooks.kt) | `GmsObserver`、`NetdExecutor`、场景编译、`AppStandbyController`、不限制名单、微信 doze keepout |
 | [SystemProbes.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/SystemProbes.kt) | 启动期只读存在性探针 |
 | [HookerSupport.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/HookerSupport.kt) / [Prefs.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/Prefs.kt) | 反射工具、常量、配置键与主/子开关规则 |
 
@@ -146,7 +146,7 @@ flowchart TD
 
 ## 4. 现役 Hook 清单
 
-> `scripts/check_hook_targets.py` 直接解析 §4.1 与 §4.2 表格（`#`、目标版本、方法签名、Hook 类型列）用于 OTA 回归核查；修改现役目标后需同步运行 `python3 scripts/check_hook_targets.py --write` 更新基线。已删除的历史钩点归档于 §6.2。
+> `scripts/check_hook_targets.py` 直接解析 §4.1 与 §4.2 表格（`#`、目标版本、方法/字段签名、Hook 类型列）用于 OTA 回归核查；修改现役目标后需同步运行 `python3 scripts/check_hook_targets.py --write` 更新基线。已删除的历史钩点归档于 §6.2。
 
 ### 4.1 system_server 现役修改点
 
@@ -166,10 +166,10 @@ flowchart TD
 | S15 | OS3/OS4 | `AwareResourceControl` | 构造器；字段 `mNoNetworkBlackUids` | 构造后置/集合修改 | 构造后按包名从 `List<String>` 移除 GMS，防止列入无网黑名单 | 字段异常 ERROR；不匹配打 INFO |
 | S16 | OS3/OS4 | `MiuiNetworkPolicyManagerService` | `setSleepModeWhitelistUidRules()`、`enableSleepModeChain(boolean)`；字段 `mSleepModeWhitelistUids` | 方法前/后置 + sentinel | 旧代睡眠链注入 GMS 白名单；仅当本次开机观测到 `enableSleepModeChain(true)` 且 GMS 未入白名单时，退出才触发 P4 重连 | 缺失跨代 DEBUG；OS4/V816 睡眠断网在 PowerKeeper，本链作哨兵与 OS3 保护 |
 | S17 | OS3/OS4 | `ActivityManagerService` | `broadcastIntentWithFeature`（多签名）/ `broadcastIntent` | 方法后置/字段修改 | GMS + c2dm + 目标允许：仅补 `FLAG_INCLUDE_STOPPED_PACKAGES` | 缺失 ERROR；不再覆盖写 2s temp allowlist（见 §3） |
-| S19 | OS4 | `GreezeManagerService` | `udpPackageRestrict(int, boolean)` | 替换返回值 | GMS uid 且 `allow=true` → 跳过（`null`），防止冻结路径挂载 UDP 过滤 | 缺失 INFO；仅跳过 `true` 避免卡死解除路径；OS3 16OS3.1.260917 构建缺失（旧 OS3 文件来自小米 17 Pro Max 另一构建），缺失时跳过 |
+| S19 | OS4 | `GreezeManagerService` | `udpPackageRestrict(int, boolean)` | 替换返回值 | GMS uid 且 `allow=true` → 跳过（`null`），防止冻结路径挂载 UDP 过滤 | 缺失跨代 DEBUG（OS4 预期存在）；仅跳过 `true` 避免卡死解除路径；OS3 16OS3.1.260917 构建无此方法，缺失时跳过 |
 | S20 | OS3/OS4 | `ProcessManagerService` | `isForceStopEnable(ProcessRecord, int)` | 方法后置/替换 | ROM 判 `true` + 白名单 + FCM 客户端 + `policy ≠ 13` → `false`（降级为普通杀） | 异常 ERROR；下沉至 `ProcessManagerService` 同时覆盖常规清理与内存压力清理；已配 `deoptimize` |
 | S21 | OS3/OS4 | `AlarmManagerServiceStubImpl` / `AlarmManagerServiceStub` | `checkAlarmIsAllowedSend(Context, Alarm)`、`alignAlarmLocked(Alarm)`、`adjustAlarmLocked(Alarm)`、`isExemptFromSsru(Alarm)` | 方法前/后置替换 | GMS/GSF uid：投递与 SSRU 判 `false` 时改答 `true`；`align` 入口返 `false`；`adjust` 清零 `POWER_PENDING_POLICY_INDEX`（`setPolicyElapsed`）并透传真实变更结果以触发重调度，同时 `deoptimize` 私有调用者 `proxyAlarm`/`-$$Nest$madjustAlarmLocked` | 缺失 INFO / 跨代 DEBUG；✅ OS3/OS4 签名一致，国行 `ADJUST_WHITE_LIST` 不含 GMS；`setPolicyElapsed` 不可用时安全回退返 `false` |
-| S22 | OS4 | `AmlMiuiThirdPartScorer` | `notifyScoreAndIsUsable()`；字段 `mLegacyIntScore` | 方法前后置/字段 | 弱 WiFi 开关开且 `50 > score ≥ floor`：临时置 `51`，调用后还原 | 解析失败跨代 DEBUG；位于 `miui-wifi-service.jar`，异步重试解析；OS3 16OS3.1.260917 构建无此方法 |
+| S22 | OS4 | `AmlMiuiThirdPartScorer` | `notifyScoreAndIsUsable()`；字段 `mLegacyIntScore` | 方法前后置/字段 | 弱 WiFi 开关开且 `50 > score ≥ floor`：临时置 `51`，调用后还原 | 解析失败/方法缺失跨代 DEBUG（OS4 预期存在）；位于 `miui-wifi-service.jar`，异步重试解析；OS3 16OS3.1.260917 构建无此方法 |
 | S30 | OS3/OS4 | `GreezeManagerService` | `isAllowWakeUpList(int)` | 替换返回值 | GMS uid → `true`，防止缓存/冻结态 partial wakelock 被禁 | 缺失 INFO；每次 app partial wakelock 均会查询 |
 | S32 | OS3/OS4 | `com.android.server.power.PowerManagerServiceImpl` | `isWakelockDisabledByPolicy(WakeLock)`、`setUidPartialWakeLockDisabledState(int, String, boolean)`、`setUidPartialWakeLockDisabledState(int, String, boolean, String)` | 方法后置/前置替换 | `isWakelockDisabledByPolicy` 先 `proceed()`，仅 ROM 判 `true` 且 `PARTIAL_WAKE_LOCK` 全部 `getRealOwners` 均为 GMS 时改答 `false`；`setUidPartialWakeLockDisabledState` 仅忽略 GMS 的 `disabled=true` 请求（不翻转为 `false`） | 缺失 INFO；OS4 `PowerKeeperPolicy#isWakelockDisabledByPolicy` 仅由前者调用故不重复挂钩 |
 

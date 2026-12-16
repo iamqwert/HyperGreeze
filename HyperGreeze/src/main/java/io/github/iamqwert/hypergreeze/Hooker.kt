@@ -55,8 +55,7 @@ class Hooker : XposedModule() {
         installBook = installBook,
         systemContextProvider = ::getSystemContext,
         gmsUidProvider = ::gmsUid,
-        isGmsUidCheck = ::isGmsUid,
-        allowlistPackageLookup = ::allowlistPackageForUid
+        isGmsUidCheck = ::isGmsUid
     )
 
     private fun flushOtherGenerationAbsent() = installBook.flushOtherGenerationAbsent()
@@ -137,7 +136,7 @@ class Hooker : XposedModule() {
                 GreezeHooks.hookGreezeManagerService(env)
             },
             Group("hook", "GreezerNoRestrict") {
-                GmsSupport.hookGreezerNoRestrict(env)
+                GreezeHooks.hookGreezerNoRestrict(env)
             },
             Group("hook", "greeze wake-up list") {
                 GreezeHooks.hookAllowWakeUpList(env)
@@ -157,6 +156,9 @@ class Hooker : XposedModule() {
             Group("hook", "BroadcastQueueModernStubImpl") {
                 GreezeHooks.hookBroadcastQueueModernStubImpl(env)
             },
+            Group("hook", "isRestrictReceiver") {
+                GreezeHooks.hookIsRestrictReceiver(env)
+            },
             Group("hook", "ProcessPolicy") {
                 GreezeHooks.hookProcessPolicy(env)
             },
@@ -174,7 +176,7 @@ class Hooker : XposedModule() {
             Group("hook", "udpPackageRestrict") {
                 GreezeHooks.hookUdpPackageRestrict(env)
             },
-            Group("hook", "ProcessCleanerBase") {
+            Group("hook", "ProcessManagerService") {
                 ProcessCleanerHooks.hookProcessCleanerBase(env)
             },
             Group("hook", "alarm gate") {
@@ -247,7 +249,7 @@ class Hooker : XposedModule() {
         val env = envFor(classLoader)
         return listOf(
             Group("hook", "GmsObserver") {
-                GmsSupport.hookGmsObserver(env)
+                PowerKeeperHooks.hookGmsObserver(env)
             },
             Group("hook", "AppStandbyController") {
                 PowerKeeperHooks.hookAppStandbyUidState(env, packageName)
@@ -256,7 +258,7 @@ class Hooker : XposedModule() {
                 PowerKeeperHooks.hookNoRestrictList(env)
             },
             Group("hook", "ScenarioCompiler") {
-                GmsSupport.hookScenarioCompiler(env)
+                PowerKeeperHooks.hookScenarioCompiler(env)
             },
             Group("hook", "WeChat doze keepout") {
                 PowerKeeperHooks.hookWechatDozeKeepout(env)
@@ -395,35 +397,5 @@ class Hooker : XposedModule() {
     private companion object {
         private const val GMS_APP_ID_TTL_MS = 60_000L
     }
-
-    /**
-     * The allowlisted package a uid belongs to, if any.
-     *
-     * A uid can host several packages (shared uid is rare but legal), so the
-     * check is "any of them is checked" and one checked name is returned for
-     * the log line. Resolved through the package manager per call, with no
-     * cache: the only caller of `isRestrictNet` is `freezeUids`, so the extra
-     * hop rides an already-cold path and a cache would need install/uninstall
-     * invalidation to stay honest. GMS never reaches here — the shipped branch
-     * above answers the GMS uid first.
-     */
-    private fun allowlistPackageForUid(uid: Int): String? {
-        val packages = try {
-            getSystemContext()?.packageManager?.getPackagesForUid(uid)
-        } catch (ignored: Throwable) {
-            null
-        } ?: return null
-        val allowlist = AllowlistGate.getFcmAllowlist(this, ::getSystemContext)
-        if (allowlist.isEmpty()) {
-            return null
-        }
-        for (pkg in packages) {
-            if (allowlist.contains(pkg)) {
-                return pkg
-            }
-        }
-        return null
-    }
-
 
 }

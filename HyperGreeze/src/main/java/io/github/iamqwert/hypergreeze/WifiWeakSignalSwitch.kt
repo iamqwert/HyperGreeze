@@ -133,7 +133,7 @@ internal object WifiWeakSignalSwitch {
         val notifyMethod = try {
             scorerClass.getDeclaredMethod(HookerSupport.WIFI_SCORER_NOTIFY_METHOD)
         } catch (t: Throwable) {
-            env.logSkip("AmlMiuiThirdPartScorer#notifyScoreAndIsUsable absent, wifi-weak-signal switch skip")
+            env.logSkipOtherGeneration("AmlMiuiThirdPartScorer#notifyScoreAndIsUsable")
             wifiScorerResolved.set(true)
             return true
         }

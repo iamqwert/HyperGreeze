@@ -117,19 +117,20 @@ internal class InstallBookkeeping(private val module: XposedModule) {
         }
     }
 
-    internal fun hookE(executable: Executable): XposedInterface.HookBuilder {
+    internal fun hookE(executable: Executable): CountedHookBuilder {
         val builder = module.hook(executable)
         val id = if (module.apiVersion >= 102) executable.toGenericString() else null
-        synchronized(lock) {
-            hooksInstalled++
-            if (id != null) {
-                hookedIds.add(id)
-            }
-        }
-        if (module.apiVersion >= 102 && id != null) {
+        if (id != null) {
             builder.setId(id)
         }
-        return builder
+        return CountedHookBuilder(builder) {
+            synchronized(lock) {
+                hooksInstalled++
+                if (id != null) {
+                    hookedIds.add(id)
+                }
+            }
+        }
     }
 
     /** This generation is expected to carry it, and does not. Counted and logged. */
@@ -286,3 +287,18 @@ internal class InstallBookkeeping(private val module: XposedModule) {
  * diagnostics doc and grepped out of overnight logs.
  */
 internal class Group(val verb: String, val name: String, val install: () -> Unit)
+
+/**
+ * Counts a hook only after `intercept` actually succeeded, so a failed install
+ * cannot make the summary or the hot-reload stale-handle check claim it ran.
+ */
+internal class CountedHookBuilder(
+    private val builder: XposedInterface.HookBuilder,
+    private val onInstalled: () -> Unit
+) {
+    fun intercept(hooker: XposedInterface.Hooker): XposedInterface.HookHandle? {
+        val handle: XposedInterface.HookHandle? = builder.intercept(hooker)
+        onInstalled()
+        return handle
+    }
+}

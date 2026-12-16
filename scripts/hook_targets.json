@@ -44,6 +44,11 @@
     {
       "host": "system_server",
       "verb": "hook",
+      "name": "isRestrictReceiver"
+    },
+    {
+      "host": "system_server",
+      "verb": "hook",
       "name": "ProcessPolicy"
     },
     {
@@ -69,7 +74,7 @@
     {
       "host": "system_server",
       "verb": "hook",
-      "name": "ProcessCleanerBase"
+      "name": "ProcessManagerService"
     },
     {
       "host": "system_server",
@@ -141,7 +146,8 @@
       "os4": true,
       "methods": [
         "isAllowBroadcast"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S4",
@@ -151,7 +157,8 @@
       "os4": true,
       "methods": [
         "triggerGMSLimitAction"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S5",
@@ -161,7 +168,8 @@
       "os4": true,
       "methods": [
         "updateGmsNetStatus"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S7",
@@ -171,6 +179,21 @@
       "os4": true,
       "methods": [
         "isRestrictNet"
+      ],
+      "fields": []
+    },
+    {
+      "id": "S8",
+      "host": "system_server",
+      "generation": "OS3/OS4",
+      "os3": true,
+      "os4": true,
+      "methods": [],
+      "fields": [
+        [
+          "mUseDataWhiteList",
+          "USE_DATA_WHITE_LIST"
+        ]
       ]
     },
     {
@@ -181,7 +204,8 @@
       "os4": true,
       "methods": [
         "checkApplicationAutoStart"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S10",
@@ -195,7 +219,8 @@
         "isUidFrozen",
         "thawUidAsync",
         "tryDelayFreeze"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S12",
@@ -207,7 +232,8 @@
         "isNoRestrictApp",
         "isNoRestrictFreezeable",
         "triggerQuickFreeze"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S13",
@@ -217,7 +243,8 @@
       "os4": true,
       "methods": [
         "isAllowFreeze"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S14",
@@ -227,6 +254,20 @@
       "os4": true,
       "methods": [
         "getWhiteList"
+      ],
+      "fields": []
+    },
+    {
+      "id": "S15",
+      "host": "system_server",
+      "generation": "OS3/OS4",
+      "os3": true,
+      "os4": true,
+      "methods": [],
+      "fields": [
+        [
+          "mNoNetworkBlackUids"
+        ]
       ]
     },
     {
@@ -238,7 +279,24 @@
       "methods": [
         "enableSleepModeChain",
         "setSleepModeWhitelistUidRules"
+      ],
+      "fields": [
+        [
+          "mSleepModeWhitelistUids"
+        ]
       ]
+    },
+    {
+      "id": "S17",
+      "host": "system_server",
+      "generation": "OS3/OS4",
+      "os3": true,
+      "os4": true,
+      "methods": [
+        "broadcastIntent",
+        "broadcastIntentWithFeature"
+      ],
+      "fields": []
     },
     {
       "id": "S19",
@@ -248,7 +306,8 @@
       "os4": true,
       "methods": [
         "udpPackageRestrict"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S20",
@@ -258,7 +317,8 @@
       "os4": true,
       "methods": [
         "isForceStopEnable"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S21",
@@ -271,7 +331,8 @@
         "alignAlarmLocked",
         "checkAlarmIsAllowedSend",
         "isExemptFromSsru"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S22",
@@ -281,6 +342,11 @@
       "os4": true,
       "methods": [
         "notifyScoreAndIsUsable"
+      ],
+      "fields": [
+        [
+          "mLegacyIntScore"
+        ]
       ]
     },
     {
@@ -291,7 +357,8 @@
       "os4": true,
       "methods": [
         "isAllowWakeUpList"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "S32",
@@ -302,7 +369,8 @@
       "methods": [
         "isWakelockDisabledByPolicy",
         "setUidPartialWakeLockDisabledState"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P1",
@@ -312,7 +380,8 @@
       "os4": false,
       "methods": [
         "initGmsChain"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P3",
@@ -322,7 +391,8 @@
       "os4": false,
       "methods": [
         "setGmsChainState"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P4",
@@ -332,7 +402,8 @@
       "os4": true,
       "methods": [
         "execute"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P5",
@@ -344,7 +415,8 @@
         "updateGmsAlarm",
         "updateGmsNetWork",
         "updateGoogleReletivesWakelock"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P6",
@@ -354,7 +426,8 @@
       "os4": false,
       "methods": [
         "disableGms"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P7",
@@ -366,7 +439,8 @@
         "updateGmsEnabled",
         "updateGmsInstalled",
         "updateGmsState"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P9",
@@ -376,7 +450,8 @@
       "os4": true,
       "methods": [
         "onGoogleReachabilityChanged"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P12",
@@ -386,7 +461,8 @@
       "os4": true,
       "methods": [
         "setUidState"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P14",
@@ -396,7 +472,8 @@
       "os4": true,
       "methods": [
         "getNoRestrictApps"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P16",
@@ -406,7 +483,37 @@
       "os4": true,
       "methods": [
         "dealNoRestrictApp"
+      ],
+      "fields": []
+    },
+    {
+      "id": "P17",
+      "host": "powerkeeper",
+      "generation": "OS3/OS4",
+      "os3": true,
+      "os4": true,
+      "methods": [
+        "fillScenarioContent"
+      ],
+      "fields": [
+        [
+          "pkg"
+        ],
+        [
+          "scenario"
+        ]
       ]
+    },
+    {
+      "id": "P18",
+      "host": "powerkeeper",
+      "generation": "OS3/OS4",
+      "os3": true,
+      "os4": true,
+      "methods": [
+        "addPowerSaveWhitelistApps"
+      ],
+      "fields": []
     },
     {
       "id": "P19",
@@ -416,7 +523,8 @@
       "os4": true,
       "methods": [
         "setWifiEnabled"
-      ]
+      ],
+      "fields": []
     },
     {
       "id": "P20",
@@ -426,7 +534,8 @@
       "os4": true,
       "methods": [
         "setDataEnabled"
-      ]
+      ],
+      "fields": []
     }
   ]
 }

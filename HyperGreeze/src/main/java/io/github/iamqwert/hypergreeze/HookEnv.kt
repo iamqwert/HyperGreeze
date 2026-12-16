@@ -17,11 +17,10 @@ internal class HookEnv(
     private val installBook: InstallBookkeeping,
     private val systemContextProvider: () -> Context?,
     private val gmsUidProvider: () -> Int?,
-    private val isGmsUidCheck: (Int) -> Boolean,
-    private val allowlistPackageLookup: (Int) -> String?
+    private val isGmsUidCheck: (Int) -> Boolean
 ) {
 
-    fun hookE(executable: Executable): XposedInterface.HookBuilder =
+    fun hookE(executable: Executable): CountedHookBuilder =
         installBook.hookE(executable)
 
     fun logSkip(message: String) = installBook.logSkip(message)
@@ -35,8 +34,6 @@ internal class HookEnv(
     fun gmsUid(): Int? = gmsUidProvider()
 
     fun isGmsUid(uid: Int): Boolean = isGmsUidCheck(uid)
-
-    fun allowlistPackageForUid(uid: Int): String? = allowlistPackageLookup(uid)
 
     fun findMethod(
         owner: Class<*>,
@@ -68,11 +65,17 @@ internal class HookEnv(
         try {
             val method = owner.getDeclaredMethod(name, Boolean::class.javaPrimitiveType)
             hookE(method).intercept { chain: XposedInterface.Chain ->
-                val args = chain.args.toTypedArray()
-                if (args.isNotEmpty()) {
-                    args[0] = value
+                var args: Array<Any?>? = null
+                try {
+                    val copy = chain.args.toTypedArray()
+                    if (copy.isNotEmpty()) {
+                        copy[0] = value
+                    }
+                    args = copy
+                } catch (t: Throwable) {
+                    module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to evaluate $label#$name", t)
                 }
-                chain.proceed(args)
+                if (args != null) chain.proceed(args) else chain.proceed()
             }
             module.deoptimize(method)
         } catch (e: NoSuchMethodException) {

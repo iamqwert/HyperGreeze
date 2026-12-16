@@ -6,8 +6,9 @@ Two independent sources are read, both from the repository:
 * ``Hooker.kt`` -- the Group table. Its length is what the install summary's
   ``N hook(s) installed`` counts by way of ``hookE`` calls; a dropped group is
   the cheapest regression to catch before a release.
-* ``FCM_HOOK_TECH_DOC.md`` §4.1 / §4.2 -- the documented method signatures with
-  their target-generation column. Rows marked as removed are excluded.
+* ``FCM_HOOK_TECH_DOC.md`` §4.1 / §4.2 -- the documented method and field
+  signatures with their target-generation column. Rows marked as removed are
+  excluded.
 
 ``python3 scripts/check_hook_targets.py --write`` regenerates the committed
 baseline ``scripts/hook_targets.json``. Plain runs compare against it.
@@ -41,7 +42,8 @@ BASELINE = Path(__file__).with_name("hook_targets.json")
 
 GROUP_RE = re.compile(r'Group\("([^"]+)",\s*"([^"]+)"\)')
 SECTION_RE = re.compile(r"^###\s+(4\.\d)\b")
-METHOD_RE = re.compile(r"`([A-Za-z_$][A-Za-z0-9_$]*)\s*\(")
+TOKEN_RE = re.compile(r"`([^`]+)`")
+IDENT_RE = re.compile(r"^([A-Za-z_$][A-Za-z0-9_$]*)")
 ROW_NAME_RE = re.compile(r"^\|\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\|")
 DEXSQL_CANDIDATES = (
     Path("C:/Users/Shaw/AppData/Local/DexSQL/0.1.1/dexsql.exe"),
@@ -72,7 +74,13 @@ def groups() -> list[dict]:
 
 
 def doc_signatures() -> list[dict]:
-    """Parse the §4.1/§4.2 tables; skip rows that document a removal."""
+    """Parse the §4.1/§4.2 tables; skip rows that document a removal.
+
+    A signature cell can name methods with or without parentheses and fields in
+    a ``字段`` segment (``/`` separates alternative spellings, ``、`` required
+    fields), e.g. S17 (`broadcastIntentWithFeature` / `broadcastIntent`),
+    S8 (`mUseDataWhiteList` / `USE_DATA_WHITE_LIST`) and P17 (`pkg`、`scenario`).
+    """
     lines = read(TECH).splitlines()
     section = ""
     out: list[dict] = []
@@ -87,13 +95,29 @@ def doc_signatures() -> list[dict]:
         if len(cells) < 7 or not re.fullmatch(r"[SP]\d+", cells[1]):
             continue
         removed = any("已删除（" in c or "~~" in c for c in cells)
-        if removed or "非 hook" in cells[5]:
+        if removed or "非 hook" in cells[5] or "模块自身" in cells[3]:
             continue
         # A signature cell can carry a parenthetical "(... 已删)" naming a
         # retired alias; it is not a live target.
         signature = re.sub(r"[（(][^）)]*已删[^）)]*[）)]", "", cells[4])
-        names = sorted(set(METHOD_RE.findall(signature)))
-        if not names:
+        methods: set[str] = set()
+        fields: list[list[str]] = []
+        for segment in re.split(r"[；;]", signature):
+            if "字段" in segment:
+                for group in re.split(r"[、]", segment):
+                    names = []
+                    for token in TOKEN_RE.findall(group):
+                        m = IDENT_RE.match(token.strip())
+                        if m:
+                            names.append(m.group(1))
+                    if names:
+                        fields.append(names)
+                continue
+            for token in TOKEN_RE.findall(segment):
+                m = IDENT_RE.match(token.strip())
+                if m:
+                    methods.add(m.group(1))
+        if not methods and not fields:
             continue
         version = cells[2]
         out.append({
@@ -102,7 +126,8 @@ def doc_signatures() -> list[dict]:
             "generation": version,
             "os3": "OS3" in version,
             "os4": "OS4" in version,
-            "methods": names,
+            "methods": sorted(methods),
+            "fields": fields,
         })
     if not out:
         raise RuntimeError("no signature rows parsed from the §4 tables")
@@ -134,6 +159,20 @@ def compare(current: dict, saved: dict) -> list[str]:
         findings.append(f"documented target retired: {row} {method}")
     for row, method in sorted(new_s - old_s):
         findings.append(f"documented target added (update baseline): {row} {method}")
+    old_f = {
+        (x["id"], tuple(group))
+        for x in saved.get("signatures", [])
+        for group in x.get("fields", [])
+    }
+    new_f = {
+        (x["id"], tuple(group))
+        for x in current["signatures"]
+        for group in x.get("fields", [])
+    }
+    for row, group in sorted(old_f - new_f):
+        findings.append(f"documented field target retired: {row} {'/'.join(group)}")
+    for row, group in sorted(new_f - old_f):
+        findings.append(f"documented field target added (update baseline): {row} {'/'.join(group)}")
     return findings
 
 
@@ -170,7 +209,26 @@ def dex_hits(binary: Path, inputs: list[Path], names: list[str]) -> set[str]:
             continue
         for line in result.stdout.splitlines():
             match = ROW_NAME_RE.match(line)
-            if match:
+            if match and match.group(1) != "name":
+                hits.add(match.group(1))
+    return hits
+
+
+def dex_field_hits(binary: Path, inputs: list[Path], names: list[str]) -> set[str]:
+    quoted = ", ".join("'" + n.replace("'", "''") + "'" for n in sorted(names))
+    sql = f"SELECT field_name FROM class_fields WHERE field_name IN ({quoted}) GROUP BY field_name"
+    hits: set[str] = set()
+    for path in inputs:
+        result = subprocess.run(
+            [str(binary), "query", f"--input={path}", f"--sql={sql}"],
+            capture_output=True, text=True,
+        )
+        if result.returncode != 0:
+            print(f"  ! {path.name}: {result.stderr.strip().splitlines()[-1:]}")
+            continue
+        for line in result.stdout.splitlines():
+            match = ROW_NAME_RE.match(line)
+            if match and match.group(1) != "field_name":
                 hits.add(match.group(1))
     return hits
 
@@ -188,9 +246,10 @@ def main() -> int:
     system = sum(1 for g in gs if g["host"] == "system_server")
     live = current["signatures"]
     methods = sorted({m for s in live for m in s["methods"]})
+    field_groups = sorted({tuple(g) for s in live for g in s.get("fields", [])})
     print(f"hook targets: {len(gs)} groups (system_server {system}, "
           f"powerkeeper {len(gs) - system}), {len(live)} live rows, "
-          f"{len(methods)} distinct method names")
+          f"{len(methods)} distinct method names, {len(field_groups)} field targets")
 
     if args.write:
         BASELINE.write_text(
@@ -213,16 +272,23 @@ def main() -> int:
             inputs = dex_inputs(args.dex, args.gen)
             print(f"dex check: {len(inputs)} input(s), generation {args.gen}")
             hits = dex_hits(binary, inputs, methods)
+            field_names = sorted({name for group in field_groups for name in group})
+            field_hits = dex_field_hits(binary, inputs, field_names)
             expected = "os4" if args.gen == "os4" else "os3"
             alerts, cross = [], []
             for row in live:
                 if not row[expected]:
                     cross.extend(row["methods"])
+                    cross.extend("/".join(group) for group in row.get("fields", []))
                     continue
                 for name in row["methods"]:
                     if name not in hits:
                         alerts.append((row["id"], row["host"], name))
-            print(f"  matched {len(hits)}/{len(methods)} names in the dump")
+                for group in row.get("fields", []):
+                    if not any(alt in field_hits for alt in group):
+                        alerts.append((row["id"], row["host"], "/".join(group)))
+            print(f"  matched {len(hits)}/{len(methods)} method names, "
+                  f"{len(field_hits)}/{len(field_names)} field names in the dump")
             if cross:
                 print(f"  EXPECTED cross-generation ({len(cross)}): {', '.join(sorted(set(cross))[:12])}")
             if alerts:

@@ -81,16 +81,14 @@ internal class FakeXposedFramework(
     fun env(
         classLoader: ClassLoader,
         gmsUid: Int? = 10135,
-        isGmsUid: (Int) -> Boolean = { it == gmsUid },
-        allowlistPackageForUid: (Int) -> String? = { null }
+        isGmsUid: (Int) -> Boolean = { it == gmsUid }
     ): HookEnv = HookEnv(
         module = xposedInterface,
         classLoader = classLoader,
         installBook = installBook,
         systemContextProvider = { null },
         gmsUidProvider = { gmsUid },
-        isGmsUidCheck = isGmsUid,
-        allowlistPackageLookup = allowlistPackageForUid
+        isGmsUidCheck = isGmsUid
     )
 
     fun hookFor(owner: Class<*>, name: String, vararg paramTypes: Class<*>): XposedInterface.Hooker {

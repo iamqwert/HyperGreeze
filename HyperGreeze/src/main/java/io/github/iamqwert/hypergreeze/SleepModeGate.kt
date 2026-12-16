@@ -99,17 +99,17 @@ internal object SleepModeGate {
         }
         applyMethod.isAccessible = true
         env.hookE(applyMethod).intercept { chain: XposedInterface.Chain ->
-            if (!sSleepWhitelistPathFired) {
-                sSleepWhitelistPathFired = true
-                module.logGated(
-                    Log.INFO, HookerSupport.TAG,
-                    "sleep-mode sentinel: legacy path FIRED — " +
-                        "#setSleepModeWhitelistUidRules ran on this ROM, so this " +
-                        "device no longer matches the V816 'sleep cuts the network " +
-                        "in PowerKeeper, not here' reading"
-                )
-            }
             try {
+                if (!sSleepWhitelistPathFired) {
+                    sSleepWhitelistPathFired = true
+                    module.logGated(
+                        Log.INFO, HookerSupport.TAG,
+                        "sleep-mode sentinel: legacy path FIRED — " +
+                            "#setSleepModeWhitelistUidRules ran on this ROM, so this " +
+                            "device no longer matches the V816 'sleep cuts the network " +
+                            "in PowerKeeper, not here' reading"
+                    )
+                }
                 addGmsToSleepModeWhitelist(module, whitelistField, chain.thisObject, env::gmsUid)
             } catch (t: Throwable) {
                 module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to extend sleep-mode network whitelist", t)
@@ -145,69 +145,85 @@ internal object SleepModeGate {
         }
         chainMethod.isAccessible = true
         env.hookE(chainMethod).intercept { chain: XposedInterface.Chain ->
-            val enabling = chain.getArg(0) == true
-            if (enabling) {
-                // Entry flag for the exit nudge gate.
-                sSleepEntrySeen = true
-                // One-time sentinel with the whitelist size we are about to iterate.
-                if (!sSleepChainPathFired) {
-                    sSleepChainPathFired = true
+            var enabling = false
+            try {
+                enabling = chain.getArg(0) == true
+                if (enabling) {
+                    // Entry flag for the exit nudge gate.
+                    sSleepEntrySeen = true
+                    // One-time sentinel with the whitelist size we are about to iterate.
+                    if (!sSleepChainPathFired) {
+                        sSleepChainPathFired = true
+                        module.logGated(
+                            Log.INFO, HookerSupport.TAG,
+                            "sleep-mode sentinel: legacy path FIRED — " +
+                                "#enableSleepModeChain ran on this ROM; sleep enters " +
+                                "and exits through the per-uid chain here, not through " +
+                                "PowerKeeper's radio cutoff"
+                        )
+                    }
                     module.logGated(
                         Log.INFO, HookerSupport.TAG,
-                        "sleep-mode sentinel: legacy path FIRED — " +
-                            "#enableSleepModeChain ran on this ROM; sleep enters " +
-                            "and exits through the per-uid chain here, not through " +
-                            "PowerKeeper's radio cutoff"
+                        "Sleep mode entering: chain enabled, whitelist size " +
+                            sleepModeWhitelistSize(whitelistField, chain.thisObject)
                     )
                 }
+            } catch (t: Throwable) {
                 module.logGated(
-                    Log.INFO, HookerSupport.TAG,
-                    "Sleep mode entering: chain enabled, whitelist size " +
-                        sleepModeWhitelistSize(whitelistField, chain.thisObject)
+                    Log.ERROR, HookerSupport.TAG,
+                    "Failed to evaluate MiuiNetworkPolicyManagerService#enableSleepModeChain", t
                 )
             }
-            chain.proceed()
-            if (!enabling) {
-                val entered = sSleepEntrySeen
-                sSleepEntrySeen = false
-                if (sGmsKeptOnSleepWhitelist) {
-                    // GMS stayed in the whitelist: skip the P4 nudge, which would
-                    // tear down its healthy MCS. The flag proves the uid rule was
-                    // applied, not that the link stayed up (generation assumption).
-                    module.logGated(
-                        Log.INFO, HookerSupport.TAG,
-                        "Sleep mode exited: GMS was kept on the whitelist, " +
-                            "skipping recovery nudge (MCS untouched; assumes the " +
-                            "whitelist path means no radio was cut — on a ROM that " +
-                            "also cuts them in PowerKeeper this skip is wrong)"
-                    )
-                } else if (entered) {
-                    module.logGated(
-                        Log.INFO, HookerSupport.TAG,
-                        "Sleep mode exited: GMS not whitelisted (network was cut), " +
-                            "nudging GMS to reconnect"
-                    )
-                    val context = env.systemContext()
-                    if (context != null) {
-                        // Reachable once per sleep session, so no throttle needed.
-                        Thread({ recoverGmsConnection(context) }, "fcmlive-sleep-recover").apply {
-                            isDaemon = true
-                            start()
+            val result = chain.proceed()
+            try {
+                if (!enabling) {
+                    val entered = sSleepEntrySeen
+                    sSleepEntrySeen = false
+                    if (sGmsKeptOnSleepWhitelist) {
+                        // GMS stayed in the whitelist: skip the P4 nudge, which would
+                        // tear down its healthy MCS. The flag proves the uid rule was
+                        // applied, not that the link stayed up (generation assumption).
+                        module.logGated(
+                            Log.INFO, HookerSupport.TAG,
+                            "Sleep mode exited: GMS was kept on the whitelist, " +
+                                "skipping recovery nudge (MCS untouched; assumes the " +
+                                "whitelist path means no radio was cut — on a ROM that " +
+                                "also cuts them in PowerKeeper this skip is wrong)"
+                        )
+                    } else if (entered) {
+                        module.logGated(
+                            Log.INFO, HookerSupport.TAG,
+                            "Sleep mode exited: GMS not whitelisted (network was cut), " +
+                                "nudging GMS to reconnect"
+                        )
+                        val context = env.systemContext()
+                        if (context != null) {
+                            // Reachable once per sleep session, so no throttle needed.
+                            Thread({ recoverGmsConnection(context) }, "fcmlive-sleep-recover").apply {
+                                isDaemon = true
+                                start()
+                            }
                         }
+                    } else {
+                        // No entry seen this boot: the false flag says nothing about the
+                        // network, so skip the nudge rather than tear down a healthy MCS.
+                        module.logGated(
+                            Log.INFO, HookerSupport.TAG,
+                            "Sleep mode exited without a matching entry this boot; " +
+                                "no reconnect nudge (per-uid path not observed)"
+                        )
                     }
-                } else {
-                    // No entry seen this boot: the false flag says nothing about the
-                    // network, so skip the nudge rather than tear down a healthy MCS.
-                    module.logGated(
-                        Log.INFO, HookerSupport.TAG,
-                        "Sleep mode exited without a matching entry this boot; " +
-                            "no reconnect nudge (per-uid path not observed)"
-                    )
+                    // Next session starts from a clean slate: the flag must reflect
+                    // what happens in *that* session, not a stale previous one.
+                    sGmsKeptOnSleepWhitelist = false
                 }
-                // Next session starts from a clean slate: the flag must reflect
-                // what happens in *that* session, not a stale previous one.
-                sGmsKeptOnSleepWhitelist = false
+            } catch (t: Throwable) {
+                module.logGated(
+                    Log.ERROR, HookerSupport.TAG,
+                    "Failed to run MiuiNetworkPolicyManagerService#enableSleepModeChain post-hook", t
+                )
             }
+            result
         }
         module.deoptimize(chainMethod)
         return true
@@ -325,53 +341,71 @@ internal object SleepModeGate {
 
         wifiMethod.isAccessible = true
         env.hookE(wifiMethod).intercept { chain: XposedInterface.Chain ->
-            val enabling = chain.getArg(0) == true
-            if (enabling || !calledFromSleepApply()) {
-                return@intercept chain.proceed()
-            }
-            // One line per sleep entry either way, so the night's log states
-            // which policy ran instead of leaving it to be inferred.
-            if (!isSleepKeepaliveEnabled(module)) {
+            var handled = false
+            var override: Any? = null
+            try {
+                val enabling = chain.getArg(0) == true
+                if (!enabling && calledFromSleepApply()) {
+                    // One line per sleep entry either way, so the night's log states
+                    // which policy ran instead of leaving it to be inferred.
+                    if (!isSleepKeepaliveEnabled(module)) {
+                        module.logGated(
+                            Log.INFO, HookerSupport.TAG,
+                            "sleep-mode: WiFi left to the ROM policy (keepalive master switch off)"
+                        )
+                    } else {
+                        module.logGated(
+                            Log.INFO, HookerSupport.TAG,
+                            "sleep-mode: kept WiFi on (sleep would have turned it off)"
+                        )
+                        // Report success so the caller does not retry or log a failure.
+                        handled = true
+                        override = true
+                    }
+                }
+            } catch (t: Throwable) {
                 module.logGated(
-                    Log.INFO, HookerSupport.TAG,
-                    "sleep-mode: WiFi left to the ROM policy (keepalive master switch off)"
+                    Log.ERROR, HookerSupport.TAG,
+                    "Failed to evaluate WifiManager#setWifiEnabled keepalive hook", t
                 )
-                return@intercept chain.proceed()
             }
-            module.logGated(
-                Log.INFO, HookerSupport.TAG,
-                "sleep-mode: kept WiFi on (sleep would have turned it off)"
-            )
-            // Report success so the caller does not retry or log a failure.
-            true
+            if (handled) override else chain.proceed()
         }
         module.deoptimize(wifiMethod)
 
         dataMethod.isAccessible = true
         env.hookE(dataMethod).intercept { chain: XposedInterface.Chain ->
-            val enabling = chain.getArg(1) == true
-            if (enabling || !calledFromSleepApply()) {
-                return@intercept chain.proceed()
-            }
-            // One line per sleep entry either way, so the night's log states
-            // which policy ran instead of leaving it to be inferred. The reason
-            // is either switch off: the master (WiFi) off also turns the data
-            // sub-switch off.
-            if (!isSleepKeepaliveDataEnabled(module)) {
+            var handled = false
+            try {
+                val enabling = chain.getArg(1) == true
+                if (!enabling && calledFromSleepApply()) {
+                    // One line per sleep entry either way, so the night's log states
+                    // which policy ran instead of leaving it to be inferred. The reason
+                    // is either switch off: the master (WiFi) off also turns the data
+                    // sub-switch off.
+                    if (!isSleepKeepaliveDataEnabled(module)) {
+                        module.logGated(
+                            Log.INFO, HookerSupport.TAG,
+                            "sleep-mode: mobile data left to the ROM policy " +
+                                "(mobile-data switch off, or Wi-Fi master switch off)"
+                        )
+                    } else {
+                        // The data switch is a sub-switch: it only counts while the WiFi
+                        // master is on, which [isSleepKeepaliveDataEnabled] already checked.
+                        module.logGated(
+                            Log.INFO, HookerSupport.TAG,
+                            "sleep-mode: kept mobile data on (Wi-Fi master and data sub-switch on)"
+                        )
+                        handled = true
+                    }
+                }
+            } catch (t: Throwable) {
                 module.logGated(
-                    Log.INFO, HookerSupport.TAG,
-                    "sleep-mode: mobile data left to the ROM policy " +
-                        "(mobile-data switch off, or Wi-Fi master switch off)"
+                    Log.ERROR, HookerSupport.TAG,
+                    "Failed to evaluate CommonAdapter#setDataEnabled keepalive hook", t
                 )
-                return@intercept chain.proceed()
             }
-            // The data switch is a sub-switch: it only counts while the WiFi
-            // master is on, which [isSleepKeepaliveDataEnabled] already checked.
-            module.logGated(
-                Log.INFO, HookerSupport.TAG,
-                "sleep-mode: kept mobile data on (Wi-Fi master and data sub-switch on)"
-            )
-            null
+            if (handled) null else chain.proceed()
         }
         module.deoptimize(dataMethod)
 

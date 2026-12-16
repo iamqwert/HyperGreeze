@@ -17,7 +17,7 @@ class CoreHookBehaviorTest {
     private val otherUid = 10136
     private val isGms: (Int) -> Boolean = { it == gmsUid }
 
-    // ---------- GmsSupport.hookGmsObserver: OS4 vs OS3 firmware matrix ----------
+    // ---------- PowerKeeperHooks.hookGmsObserver: OS4 vs OS3 firmware matrix ----------
 
     class FakeOs4NetdExecutor {
         fun execute(timeout: Int, type: String, cmd: String, args: Array<Any>): Int = 0
@@ -54,7 +54,7 @@ class CoreHookBehaviorTest {
             )
         )
         fw.installBook.installPassCollecting = true
-        GmsSupport.hookGmsObserver(fw.env(loader, gmsUid = gmsUid, isGmsUid = isGms))
+        PowerKeeperHooks.hookGmsObserver(fw.env(loader, gmsUid = gmsUid, isGmsUid = isGms))
         fw.installBook.installPassCollecting = false
         fw.installBook.logSummary("com.miui.powerkeeper")
 
@@ -117,7 +117,7 @@ class CoreHookBehaviorTest {
                 "com.miui.powerkeeper.utils.GmsObserver" to FakeOs3GmsObserver::class.java
             )
         )
-        GmsSupport.hookGmsObserver(fw.env(loader, gmsUid = gmsUid, isGmsUid = isGms))
+        PowerKeeperHooks.hookGmsObserver(fw.env(loader, gmsUid = gmsUid, isGmsUid = isGms))
         fw.installBook.logSummary("com.miui.powerkeeper")
 
         val summary = fw.installBook.lastSummary!!

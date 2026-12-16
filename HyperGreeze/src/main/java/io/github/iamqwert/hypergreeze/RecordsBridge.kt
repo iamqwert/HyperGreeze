@@ -262,11 +262,30 @@ internal object RecordsBridge {
 
             val binder = activityBinder()
                 ?: return DumpResult.Failed("activity service unavailable")
-            // Same argument list as `dumpsys activity service <component>`.
-            binder.dump(writeEnd.fileDescriptor, arrayOf("service", COMPONENT))
-            try {
-                writeEnd.close()
-            } catch (ignored: Throwable) {
+            var dumpFailure: Throwable? = null
+            val dumpThread = Thread({
+                try {
+                    // Same argument list as `dumpsys activity service <component>`.
+                    binder.dump(writeEnd.fileDescriptor, arrayOf("service", COMPONENT))
+                } catch (t: Throwable) {
+                    dumpFailure = t
+                } finally {
+                    try {
+                        writeEnd.close()
+                    } catch (ignored: Throwable) {
+                    }
+                }
+            }, "fcmlive-records-dump").apply {
+                isDaemon = true
+                start()
+            }
+            dumpThread.join(READ_TIMEOUT_MS)
+            if (dumpThread.isAlive) {
+                try {
+                    readEnd.close()
+                } catch (ignored: Throwable) {
+                }
+                return DumpResult.Failed("dump call timed out")
             }
             reader.join(READ_TIMEOUT_MS)
             if (reader.isAlive) {
@@ -275,6 +294,9 @@ internal object RecordsBridge {
                 } catch (ignored: Throwable) {
                 }
                 return DumpResult.Failed("dump read timed out")
+            }
+            dumpFailure?.let {
+                return DumpResult.Failed("dump call failed: ${it.message ?: it.javaClass.simpleName}")
             }
             readFailure?.let {
                 return DumpResult.Failed("dump read failed: ${it.message ?: it.javaClass.simpleName}")
