@@ -440,8 +440,8 @@ internal object SleepModeGate {
         sleepKeepaliveEnabled = prefs.getBoolean(Prefs.KEY_SLEEP_KEEPALIVE, false)
         // The mobile-data row only exists under the Wi-Fi master switch, so its
         // key is honoured only while the master is on — a leftover
-        // sleep_keepalive_data=true with the master off (older builds, an
-        // imported backup) must not keep the cellular radio up by itself.
+        // sleep_keepalive_data=true with the master off (older builds) must not
+        // keep the cellular radio up by itself.
         sleepKeepaliveDataEnabled = sleepKeepaliveEnabled &&
             prefs.getBoolean(Prefs.KEY_SLEEP_KEEPALIVE_DATA, false)
         sleepSwitchesLoaded = true

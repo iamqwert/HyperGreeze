@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
     /** The settings tab's update-row subtitle, computed once at creation. */
     private var settingsVersionLine = ""
 
-    /** The about page hero's release tag ("v4.2.0 (54)"), computed once. */
+    /** The about page hero's release tag ("v4.8.0 (61)"), computed once. */
     private var settingsVersionTag = ""
 
     /** Palette this activity was painted with; a mismatch on resume = repaint. */
@@ -1307,7 +1307,7 @@ class MainActivity : ComponentActivity() {
                         "${service.frameworkVersion} (${service.frameworkVersionCode})"
                     }.getOrDefault("")
                     runOnUiThreadSafe {
-                        // Publish for other screens (About import/export).
+                        // Publish the bound remote preferences for other screens.
                         Prefs.setRemote(remotePrefs())
                         // Remote prefs are the source of truth once bound.
                         reloadAllowlist()

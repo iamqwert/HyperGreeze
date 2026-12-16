@@ -52,7 +52,7 @@
 #
 # The companion rule `-keep class androidx.activity.compose.** { *; }` went for a
 # different reason: a blanket keep is not what makes Compose work here. The single
-# Activity (MainActivity, an AppCompatActivity) hosts a `ComposeView` +
+# Activity (MainActivity, a ComponentActivity) hosts a `ComposeView` +
 # `setContentView`, i.e. `androidx.compose.ui.platform.ComposeView#setContent`,
 # never `androidx.activity.compose.setContent`. The module is on the runtime
 # classpath and one API in it is genuinely called —

@@ -1,7 +1,7 @@
 # CodeQL —— 高级设置（advanced setup）。java-kotlin 原本用显式手动构建（见下方 workaround）。
 #
 # 为什么不能用默认设置（default setup）：
-#   仓库含 Kotlin 代码（HyperGreeze/.../UnsafeUtils.kt）。CodeQL 对 Kotlin 只支持
+#   仓库含 Kotlin 代码（HyperGreeze/...）。CodeQL 对 Kotlin 只支持
 #   `autobuild` / `manual`，**没有 `none`**；因此默认设置必然选 autobuild，由它自己跑
 #   `./gradlew build`。而 release 打包任务在缺少 local.properties:storeFile 时会按设计抛出
 #   GradleException（防止用公开 debug 密钥签出「正式包」，见 HyperGreeze/build.gradle 的

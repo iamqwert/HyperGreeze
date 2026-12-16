@@ -179,6 +179,23 @@ jobs:
             ./gradlew --no-daemon -PallowDebugSignedRelease :HyperGreeze:assembleRelease
           fi
 
+      - name: Verify APK metadata
+        run: |
+          apk=$(ls HyperGreeze/build/outputs/apk/release/*.apk | head -1)
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -1)
+          perms=$("$aapt2" dump permissions "$apk")
+          echo "$perms"
+          echo "$perms" | grep -q "android.permission.INTERNET"
+          unexpected=$(echo "$perms" | grep "uses-permission:" \
+            | grep -v "android.permission.INTERNET" \
+            | grep -v "android.permission.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" || true)
+          if [ -n "$unexpected" ]; then
+            echo "Unexpected permission(s): $unexpected"
+            exit 1
+          fi
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -qx "minApiVersion=102"
+          unzip -p "$apk" META-INF/xposed/java_init.list | grep -qx "io.github.iamqwert.hypergreeze.Hooker"
+
       - name: Stage release artifacts
         # `upload-artifact` stores what it is given relative to the *least common
         # ancestor* of the paths, not flattened. Listing the APK (under

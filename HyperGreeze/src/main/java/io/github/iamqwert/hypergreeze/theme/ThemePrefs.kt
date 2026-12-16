@@ -82,10 +82,19 @@ object ThemePrefs {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }
 
+    private fun SharedPreferences.safeBoolean(key: String, def: Boolean): Boolean =
+        try { getBoolean(key, def) } catch (_: Throwable) { def }
+
+    private fun SharedPreferences.safeInt(key: String, def: Int): Int =
+        try { getInt(key, def) } catch (_: Throwable) { def }
+
+    private fun SharedPreferences.safeFloat(key: String, def: Float): Float =
+        try { getFloat(key, def) } catch (_: Throwable) { def }
+
     @JvmStatic
     fun themeMode(context: Context): Int {
         val p = prefs(context)
-        var mode = p.getInt(KEY_THEME_MODE, MODE_SYSTEM)
+        var mode = p.safeInt(KEY_THEME_MODE, MODE_SYSTEM)
         // A build before the AMOLED retirement may have stored the pure-black
         // variant; demote it to the ordinary dark mode rather than letting the
         // range check below fall back to 跟随系统.
@@ -123,7 +132,7 @@ object ThemePrefs {
             p.edit().putInt(KEY_UI_STYLE, initial).apply()
             return initial
         }
-        val stored = p.getInt(KEY_UI_STYLE, UI_STYLE_MATERIAL)
+        val stored = p.safeInt(KEY_UI_STYLE, UI_STYLE_MATERIAL)
         if (stored == UI_STYLE_SOFT_GLASS_LEGACY ||
             p.contains(KEY_MIUIX_FLAVOR_RETIRED) ||
             p.contains(KEY_FLOATING_BAR_RETIRED) ||
@@ -171,7 +180,7 @@ object ThemePrefs {
 
     /**
      * Writes 界面风格. Only Material 3 and Miuix (OS 4 柔光玻璃) are offered;
-     * a legacy [UI_STYLE_SOFT_GLASS_LEGACY] (from older backups) folds into
+     * a legacy [UI_STYLE_SOFT_GLASS_LEGACY] (from older builds) folds into
      * [UI_STYLE_MIUIX].
      */
     @JvmStatic
@@ -192,7 +201,7 @@ object ThemePrefs {
      */
     @JvmStatic
     fun miuixMonet(context: Context): Boolean {
-        return prefs(context).getBoolean(KEY_MIUIX_MONET, false)
+        return prefs(context).safeBoolean(KEY_MIUIX_MONET, false)
     }
 
     @JvmStatic
@@ -208,7 +217,7 @@ object ThemePrefs {
      */
     @JvmStatic
     fun miuixAccent(context: Context): Int {
-        return prefs(context).getInt(KEY_MIUIX_ACCENT, 0)
+        return prefs(context).safeInt(KEY_MIUIX_ACCENT, 0)
     }
 
     @JvmStatic
@@ -222,7 +231,7 @@ object ThemePrefs {
      */
     @JvmStatic
     fun paletteStyle(context: Context): Scheme.Variant {
-        val ordinal = prefs(context).getInt(KEY_PALETTE_STYLE, DEFAULT_STYLE)
+        val ordinal = prefs(context).safeInt(KEY_PALETTE_STYLE, DEFAULT_STYLE)
         val values = Scheme.Variant.values()
         return if (ordinal in values.indices) values[ordinal] else values[DEFAULT_STYLE]
     }
@@ -260,7 +269,7 @@ object ThemePrefs {
      */
     @JvmStatic
     fun specVersion(context: Context): Int {
-        val stored = prefs(context).getInt(KEY_SPEC, DEFAULT_SPEC)
+        val stored = prefs(context).safeInt(KEY_SPEC, DEFAULT_SPEC)
         val requested = if (stored in SPEC_2021..SPEC_2026) stored else DEFAULT_SPEC
         val style = paletteStyle(context)
         return when {
@@ -304,7 +313,7 @@ object ThemePrefs {
     /** Whether colors follow the wallpaper; when off, [seedColor] wins. */
     @JvmStatic
     fun dynamicColor(context: Context): Boolean {
-        return prefs(context).getBoolean(KEY_DYNAMIC_COLOR, true)
+        return prefs(context).safeBoolean(KEY_DYNAMIC_COLOR, true)
     }
 
     @JvmStatic
@@ -315,7 +324,7 @@ object ThemePrefs {
     /** Custom seed (ARGB) used while dynamic color is off; 0 means unset. */
     @JvmStatic
     fun seedColor(context: Context): Int {
-        return prefs(context).getInt(KEY_SEED_COLOR, 0)
+        return prefs(context).safeInt(KEY_SEED_COLOR, 0)
     }
 
     @JvmStatic
@@ -325,7 +334,7 @@ object ThemePrefs {
 
     @JvmStatic
     fun enableBlur(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_ENABLE_BLUR, true)
+        prefs(context).safeBoolean(KEY_ENABLE_BLUR, true)
 
     @JvmStatic
     fun setEnableBlur(context: Context, enabled: Boolean) {
@@ -334,7 +343,7 @@ object ThemePrefs {
 
     @JvmStatic
     fun enablePageUserScroll(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_ENABLE_PAGE_USER_SCROLL, true)
+        prefs(context).safeBoolean(KEY_ENABLE_PAGE_USER_SCROLL, true)
 
     @JvmStatic
     fun setEnablePageUserScroll(context: Context, enabled: Boolean) {
@@ -343,7 +352,7 @@ object ThemePrefs {
 
     @JvmStatic
     fun pagerGestureMode(context: Context): Int {
-        val stored = prefs(context).getInt(KEY_PAGER_GESTURE_MODE, PAGER_GESTURE_CROSS_AXIS)
+        val stored = prefs(context).safeInt(KEY_PAGER_GESTURE_MODE, PAGER_GESTURE_CROSS_AXIS)
         return if (stored == PAGER_GESTURE_DEFAULT) PAGER_GESTURE_DEFAULT else PAGER_GESTURE_CROSS_AXIS
     }
 
@@ -359,7 +368,7 @@ object ThemePrefs {
 
     @JvmStatic
     fun densityScale(context: Context): Float =
-        normalizeDensityScale(prefs(context).getFloat(KEY_DENSITY_SCALE, DEFAULT_DENSITY_SCALE))
+        normalizeDensityScale(prefs(context).safeFloat(KEY_DENSITY_SCALE, DEFAULT_DENSITY_SCALE))
 
     @JvmStatic
     fun setDensityScale(context: Context, scale: Float) {
@@ -368,7 +377,7 @@ object ThemePrefs {
 
     @JvmStatic
     fun enableSwipeBack(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_ENABLE_SWIPE_BACK, false)
+        prefs(context).safeBoolean(KEY_ENABLE_SWIPE_BACK, false)
 
     @JvmStatic
     fun setEnableSwipeBack(context: Context, enabled: Boolean) {
@@ -377,7 +386,7 @@ object ThemePrefs {
 
     @JvmStatic
     fun dynamicLauncherIcon(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_DYNAMIC_LAUNCHER_ICON, false)
+        prefs(context).safeBoolean(KEY_DYNAMIC_LAUNCHER_ICON, false)
 
     @JvmStatic
     fun setDynamicLauncherIcon(context: Context, enabled: Boolean) {
@@ -386,7 +395,7 @@ object ThemePrefs {
 
     @JvmStatic
     fun startTab(context: Context): Int {
-        val raw = prefs(context).getInt(KEY_START_TAB, START_TAB_MODULES)
+        val raw = prefs(context).safeInt(KEY_START_TAB, START_TAB_MODULES)
         return if (raw in START_TAB_MODULES..START_TAB_SETTINGS) raw else START_TAB_MODULES
     }
 

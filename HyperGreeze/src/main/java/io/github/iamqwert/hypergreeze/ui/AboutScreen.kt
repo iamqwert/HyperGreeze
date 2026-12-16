@@ -144,7 +144,7 @@ data class AboutActions(
     val onUpdateOpen: () -> Unit,
     /** Version line, read from PackageManager — the update check's own source. */
     val versionLine: String,
-    /** Hero release tag: version name plus the version code, e.g. "v4.2.0 (54)". */
+    /** Hero release tag: version name plus the version code, e.g. "v4.8.0 (61)". */
     val versionTag: String,
     /** Repaint View-side chrome (window background, back-preview snapshot). */
     val onAppearanceChange: () -> Unit,
@@ -832,8 +832,8 @@ private fun AboutBody(
     // screen state by definition.
     var hideIcon by remember { mutableStateOf(LauncherIcon.isHidden(context)) }
     // Read once per screen: the hook side owns the live value, and the mirror
-    // is only the answer the UI last left behind (same rule as the experiment
-    // page's mirrors).
+    // is only the answer the UI last left behind (same rule as other settings
+    // mirrors).
     var wechatDozeKeepout by remember { mutableStateOf(Prefs.readLocalWechatDozeKeepout(context)) }
     // 移动数据子开关只在 WiFi 主开关开启时展示并生效。
     var sleepKeepalive by remember { mutableStateOf(Prefs.readLocalSleepKeepalive(context)) }
@@ -1343,8 +1343,8 @@ private fun AboutScreenPreview() {
                     onLicenses = {},
                     onCheckUpdate = {},
                     onUpdateOpen = {},
-                    versionLine = "当前版本 3.7.0 (45)",
-                    versionTag = "v3.7.0 (45)",
+                    versionLine = "当前版本 4.8.0 (61)",
+                    versionTag = "v4.8.0 (61)",
                     onAppearanceChange = {},
                     onPredictiveBackChange = {}
                 )

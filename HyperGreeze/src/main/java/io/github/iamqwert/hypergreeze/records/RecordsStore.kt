@@ -239,14 +239,6 @@ object RecordsStore {
         }
     }
 
-    fun clear(context: Context) {
-        clearFile(file(context))
-    }
-
-    internal fun clearFile(file: File) {
-        synchronized(storeLock) { file.delete() }
-    }
-
     private fun trim(events: List<GcmEvent>, now: Long, maxRows: Int): List<GcmEvent> =
         events.asSequence()
             .filter { it.ts >= now - RETENTION_MS }

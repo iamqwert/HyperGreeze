@@ -45,7 +45,7 @@ class AboutDelegate(
         return activity.getString(R.string.about_sub_check_update, name, info.longVersionCode)
     }
 
-    /** Hero release tag, e.g. "v4.2.0 (54)". */
+    /** Hero release tag, e.g. "v4.8.0 (61)". */
     fun versionTag(): String = try {
         val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
         "v${info.versionName} (${info.longVersionCode})"

@@ -3,8 +3,10 @@ package io.github.iamqwert.hypergreeze
 import android.content.Context
 import android.content.SharedPreferences
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * FCM wake allowlist, shared between the module's settings UI (app process) and
@@ -191,7 +193,7 @@ object Prefs {
         if (prefs == null) {
             return HashSet()
         }
-        val set = prefs.getStringSet(KEY_ALLOWLIST, Collections.emptySet())
+        val set = prefs.safeStringSet(KEY_ALLOWLIST, Collections.emptySet())
         return if (set != null) HashSet(set) else HashSet()
     }
 
@@ -207,15 +209,7 @@ object Prefs {
      */
     @JvmStatic
     fun hasPendingPush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_PENDING_PUSH, false)
-    }
-
-    private fun markPendingPush(context: Context) {
-        localPrefs(context).edit().putBoolean(KEY_PENDING_PUSH, true).apply()
-    }
-
-    private fun clearPendingPush(context: Context) {
-        localPrefs(context).edit().putBoolean(KEY_PENDING_PUSH, false).apply()
+        return localPrefs(context).safeBoolean(KEY_PENDING_PUSH, false)
     }
 
     /**
@@ -224,13 +218,13 @@ object Prefs {
      */
     @JvmStatic
     fun readLocalSleepKeepalive(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_SLEEP_KEEPALIVE, false)
+        return localPrefs(context).safeBoolean(KEY_SLEEP_KEEPALIVE, false)
     }
 
     /** Sleep-keepalive counterpart of [hasPendingPush]. */
     @JvmStatic
     fun hasPendingSleepKeepalivePush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, false)
+        return localPrefs(context).safeBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, false)
     }
 
     /** Writes the mirror and remote; the PowerKeeper hook reads lazily, so no reboot. */
@@ -240,32 +234,25 @@ object Prefs {
         remotePrefs: SharedPreferences?,
         enabled: Boolean
     ) {
-        val app = appContext(context)
-        localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE, enabled).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, true).apply()
-            return
-        }
-        localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putBoolean(KEY_SLEEP_KEEPALIVE, enabled).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_PENDING_PUSH, true).apply()
-            }
-        }
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_SLEEP_KEEPALIVE_PENDING_PUSH,
+            local = { it.putBoolean(KEY_SLEEP_KEEPALIVE, enabled) },
+            remote = { it.putBoolean(KEY_SLEEP_KEEPALIVE, enabled) }
+        )
     }
 
     /** Sleep-keepalive data switch value as the UI last left it. */
     @JvmStatic
     fun readLocalSleepKeepaliveData(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_SLEEP_KEEPALIVE_DATA, false)
+        return localPrefs(context).safeBoolean(KEY_SLEEP_KEEPALIVE_DATA, false)
     }
 
     /** Sleep-keepalive data counterpart of [hasPendingPush]. */
     @JvmStatic
     fun hasPendingSleepKeepaliveDataPush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, false)
+        return localPrefs(context).safeBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, false)
     }
 
     /** Same shape as [writeSleepKeepalive]. */
@@ -275,21 +262,13 @@ object Prefs {
         remotePrefs: SharedPreferences?,
         enabled: Boolean
     ) {
-        val app = appContext(context)
-        localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_DATA, enabled).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, true).apply()
-            return
-        }
-        localPrefs(app).edit().putBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putBoolean(KEY_SLEEP_KEEPALIVE_DATA, enabled).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit()
-                    .putBoolean(KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH, true).apply()
-            }
-        }
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_SLEEP_KEEPALIVE_DATA_PENDING_PUSH,
+            local = { it.putBoolean(KEY_SLEEP_KEEPALIVE_DATA, enabled) },
+            remote = { it.putBoolean(KEY_SLEEP_KEEPALIVE_DATA, enabled) }
+        )
     }
 
     /**
@@ -298,13 +277,13 @@ object Prefs {
      */
     @JvmStatic
     fun readLocalWechatDozeKeepout(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_WECHAT_DOZE_KEEPOUT, false)
+        return localPrefs(context).safeBoolean(KEY_WECHAT_DOZE_KEEPOUT, false)
     }
 
     /** WeChat-doze-keepout counterpart of [hasPendingPush]. */
     @JvmStatic
     fun hasPendingWechatDozeKeepoutPush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, false)
+        return localPrefs(context).safeBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, false)
     }
 
     /** Same shape as [writeSleepKeepalive]. */
@@ -314,33 +293,26 @@ object Prefs {
         remotePrefs: SharedPreferences?,
         enabled: Boolean
     ) {
-        val app = appContext(context)
-        localPrefs(app).edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT, enabled).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, true).apply()
-            return
-        }
-        localPrefs(app).edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT, enabled).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit().putBoolean(KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH, true).apply()
-            }
-        }
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_WECHAT_DOZE_KEEPOUT_PENDING_PUSH,
+            local = { it.putBoolean(KEY_WECHAT_DOZE_KEEPOUT, enabled) },
+            remote = { it.putBoolean(KEY_WECHAT_DOZE_KEEPOUT, enabled) }
+        )
     }
 
     /** Relaxed WiFi weak-signal switch value as the UI last left it. */
     @JvmStatic
     fun readLocalWifiWeakSignalSwitchRelaxed(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED, false)
+        return localPrefs(context).safeBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED, false)
     }
 
     /** Relaxed WiFi weak-signal switch counterpart of [hasPendingPush]. */
     @JvmStatic
     fun hasPendingWifiWeakSignalSwitchRelaxedPush(context: Context): Boolean {
         return localPrefs(context)
-            .getBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH, false)
+            .safeBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH, false)
     }
 
     /** Same shape as [writeSleepKeepalive]. */
@@ -350,24 +322,13 @@ object Prefs {
         remotePrefs: SharedPreferences?,
         enabled: Boolean
     ) {
-        val app = appContext(context)
-        localPrefs(app).edit().putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED, enabled).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit()
-                .putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH, true).apply()
-            return
-        }
-        localPrefs(app).edit()
-            .putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit()
-                    .putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED, enabled).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit()
-                    .putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH, true).apply()
-            }
-        }
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED_PENDING_PUSH,
+            local = { it.putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED, enabled) },
+            remote = { it.putBoolean(KEY_WIFI_WEAK_SIGNAL_SWITCH_RELAXED, enabled) }
+        )
     }
 
     /** True when [value] is within the stepless slider's range. */
@@ -386,7 +347,7 @@ object Prefs {
     @JvmStatic
     fun readLocalWifiWeakSignalFloor(context: Context): Int {
         return sanitizeWeakSignalFloor(
-            localPrefs(context).getInt(KEY_WIFI_WEAK_SIGNAL_FLOOR, WIFI_WEAK_SIGNAL_FLOOR_DEFAULT)
+            localPrefs(context).safeInt(KEY_WIFI_WEAK_SIGNAL_FLOOR, WIFI_WEAK_SIGNAL_FLOOR_DEFAULT)
         )
     }
 
@@ -394,7 +355,7 @@ object Prefs {
     @JvmStatic
     fun hasPendingWifiWeakSignalFloorPush(context: Context): Boolean {
         return localPrefs(context)
-            .getBoolean(KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH, false)
+            .safeBoolean(KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH, false)
     }
 
     /** Same shape as [writeSleepKeepalive], writing an Int. */
@@ -405,35 +366,25 @@ object Prefs {
         floor: Int
     ) {
         val value = sanitizeWeakSignalFloor(floor)
-        val app = appContext(context)
-        localPrefs(app).edit().putInt(KEY_WIFI_WEAK_SIGNAL_FLOOR, value).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit()
-                .putBoolean(KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH, true).apply()
-            return
-        }
-        localPrefs(app).edit()
-            .putBoolean(KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putInt(KEY_WIFI_WEAK_SIGNAL_FLOOR, value).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit()
-                    .putBoolean(KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH, true).apply()
-            }
-        }
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_WIFI_WEAK_SIGNAL_FLOOR_PENDING_PUSH,
+            local = { it.putInt(KEY_WIFI_WEAK_SIGNAL_FLOOR, value) },
+            remote = { it.putInt(KEY_WIFI_WEAK_SIGNAL_FLOOR, value) }
+        )
     }
 
     /** Debug-log switch value as the UI last left it. */
     @JvmStatic
     fun readLocalDebugLog(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_DEBUG_LOG, false)
+        return localPrefs(context).safeBoolean(KEY_DEBUG_LOG, false)
     }
 
     /** Debug-log counterpart of [hasPendingPush]. */
     @JvmStatic
     fun hasPendingDebugLogPush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_DEBUG_LOG_PENDING_PUSH, false)
+        return localPrefs(context).safeBoolean(KEY_DEBUG_LOG_PENDING_PUSH, false)
     }
 
     /** Same shape as [writeSleepKeepalive]. */
@@ -443,29 +394,19 @@ object Prefs {
         remotePrefs: SharedPreferences?,
         enabled: Boolean
     ) {
-        val app = appContext(context)
-        localPrefs(app).edit().putBoolean(KEY_DEBUG_LOG, enabled).apply()
-        if (remotePrefs == null) {
-            localPrefs(app).edit()
-                .putBoolean(KEY_DEBUG_LOG_PENDING_PUSH, true).apply()
-            return
-        }
-        localPrefs(app).edit()
-            .putBoolean(KEY_DEBUG_LOG_PENDING_PUSH, false).apply()
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putBoolean(KEY_DEBUG_LOG, enabled).commit()
-            } catch (t: Throwable) {
-                localPrefs(app).edit()
-                    .putBoolean(KEY_DEBUG_LOG_PENDING_PUSH, true).apply()
-            }
-        }
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_DEBUG_LOG_PENDING_PUSH,
+            local = { it.putBoolean(KEY_DEBUG_LOG, enabled) },
+            remote = { it.putBoolean(KEY_DEBUG_LOG, enabled) }
+        )
     }
 
     /** 记录页归档的行数上限；不在档位上的值（手改 prefs、菜单将来再变）回默认。 */
     @JvmStatic
     fun readRecordRows(context: Context): Int {
-        val stored = localPrefs(context).getInt(KEY_RECORD_ROWS, DEFAULT_RECORD_ROWS)
+        val stored = localPrefs(context).safeInt(KEY_RECORD_ROWS, DEFAULT_RECORD_ROWS)
         return if (stored in RECORD_ROWS_CHOICES) stored else DEFAULT_RECORD_ROWS
     }
 
@@ -479,7 +420,7 @@ object Prefs {
     /** [KEY_PREDICTIVE_BACK] as the settings switch last left it. */
     @JvmStatic
     fun readPredictiveBack(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_PREDICTIVE_BACK, true)
+        return localPrefs(context).safeBoolean(KEY_PREDICTIVE_BACK, true)
     }
 
     /** Persist 预测性返回; [MainActivity]'s page stack updates its own state on toggle. */
@@ -491,27 +432,19 @@ object Prefs {
     /** Auto-check switch value as the UI last left it. */
     @JvmStatic
     fun readLocalAutoCheckNew(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_AUTO_CHECK_NEW, false)
+        return localPrefs(context).safeBoolean(KEY_AUTO_CHECK_NEW, false)
     }
 
     /** Auto-check counterpart of [hasPendingPush]. */
     @JvmStatic
     fun hasPendingAutoCheckPush(context: Context): Boolean {
-        return localPrefs(context).getBoolean(KEY_AUTO_CHECK_PENDING_PUSH, false)
+        return localPrefs(context).safeBoolean(KEY_AUTO_CHECK_PENDING_PUSH, false)
     }
 
     /** Null when never written; an empty written set is a real answer. */
     @JvmStatic
     fun readLocalAutoCheckBaseline(context: Context): Set<String>? {
-        return localPrefs(context).getStringSet(KEY_AUTO_CHECK_BASELINE, null)
-    }
-
-    private fun markPendingAutoCheckPush(context: Context) {
-        localPrefs(context).edit().putBoolean(KEY_AUTO_CHECK_PENDING_PUSH, true).apply()
-    }
-
-    private fun clearPendingAutoCheckPush(context: Context) {
-        localPrefs(context).edit().putBoolean(KEY_AUTO_CHECK_PENDING_PUSH, false).apply()
+        return localPrefs(context).safeStringSet(KEY_AUTO_CHECK_BASELINE, null)
     }
 
     /**
@@ -527,26 +460,19 @@ object Prefs {
         baseline: Set<String>
     ) {
         val copy = HashSet(baseline)
-        val app = appContext(context)
-        localPrefs(app).edit()
-            .putBoolean(KEY_AUTO_CHECK_NEW, enabled)
-            .putStringSet(KEY_AUTO_CHECK_BASELINE, copy)
-            .apply()
-        if (remotePrefs == null) {
-            markPendingAutoCheckPush(app)
-            return
-        }
-        clearPendingAutoCheckPush(app)
-        WRITER.execute {
-            try {
-                remotePrefs.edit()
-                    .putBoolean(KEY_AUTO_CHECK_NEW, enabled)
-                    .putStringSet(KEY_AUTO_CHECK_BASELINE, copy)
-                    .commit()
-            } catch (t: Throwable) {
-                markPendingAutoCheckPush(app)
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_AUTO_CHECK_PENDING_PUSH,
+            local = {
+                it.putBoolean(KEY_AUTO_CHECK_NEW, enabled)
+                it.putStringSet(KEY_AUTO_CHECK_BASELINE, copy)
+            },
+            remote = {
+                it.putBoolean(KEY_AUTO_CHECK_NEW, enabled)
+                it.putStringSet(KEY_AUTO_CHECK_BASELINE, copy)
             }
-        }
+        )
     }
 
     /**
@@ -560,20 +486,13 @@ object Prefs {
         baseline: Set<String>
     ) {
         val copy = HashSet(baseline)
-        val app = appContext(context)
-        localPrefs(app).edit().putStringSet(KEY_AUTO_CHECK_BASELINE, copy).apply()
-        if (remotePrefs == null) {
-            markPendingAutoCheckPush(app)
-            return
-        }
-        clearPendingAutoCheckPush(app)
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putStringSet(KEY_AUTO_CHECK_BASELINE, copy).commit()
-            } catch (t: Throwable) {
-                markPendingAutoCheckPush(app)
-            }
-        }
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_AUTO_CHECK_PENDING_PUSH,
+            local = { it.putStringSet(KEY_AUTO_CHECK_BASELINE, copy) },
+            remote = { it.putStringSet(KEY_AUTO_CHECK_BASELINE, copy) }
+        )
     }
 
     /**
@@ -642,16 +561,16 @@ object Prefs {
             return
         }
         WRITER.execute {
-            try {
+            val removed = try {
                 val remote = remotePrefs.edit()
                 for (key in RETIRED_CONFIG_KEYS) {
                     remote.remove(key)
                 }
                 remote.commit()
-            } catch (ignored: Throwable) {
-                // Left as it was: the call runs again on the next bind, so a
-                // failed removal costs one more attempt and nothing else.
+            } catch (_: Throwable) {
+                false
             }
+            if (!removed) return@execute
             val local = localPrefs(app).edit()
             for (key in RETIRED_CONFIG_KEYS) {
                 local.remove(key)
@@ -680,6 +599,58 @@ object Prefs {
         thread
     }
 
+    private val writeLock = Any()
+    private val writeVersions = ConcurrentHashMap<String, AtomicLong>()
+
+    private fun SharedPreferences.safeBoolean(key: String, def: Boolean): Boolean =
+        try { getBoolean(key, def) } catch (_: Throwable) { def }
+
+    private fun SharedPreferences.safeInt(key: String, def: Int): Int =
+        try { getInt(key, def) } catch (_: Throwable) { def }
+
+    private fun SharedPreferences.safeStringSet(key: String, def: Set<String>?): Set<String>? =
+        try { getStringSet(key, def) } catch (_: Throwable) { def }
+
+    /**
+     * Writes the local mirror and marks the key pending in one local commit,
+     * then pushes to the remote prefs on the single writer. Pending is cleared
+     * only after a successful remote commit and only when no newer local write
+     * for the same key was queued in the meantime.
+     */
+    private fun localThenRemote(
+        context: Context,
+        remotePrefs: SharedPreferences?,
+        pendingKey: String,
+        local: (SharedPreferences.Editor) -> Unit,
+        remote: (SharedPreferences.Editor) -> Unit
+    ) {
+        val app = appContext(context)
+        val version: Long
+        synchronized(writeLock) {
+            version = writeVersions.computeIfAbsent(pendingKey) { AtomicLong() }.incrementAndGet()
+            val editor = localPrefs(app).edit()
+            local(editor)
+            editor.putBoolean(pendingKey, true)
+            editor.apply()
+            if (remotePrefs != null) {
+                WRITER.execute {
+                    val committed = try {
+                        val remoteEditor = remotePrefs.edit()
+                        remote(remoteEditor)
+                        remoteEditor.commit()
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (committed &&
+                        writeVersions[pendingKey]?.get() == version
+                    ) {
+                        localPrefs(app).edit().putBoolean(pendingKey, false).apply()
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Write the allowlist. The remote commit is synchronous cross-process work,
      * so it runs on [WRITER]; with a null [remotePrefs] the mirror keeps the
@@ -692,21 +663,12 @@ object Prefs {
         allowlist: Set<String>
     ) {
         val copy = HashSet(allowlist)
-        val app = appContext(context)
-        writeLocalAllowlist(app, copy)
-        if (remotePrefs == null) {
-            markPendingPush(app)
-            return
-        }
-        clearPendingPush(app)
-        WRITER.execute {
-            try {
-                remotePrefs.edit().putStringSet(KEY_ALLOWLIST, copy).commit()
-            } catch (t: Throwable) {
-                // A failed write must not pass for a live change: keep the flag so
-                // the next bind pushes the mirror up again.
-                markPendingPush(app)
-            }
-        }
+        localThenRemote(
+            context = context,
+            remotePrefs = remotePrefs,
+            pendingKey = KEY_PENDING_PUSH,
+            local = { it.putStringSet(KEY_ALLOWLIST, copy) },
+            remote = { it.putStringSet(KEY_ALLOWLIST, copy) }
+        )
     }
 }
