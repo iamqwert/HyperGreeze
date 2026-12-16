@@ -3,6 +3,9 @@ package io.github.iamqwert.hypergreeze
 import android.content.SharedPreferences
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The module-log gate behind the "显示调试日志" experiment
@@ -66,4 +69,31 @@ internal fun XposedInterface.logGated(priority: Int, tag: String, msg: String, t
         return
     }
     log(priority, tag, msg, tr)
+}
+
+private const val THROTTLE_INTERVAL_MS = 60_000L
+
+private class ThrottleState {
+    val lastMs = AtomicLong(Long.MIN_VALUE / 2)
+    val suppressed = AtomicInteger(0)
+}
+
+private val throttleStates = ConcurrentHashMap<String, ThrottleState>()
+
+/**
+ * Runtime failure log that keeps the first full stack trace and then folds
+ * identical failure sites into a periodic one-line error, so a persistent
+ * hook-callback failure cannot flood LSPosed's log on every delivery.
+ */
+internal fun XposedInterface.logErrorThrottled(message: String, t: Throwable) {
+    val state = throttleStates.computeIfAbsent(message) { ThrottleState() }
+    val now = System.nanoTime() / 1_000_000L
+    val last = state.lastMs.get()
+    if (now - last >= THROTTLE_INTERVAL_MS && state.lastMs.compareAndSet(last, now)) {
+        val dropped = state.suppressed.getAndSet(0)
+        val suffix = if (dropped > 0) " ($dropped repeat(s) suppressed)" else ""
+        logGated(Log.ERROR, HookerSupport.TAG, message + suffix, t)
+    } else {
+        state.suppressed.incrementAndGet()
+    }
 }

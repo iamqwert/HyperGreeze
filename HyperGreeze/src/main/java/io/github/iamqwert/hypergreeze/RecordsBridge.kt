@@ -15,6 +15,7 @@ import io.github.iamqwert.hypergreeze.records.StandbyQuota
 import io.github.libxposed.api.XposedInterface
 import java.io.ByteArrayOutputStream
 import java.io.FileInputStream
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The hook-side half of the 记录 tab.
@@ -78,6 +79,44 @@ internal object RecordsBridge {
     @Volatile
     private var failureLogged = false
 
+    @Volatile
+    private var standbyUnavailableLogged = false
+
+    @Volatile
+    private var standbyFailureLogged = false
+
+    private val installGeneration = AtomicLong(0L)
+    private val bridgeLock = Any()
+    @Volatile
+    private var activeContext: Context? = null
+    @Volatile
+    private var activeReceiver: BroadcastReceiver? = null
+    @Volatile
+    private var activeWorker: HandlerThread? = null
+    private val dumpLock = Any()
+    private var stuckDumpThread: Thread? = null
+
+    private fun retireActiveBridge() {
+        val previousContext: Context?
+        val previousReceiver: BroadcastReceiver?
+        val previousWorker: HandlerThread?
+        synchronized(bridgeLock) {
+            previousContext = activeContext
+            previousReceiver = activeReceiver
+            previousWorker = activeWorker
+            activeContext = null
+            activeReceiver = null
+            activeWorker = null
+        }
+        if (previousContext != null && previousReceiver != null) {
+            try {
+                previousContext.unregisterReceiver(previousReceiver)
+            } catch (ignored: Throwable) {
+            }
+        }
+        previousWorker?.quitSafely()
+    }
+
     internal fun install(
         module: XposedInterface,
         systemContext: () -> Context?,
@@ -88,12 +127,21 @@ internal object RecordsBridge {
          */
         summary: () -> String?
     ) {
+        val gen = installGeneration.incrementAndGet()
+        retireActiveBridge()
         val worker = HandlerThread("fcmlive-records").apply { start() }
+        synchronized(bridgeLock) {
+            activeWorker = worker
+        }
         val handler = Handler(worker.looper)
         var attempts = 0
         var registerAttempts = 0
         val register = object : Runnable {
             override fun run() {
+                if (installGeneration.get() != gen) {
+                    worker.quitSafely()
+                    return
+                }
                 val context = try {
                     systemContext()
                 } catch (t: Throwable) {
@@ -109,8 +157,13 @@ internal object RecordsBridge {
                             "Records bridge aborted: system context unavailable " +
                                 "after $attempts attempts"
                         )
+                        clearActiveWorker(worker)
                         worker.quitSafely()
                     }
+                    return
+                }
+                if (installGeneration.get() != gen) {
+                    worker.quitSafely()
                     return
                 }
                 val token = claimToken()
@@ -151,7 +204,7 @@ internal object RecordsBridge {
                                         // the app a second round trip it could not
                                         // complete anyway.
                                         try {
-                                            val buckets = readStandbyBuckets(context, result.text)
+                                            val buckets = readStandbyBuckets(module, context, result.text)
                                             if (buckets.isNotEmpty()) {
                                                 extras.putString(
                                                     RecordsProtocol.EXTRA_BUCKETS,
@@ -190,6 +243,23 @@ internal object RecordsBridge {
                         handler,
                         Context.RECEIVER_EXPORTED
                     )
+                    val superseded = synchronized(bridgeLock) {
+                        if (installGeneration.get() == gen) {
+                            activeContext = context
+                            activeReceiver = receiver
+                            false
+                        } else {
+                            true
+                        }
+                    }
+                    if (superseded) {
+                        try {
+                            context.unregisterReceiver(receiver)
+                        } catch (ignored: Throwable) {
+                        }
+                        worker.quitSafely()
+                        return
+                    }
                     module.logGated(
                         Log.INFO, TAG,
                         "Records bridge installed (token $token, attempts $attempts)"
@@ -214,6 +284,7 @@ internal object RecordsBridge {
                                 "after $registerAttempts attempts",
                             t
                         )
+                        clearActiveWorker(worker)
                         worker.quitSafely()
                     }
                 }
@@ -230,7 +301,22 @@ internal object RecordsBridge {
      * has answered. The read happens on its own thread so a slow GCM process
      * cannot fill the pipe and deadlock the write.
      */
+    private fun clearActiveWorker(worker: HandlerThread) {
+        synchronized(bridgeLock) {
+            if (activeWorker === worker) {
+                activeWorker = null
+            }
+        }
+    }
+
     private fun readGcmDump(module: XposedInterface): DumpResult {
+        synchronized(dumpLock) {
+            val previous = stuckDumpThread
+            if (previous != null && previous.isAlive) {
+                return DumpResult.Failed("previous dump call still blocked")
+            }
+            stuckDumpThread = null
+        }
         var pipe: Array<ParcelFileDescriptor>? = null
         var reader: Thread? = null
         val body = ByteArrayOutputStream()
@@ -281,6 +367,9 @@ internal object RecordsBridge {
             }
             dumpThread.join(READ_TIMEOUT_MS)
             if (dumpThread.isAlive) {
+                synchronized(dumpLock) {
+                    stuckDumpThread = dumpThread
+                }
                 try {
                     readEnd.close()
                 } catch (ignored: Throwable) {
@@ -338,30 +427,57 @@ internal object RecordsBridge {
      * the dump and this call) drops that package and leaves the rest — the row
      * is advisory, never load-bearing.
      */
-    private fun readStandbyBuckets(context: Context, dump: String): Map<String, Int> {
+    private fun readStandbyBuckets(
+        module: XposedInterface,
+        context: Context,
+        dump: String
+    ): Map<String, Int> {
         val packages = StandbyQuota.packagesFromDump(dump)
         if (packages.isEmpty()) return emptyMap()
         val manager = try {
             context.getSystemService(android.app.usage.UsageStatsManager::class.java)
         } catch (t: Throwable) {
             null
-        } ?: return emptyMap()
+        }
+        if (manager == null) {
+            logStandbyUnavailableOnce(module, "UsageStatsManager unavailable")
+            return emptyMap()
+        }
         val lookup = try {
             android.app.usage.UsageStatsManager::class.java
                 .getMethod("getAppStandbyBucket", String::class.java)
         } catch (t: NoSuchMethodException) {
             null
-        } ?: return emptyMap()
+        }
+        if (lookup == null) {
+            logStandbyUnavailableOnce(module, "getAppStandbyBucket unavailable")
+            return emptyMap()
+        }
         val out = LinkedHashMap<String, Int>()
+        var failures = 0
         for (pkg in packages) {
             val bucket = try {
                 (lookup.invoke(manager, pkg) as? Int) ?: continue
             } catch (t: Throwable) {
+                failures++
                 continue
             }
             out[pkg] = bucket
         }
+        if (failures > 0 && !standbyFailureLogged) {
+            standbyFailureLogged = true
+            module.logGated(
+                Log.DEBUG, TAG,
+                "standby buckets unavailable for $failures package(s)"
+            )
+        }
         return out
+    }
+
+    private fun logStandbyUnavailableOnce(module: XposedInterface, reason: String) {
+        if (standbyUnavailableLogged) return
+        standbyUnavailableLogged = true
+        module.logGated(Log.DEBUG, TAG, "standby buckets skipped: $reason")
     }
 
     /** `android.os.ServiceManager.getService("activity")`, via reflection (hidden API). */    private fun activityBinder(): IBinder? = try {

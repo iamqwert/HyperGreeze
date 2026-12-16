@@ -146,7 +146,7 @@ internal object AlarmGate {
                             }
                         }
                     } catch (t: Throwable) {
-                        module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to evaluate alarm gate", t)
+                        module.logErrorThrottled("Failed to evaluate alarm gate", t)
                     }
                     try {
                         // Counterpart of the one-shot above: proves the gate is
@@ -167,7 +167,7 @@ internal object AlarmGate {
                             }
                         }
                     } catch (t: Throwable) {
-                        module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to evaluate alarm gate (allow path)", t)
+                        module.logErrorThrottled("Failed to evaluate alarm gate (allow path)", t)
                     }
                     result
                 }
@@ -235,7 +235,7 @@ internal object AlarmGate {
             )
             return
         }
-        val pendingClear = resolvePendingPolicyClear(alarmClass)
+        val pendingClear = resolvePendingPolicyClear(module, alarmClass)
         method.isAccessible = true
         env.hookE(method).intercept { chain: XposedInterface.Chain ->
             try {
@@ -245,7 +245,7 @@ internal object AlarmGate {
                     if (env.isGmsUid(uid)) {
                         if (pendingClear != null) {
                             try {
-                                val changed = module.getInvoker(pendingClear.setPolicyElapsed)
+                                val changed = pendingClear.setPolicyElapsed
                                     .invoke(alarm, pendingClear.pendingPolicyIndex, 0L) == true
                                 if (changed && !alarmAdjustClearedLogged) {
                                     alarmAdjustClearedLogged = true
@@ -263,8 +263,7 @@ internal object AlarmGate {
                                 }
                                 return@intercept changed
                             } catch (t: Throwable) {
-                                module.logGated(
-                                    Log.ERROR, HookerSupport.TAG,
+                                module.logErrorThrottled(
                                     "adjustAlarmLocked: setPolicyElapsed failed, falling back to false", t
                                 )
                             }
@@ -280,7 +279,7 @@ internal object AlarmGate {
                     }
                 }
             } catch (t: Throwable) {
-                module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to evaluate adjustAlarmLocked", t)
+                module.logErrorThrottled("Failed to evaluate adjustAlarmLocked", t)
             }
             chain.proceed()
         }
@@ -301,10 +300,13 @@ internal object AlarmGate {
 
     private class PendingPolicyClear(
         val pendingPolicyIndex: Int,
-        val setPolicyElapsed: Method
+        val setPolicyElapsed: XposedInterface.Invoker<*, *>
     )
 
-    private fun resolvePendingPolicyClear(alarmClass: Class<*>): PendingPolicyClear? {
+    private fun resolvePendingPolicyClear(
+        module: XposedInterface,
+        alarmClass: Class<*>
+    ): PendingPolicyClear? {
         return try {
             val pendingPolicy = alarmClass.getDeclaredField("POWER_PENDING_POLICY_INDEX")
                 .apply { isAccessible = true }
@@ -324,7 +326,7 @@ internal object AlarmGate {
                 return null
             }
             setPolicy.isAccessible = true
-            PendingPolicyClear(pendingPolicy, setPolicy)
+            PendingPolicyClear(pendingPolicy, module.getInvoker(setPolicy))
         } catch (ignored: Throwable) {
             null
         }
@@ -377,7 +379,7 @@ internal object AlarmGate {
                     }
                 }
             } catch (t: Throwable) {
-                module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to evaluate $methodName", t)
+                module.logErrorThrottled("Failed to evaluate $methodName", t)
             }
             chain.proceed()
         }
@@ -435,7 +437,7 @@ internal object AlarmGate {
                     }
                 }
             } catch (t: Throwable) {
-                module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to evaluate isExemptFromSsru", t)
+                module.logErrorThrottled("Failed to evaluate isExemptFromSsru", t)
             }
             result
         }

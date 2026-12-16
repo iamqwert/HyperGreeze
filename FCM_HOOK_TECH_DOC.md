@@ -233,6 +233,7 @@ flowchart TD
   HyperGreeze active in system_server: <N> hook(s) installed, <M> target(s) absent on this ROM, <K> cross-generation (expected)
   HyperGreeze active in com.miui.powerkeeper: <N> hook(s) installed, <M> target(s) absent on this ROM, <K> cross-generation (expected)
   ```
+  若某安装组抛出异常，摘要末尾追加 `, <G> group(s) failed`；运行期 Hook 判定异常按失败点 60s 限频，首次保留完整堆栈，限频窗口内仅累计抑制次数。
 - **一次性哨兵**：4.4.0 起已撤除 30min 周期计数与 `TrafficProbe`，改为每进程一次的哨兵行——**无声即该分支在本次启动未被 ROM 走到**：
   - `isRestrictReceiver: c2dm allowed for callee=… (…, matchedBy=…, s17Flag=…)`（S10 放行真实推送；`s17Flag` 是同一 `Intent` 上 `FLAG_INCLUDE_STOPPED_PACKAGES` 的瞬时值，仅用于观察 S17 是否在这条广播上跑过，不参与放行判定。`false` 可能是 S17 未装/未跑、Intent 无显式包名，或 GMS 自行设过该位）
   - `checkApplicationAutoStart: c2dm allowed …`（S9 冷启动放行）

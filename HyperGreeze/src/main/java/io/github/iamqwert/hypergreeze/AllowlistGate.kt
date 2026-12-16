@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** FCM allowlist subsystem: remote reload, lazy freshness checks and the auto-check widening. */
 internal object AllowlistGate {
@@ -66,11 +67,11 @@ internal object AllowlistGate {
             loadAutoCheckConfig(module, prefs)
             loadExperimentSwitchSnapshots(prefs)
             sAllowlistFreshMs = SystemClock.uptimeMillis()
-            sAllowlistFailureStreak = 0
+            sAllowlistFailureStreak.set(0)
         } catch (e: Exception) {
             module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to read remote allowlist", e)
             // Backdate freshness so a failed read retries with exponential backoff.
-            val streak = ++sAllowlistFailureStreak
+            val streak = minOf(sAllowlistFailureStreak.incrementAndGet(), 10)
             val backoffMs = minOf(
                 HookerSupport.ALLOWLIST_FAILURE_BACKOFF_BASE_MS shl (streak - 1).coerceAtMost(4),
                 HookerSupport.ALLOWLIST_STALE_MS
@@ -248,6 +249,7 @@ internal object AllowlistGate {
     @Volatile
     private var allowlistReceiverRegistered = false
     private val allowlistRegistering = AtomicBoolean(false)
+    private val allowlistRegisterLoopActive = AtomicBoolean(false)
     private val allowlistReloadQueued = AtomicBoolean(false)
 
     @Volatile
@@ -258,8 +260,7 @@ internal object AllowlistGate {
     private var sAllowlistFreshMs = 0L
 
     /** Consecutive failed allowlist reads; grows the retry backoff, reset on success. */
-    @Volatile
-    private var sAllowlistFailureStreak = 0
+    private val sAllowlistFailureStreak = AtomicInteger(0)
 
     @Volatile
     private var allowlistHandler: Handler? = null
@@ -280,18 +281,15 @@ internal object AllowlistGate {
     }
 
     internal fun requestAllowlistReload(module: XposedInterface) {
-        val sinceLastRead = SystemClock.uptimeMillis() - sAllowlistReadMs
-        if (sinceLastRead >= HookerSupport.ALLOWLIST_RELOAD_MIN_MS) {
-            allowlistBackgroundHandler().post { loadAllowlistFromRemotePrefs(module) }
-            return
-        }
         if (!allowlistReloadQueued.compareAndSet(false, true)) {
             return
         }
+        val sinceLastRead = SystemClock.uptimeMillis() - sAllowlistReadMs
+        val delay = (HookerSupport.ALLOWLIST_RELOAD_MIN_MS - sinceLastRead).coerceAtLeast(0L)
         allowlistBackgroundHandler().postDelayed({
             allowlistReloadQueued.set(false)
             loadAllowlistFromRemotePrefs(module)
-        }, HookerSupport.ALLOWLIST_RELOAD_MIN_MS - sinceLastRead)
+        }, delay)
     }
 
     private fun installAllowlistReceiverAsync(
@@ -301,35 +299,40 @@ internal object AllowlistGate {
         if (allowlistReceiverRegistered) {
             return
         }
+        if (!allowlistRegisterLoopActive.compareAndSet(false, true)) {
+            return
+        }
         val t = Thread({
-            // Early boot is why this loop exists, so an early failure is the
-            // expected case, not the reportable one: at uptime ~13s
-            // `ContextImpl.registerReceiverInternal` still holds a null
-            // IActivityManager and throws NPE; the retry then succeeds a few
-            // seconds later (observed on device 2026-10-05: attempt 0 at
-            // 23:03:14.787 failed, an attempt 3s later logged "installed").
-            // Only the final attempt reports the throwable — reporting attempt 0
-            // would put a stack trace in every single boot log for something that
-            // heals itself 3s later, and would then let the once-per-boot guard
-            // swallow a genuine failure on the lazy path.
-            for (attempt in 0 until HookerSupport.ALLOWLIST_REGISTER_MAX_ATTEMPTS) {
-                val lastAttempt = attempt == HookerSupport.ALLOWLIST_REGISTER_MAX_ATTEMPTS - 1
-                if (registerAllowlistReceiver(module, systemContext, reportFailure = lastAttempt)) {
-                    return@Thread
+            try {
+                // Early boot is why this loop exists, so an early failure is the
+                // expected case, not the reportable one: at uptime ~13s
+                // `ContextImpl.registerReceiverInternal` still holds a null
+                // IActivityManager and throws NPE; the retry then succeeds a few
+                // seconds later (observed on device 2026-10-05: attempt 0 at
+                // 23:03:14.787 failed, an attempt 3s later logged "installed").
+                // Only the final attempt reports the throwable — reporting attempt 0
+                // would put a stack trace in every single boot log for something that
+                // heals itself 3s later.
+                for (attempt in 0 until HookerSupport.ALLOWLIST_REGISTER_MAX_ATTEMPTS) {
+                    val lastAttempt = attempt == HookerSupport.ALLOWLIST_REGISTER_MAX_ATTEMPTS - 1
+                    if (registerAllowlistReceiver(module, systemContext, reportFailure = lastAttempt)) {
+                        return@Thread
+                    }
+                    if (lastAttempt) {
+                        break
+                    }
+                    try {
+                        Thread.sleep(HookerSupport.ALLOWLIST_REGISTER_RETRY_MS)
+                    } catch (e: InterruptedException) {
+                        return@Thread
+                    }
                 }
-                if (lastAttempt) {
-                    break
-                }
-                try {
-                    Thread.sleep(HookerSupport.ALLOWLIST_REGISTER_RETRY_MS)
-                } catch (e: InterruptedException) {
-                    return@Thread
-                }
+                module.logGated(
+                    Log.WARN, HookerSupport.TAG, "Allowlist receiver not installed during boot"
+                )
+            } finally {
+                allowlistRegisterLoopActive.set(false)
             }
-            module.logGated(
-                Log.WARN, HookerSupport.TAG, "Allowlist receiver not installed during boot;" +
-                    " falling back to lazy registration"
-            )
         }, "fcmlive-allowlist-register")
         t.isDaemon = true
         t.start()
@@ -337,17 +340,19 @@ internal object AllowlistGate {
 
     /**
      * Lazy-reload bookkeeping shared by every allowlist read: make sure the
-     * receiver is registered, and nudge a reload if the in-memory copy has gone
-     * stale without one. Split out so [allowlistContains] can do a membership test
-     * without the defensive copy [getFcmAllowlist] makes for callers that walk the
-     * set — the broadcast / autostart gates ask "is this package on the list"
-     * thousands of times and never need the list itself.
+     * receiver registration loop is running, and nudge a reload if the in-memory
+     * copy has gone stale without one. Split out so [allowlistContains] can do a
+     * membership test without the defensive copy [getFcmAllowlist] makes for
+     * callers that walk the set — the broadcast / autostart gates ask "is this
+     * package on the list" thousands of times and never need the list itself.
      */
     private fun touchAllowlistFreshness(
         module: XposedInterface,
         systemContext: () -> Context?
     ) {
-        registerAllowlistReceiver(module, systemContext)
+        // Never register the receiver synchronously on a hook thread: the boot
+        // retry loop already owns that binder call.
+        installAllowlistReceiverAsync(module, systemContext)
         if (!remotePrefsObserverAttached &&
             SystemClock.uptimeMillis() - sAllowlistFreshMs >= HookerSupport.ALLOWLIST_STALE_MS
         ) {
@@ -470,11 +475,6 @@ internal object AllowlistGate {
             module.logGated(Log.INFO, HookerSupport.TAG, "Package event receiver installed (auto-check scan)")
             return true
         } catch (e: Throwable) {
-            // The boot retry loop reports only its final attempt, so it stays
-            // silent here. The lazy path — this method called straight from
-            // getFcmAllowlist — reports, because before there was any logging at
-            // all a failure there left the allowlist quietly stale with nothing
-            // in the log to say why.
             if (reportFailure) {
                 logAllowlistRegisterFailureOnce(module, e)
             }
@@ -487,12 +487,7 @@ internal object AllowlistGate {
     @Volatile
     private var allowlistRegisterFailureLogged = false
 
-    /**
-     * Once per boot. Callers are the lazy path and the boot loop's final attempt.
-     * The guard matters because the lazy path runs inside a hook callback
-     * (getFcmAllowlist is on the hot path), which would otherwise repeat the same
-     * stack trace on every wake.
-     */
+    /** Once per boot; the boot retry loop's final attempt reports through it. */
     private fun logAllowlistRegisterFailureOnce(module: XposedInterface, t: Throwable) {
         if (allowlistRegisterFailureLogged) {
             return

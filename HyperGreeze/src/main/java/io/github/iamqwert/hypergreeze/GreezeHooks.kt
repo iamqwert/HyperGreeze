@@ -129,24 +129,25 @@ internal object GreezeHooks {
             if (isAllowBroadcastMethod == null) {
                 module.logGated(Log.ERROR, HookerSupport.TAG, "GreezeManagerService#isAllowBroadcast absent, skip")
             } else {
-                val uidLookup = getPackageNameFromUidMethod
+                val uidLookupInvoker =
+                    getPackageNameFromUidMethod?.let { module.getInvoker(it) }
                 env.hookE(isAllowBroadcastMethod).intercept { chain: XposedInterface.Chain ->
                     try {
                         // Arg order from the caller's disassembly: callerUid, callerPkg,
                         // calleeUid, calleePkg, action. true ⇒ thaw and deliver, false ⇒ defer.
                         var calleePkgName: String? = chain.getArg(3) as? String
-                        if (uidLookup != null) {
+                        if (uidLookupInvoker != null) {
                             try {
                                 val calleeUid = chain.getArg(2)
                                 if (calleeUid is Int) {
                                     val calleePackageName =
-                                        module.getInvoker(uidLookup).invoke(chain.thisObject, calleeUid)
+                                        uidLookupInvoker.invoke(chain.thisObject, calleeUid)
                                     if (calleePackageName is String) {
                                         calleePkgName = calleePackageName
                                     }
                                 }
                             } catch (t: Throwable) {
-                                module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to get callee package name", t)
+                                module.logErrorThrottled("Failed to get callee package name", t)
                             }
                         }
                         val action = chain.getArg(4)
@@ -179,8 +180,7 @@ internal object GreezeHooks {
                             }
                         }
                     } catch (t: Throwable) {
-                        module.logGated(
-                            Log.ERROR, HookerSupport.TAG,
+                        module.logErrorThrottled(
                             "Failed to evaluate GreezeManagerService#isAllowBroadcast", t
                         )
                     }
@@ -310,8 +310,7 @@ internal object GreezeHooks {
                         return@intercept false
                     }
                 } catch (t: Throwable) {
-                    module.logGated(
-                        Log.ERROR, HookerSupport.TAG,
+                    module.logErrorThrottled(
                         "Failed to evaluate DomesticPolicyManager#isRestrictNet", t
                     )
                 }
@@ -358,8 +357,7 @@ internal object GreezeHooks {
                         return@intercept null
                     }
                 } catch (t: Throwable) {
-                    module.logGated(
-                        Log.ERROR, HookerSupport.TAG,
+                    module.logErrorThrottled(
                         "Failed to evaluate GreezeManagerService#udpPackageRestrict", t
                     )
                 }
@@ -538,8 +536,7 @@ internal object GreezeHooks {
                     // above. A broader second branch was removed: real FCM pushes
                     // always come from GMS, so it never ran on shipped devices.
                 } catch (t: Throwable) {
-                    module.logGated(
-                        Log.ERROR, HookerSupport.TAG,
+                    module.logErrorThrottled(
                         "Failed to evaluate BroadcastQueueModernStubImpl#checkApplicationAutoStart", t
                     )
                 }
@@ -595,6 +592,7 @@ internal object GreezeHooks {
             "isUidFrozen",
             Int::class.javaPrimitiveType
         )?.also { it.isAccessible = true }
+        val isUidFrozenInvoker = isUidFrozenMethod?.let { module.getInvoker(it) }
         // Extend the 2s anti-refreeze grace to 10s (aligned with GMS temp_allowlist).
         val powerStrategyModeField = try {
             greezeClass.getDeclaredField("mPowerStrategyMode")
@@ -602,24 +600,27 @@ internal object GreezeHooks {
         } catch (ignored: NoSuchFieldException) {
             null
         }
-        val getActionExecuteMethod = try {
-            classLoader.loadClass("com.miui.server.greeze.power.PowerStrategyMode")
+        val getActionExecuteInvoker = try {
+            val method = classLoader.loadClass("com.miui.server.greeze.power.PowerStrategyMode")
                 .getDeclaredMethod("getActionExecute")
                 .also { it.isAccessible = true }
+            module.getInvoker(method)
         } catch (ignored: Throwable) {
             null
         }
-        val tryDelayFreezeMethod = try {
-            classLoader.loadClass("com.miui.server.greeze.power.ActionExecute")
+        val tryDelayFreezeInvoker = try {
+            val method = classLoader.loadClass("com.miui.server.greeze.power.ActionExecute")
                 .getDeclaredMethod(
                     "tryDelayFreeze",
                     Int::class.javaPrimitiveType,
                     Long::class.javaPrimitiveType,
                     Boolean::class.javaPrimitiveType
                 ).also { it.isAccessible = true }
+            module.getInvoker(method)
         } catch (ignored: Throwable) {
             null
         }
+        val thawUidAsyncInvoker = module.getInvoker(thawUidAsyncMethod)
         env.hookE(isRestrictReceiverMethod).intercept { chain: XposedInterface.Chain ->
             try {
                 val intent = chain.getArg(0) as? Intent
@@ -652,15 +653,15 @@ internal object GreezeHooks {
                         )
                     }
                     if (powerStrategyModeField != null &&
-                        getActionExecuteMethod != null &&
-                        tryDelayFreezeMethod != null
+                        getActionExecuteInvoker != null &&
+                        tryDelayFreezeInvoker != null
                     ) {
                         try {
                             val mode = powerStrategyModeField.get(chain.thisObject)
                             val actionExecute =
-                                if (mode != null) getActionExecuteMethod.invoke(mode) else null
+                                if (mode != null) getActionExecuteInvoker.invoke(mode) else null
                             if (actionExecute != null) {
-                                tryDelayFreezeMethod.invoke(
+                                tryDelayFreezeInvoker.invoke(
                                     actionExecute,
                                     calleeUid,
                                     HookerSupport.C2DM_FREEZE_DELAY_MS,
@@ -677,29 +678,26 @@ internal object GreezeHooks {
                                 }
                             }
                         } catch (t: Throwable) {
-                            module.logGated(
-                                Log.WARN, HookerSupport.TAG,
+                            module.logErrorThrottled(
                                 "isRestrictReceiver: tryDelayFreeze failed (non-fatal)", t
                             )
                         }
                     }
                     // Only invoke thawUidAsync when the uid is actually frozen
                     // (fall back to thawing if isUidFrozen is unavailable).
-                    val frozen = if (isUidFrozenMethod != null) {
-                        module.getInvoker(isUidFrozenMethod)
-                            .invoke(chain.thisObject, calleeUid) == true
+                    val frozen = if (isUidFrozenInvoker != null) {
+                        isUidFrozenInvoker.invoke(chain.thisObject, calleeUid) == true
                     } else {
                         true
                     }
                     if (frozen) {
                         // Keep reason "bc_action" so module-triggered thaws are distinguishable.
-                        thawUidAsyncMethod.invoke(chain.thisObject, calleeUid, 1000, "bc_action")
+                        thawUidAsyncInvoker.invoke(chain.thisObject, calleeUid, 1000, "bc_action")
                     }
                     return@intercept false
                 }
             } catch (t: Throwable) {
-                module.logGated(
-                    Log.ERROR, HookerSupport.TAG,
+                module.logErrorThrottled(
                     "Failed to evaluate GreezeManagerService#isRestrictReceiver", t
                 )
             }
@@ -918,8 +916,7 @@ internal object GreezeHooks {
                             return@intercept true
                         }
                     } catch (t: Throwable) {
-                        module.logGated(
-                            Log.ERROR, HookerSupport.TAG,
+                        module.logErrorThrottled(
                             "Failed to evaluate AurogonImmobulusMode#isNoRestrictApp", t
                         )
                     }
@@ -950,8 +947,7 @@ internal object GreezeHooks {
                             return@intercept false
                         }
                     } catch (t: Throwable) {
-                        module.logGated(
-                            Log.ERROR, HookerSupport.TAG,
+                        module.logErrorThrottled(
                             "Failed to evaluate AurogonImmobulusMode#isNoRestrictFreezeable", t
                         )
                     }
@@ -978,8 +974,7 @@ internal object GreezeHooks {
                                 return@intercept GmsSupport.skipValueFor(method.returnType)
                             }
                         } catch (t: Throwable) {
-                            module.logGated(
-                                Log.ERROR, HookerSupport.TAG,
+                            module.logErrorThrottled(
                                 "Failed to evaluate AurogonImmobulusMode#triggerQuickFreeze", t
                             )
                         }
@@ -1016,8 +1011,7 @@ internal object GreezeHooks {
                                 return@intercept GmsSupport.skipValueFor(method.returnType)
                             }
                         } catch (t: Throwable) {
-                            module.logGated(
-                                Log.ERROR, HookerSupport.TAG,
+                            module.logErrorThrottled(
                                 "Failed to evaluate PolicyMaker#isAllowFreeze", t
                             )
                         }

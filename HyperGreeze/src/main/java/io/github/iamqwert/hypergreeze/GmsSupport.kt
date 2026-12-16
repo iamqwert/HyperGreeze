@@ -74,6 +74,9 @@ internal object GmsSupport {
     @Volatile
     private var sMilletPresentLogged = false
 
+    @Volatile
+    private var sNoContextLogged = false
+
     /**
      * Offloads [ensureGmsInMilletSetting] (which touches ContentResolver,
      * Settings.System and blocking Chimera recovery) off the hook callback
@@ -122,7 +125,17 @@ internal object GmsSupport {
         getSystemContext: () -> Context?
     ) {
         ensureGmsUserTableBgControl(module, getSystemContext)
-        val context = getSystemContext() ?: getPowerKeeperContext() ?: return
+        val context = getSystemContext() ?: getPowerKeeperContext()
+        if (context == null) {
+            if (!sNoContextLogged) {
+                sNoContextLogged = true
+                module.logGated(
+                    Log.WARN, HookerSupport.TAG,
+                    "MILLET_NO_RESTRICT_APP: no system or PowerKeeper Context, skip repair"
+                )
+            }
+            return
+        }
         val resolver = context.contentResolver
         val raw = android.provider.Settings.System.getString(resolver, HookerSupport.MILLET_NO_RESTRICT_APP_KEY)
             ?: ""

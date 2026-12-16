@@ -90,6 +90,7 @@ internal object WakeLockGate {
             env.logSkip("PowerManagerServiceImpl#getRealOwners absent, isWakelockDisabledByPolicy skip")
             return
         }
+        val realOwnersInvoker = module.getInvoker(getRealOwnersMethod)
         val decisionMethod = try {
             powerStubClass.getDeclaredMethod("isWakelockDisabledByPolicy", wakeLockClass).apply {
                 if (returnType != Boolean::class.javaPrimitiveType) {
@@ -110,7 +111,7 @@ internal object WakeLockGate {
                     if (wakeLock != null) {
                         val flags = flagsField.getInt(wakeLock)
                         if ((flags and WAKE_LOCK_LEVEL_MASK) == PARTIAL_WAKE_LOCK) {
-                            val owners = module.getInvoker(getRealOwnersMethod)
+                            val owners = realOwnersInvoker
                                 .invoke(chain.thisObject, wakeLock) as? IntArray
                             if (shouldExemptPartialWakeLock(flags, owners, env::isGmsUid)) {
                                 if (!policyBypassLogged) {
@@ -126,10 +127,7 @@ internal object WakeLockGate {
                         }
                     }
                 } catch (t: Throwable) {
-                    module.logGated(
-                        Log.ERROR, HookerSupport.TAG,
-                        "Failed to evaluate isWakelockDisabledByPolicy", t
-                    )
+                    module.logErrorThrottled("Failed to evaluate isWakelockDisabledByPolicy", t)
                 }
             }
             result
@@ -185,10 +183,7 @@ internal object WakeLockGate {
                     return@intercept null
                 }
             } catch (t: Throwable) {
-                module.logGated(
-                    Log.ERROR, HookerSupport.TAG,
-                    "Failed to evaluate setUidPartialWakeLockDisabledState", t
-                )
+                module.logErrorThrottled("Failed to evaluate setUidPartialWakeLockDisabledState", t)
             }
             chain.proceed()
         }

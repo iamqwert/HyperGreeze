@@ -114,7 +114,7 @@ internal object AmsHooks {
             )
             return
         }
-        val finalGetRecordMethod = getRecordMethod
+        val recordInvoker = getRecordMethod?.let { module.getInvoker(it) }
         val finalIntentArgIndex = intentArgIndex
         env.hookE(broadcastMethod).intercept { chain: XposedInterface.Chain ->
             val intent = chain.getArg(finalIntentArgIndex) as? Intent
@@ -123,7 +123,7 @@ internal object AmsHooks {
                     val targetPackage = HookerSupport.targetPackageOf(intent)
                     if (callerIsGms(
                             module, env::systemContext,
-                            finalGetRecordMethod, infoField,
+                            recordInvoker, infoField,
                             chain.thisObject, chain.getArg(0)
                         ) &&
                         targetPackage != null &&
@@ -142,7 +142,7 @@ internal object AmsHooks {
                                 intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                             }
                         } catch (t: Throwable) {
-                            module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to add FLAG_INCLUDE_STOPPED_PACKAGES", t)
+                            module.logErrorThrottled("Failed to add FLAG_INCLUDE_STOPPED_PACKAGES", t)
                         }
                         // No temporary power exemption here. GMS already attaches one
                         // to every delivery that needs it: 10 s / type 0 for high and
@@ -163,7 +163,7 @@ internal object AmsHooks {
                         // does not add that one.
                     }
                 } catch (t: Throwable) {
-                    module.logGated(Log.ERROR, HookerSupport.TAG, "C2DM broadcast hook failed", t)
+                    module.logErrorThrottled("C2DM broadcast hook failed", t)
                 }
             }
             chain.proceed()
@@ -174,20 +174,20 @@ internal object AmsHooks {
     private fun callerIsGms(
         module: XposedInterface,
         systemContext: () -> Context?,
-        getRecordMethod: Method?,
+        recordInvoker: XposedInterface.Invoker<*, *>?,
         infoField: Field,
         ams: Any,
         callerThread: Any?
     ): Boolean {
-        if (getRecordMethod != null && callerThread != null) {
+        if (recordInvoker != null && callerThread != null) {
             try {
-                val app = module.getInvoker(getRecordMethod).invoke(ams, callerThread)
+                val app = recordInvoker.invoke(ams, callerThread)
                 val info = if (app != null) infoField.get(app) else null
                 if (info is ApplicationInfo) {
                     return HookerSupport.GMS_PACKAGE_NAME == info.packageName
                 }
             } catch (t: Throwable) {
-                module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to resolve the broadcast caller", t)
+                module.logErrorThrottled("Failed to resolve the broadcast caller", t)
             }
         }
         return binderCallerIsGms(module, systemContext)
@@ -204,7 +204,7 @@ internal object AmsHooks {
                 }
             }
         } catch (t: Throwable) {
-            module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to resolve the binder caller uid", t)
+            module.logErrorThrottled("Failed to resolve the binder caller uid", t)
         }
         return false
     }

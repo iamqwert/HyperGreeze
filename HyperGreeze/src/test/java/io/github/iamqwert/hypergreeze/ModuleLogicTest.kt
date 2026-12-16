@@ -145,4 +145,12 @@ class ModuleLogicTest {
             InstallBookkeeping.formatSummary("com.miui.powerkeeper", installed = 6, absent = 1, crossGeneration = 10)
         )
     }
+
+    @Test
+    fun formatSummaryIncludesFailedGroupsClauseWhenNonZero() {
+        assertEquals(
+            "HyperGreeze active in system_server: 5 hook(s) installed, 0 target(s) absent on this ROM, 1 group(s) failed",
+            InstallBookkeeping.formatSummary("system_server", installed = 5, absent = 0, crossGeneration = 0, failedGroups = 1)
+        )
+    }
 }

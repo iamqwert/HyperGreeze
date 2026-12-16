@@ -57,6 +57,7 @@ internal class InstallBookkeeping(private val module: XposedModule) {
      */
     private var hooksInstalled = 0
     private var hookTargetsAbsent = 0
+    private var failedGroups = 0
 
     /**
      * Absent on *another* supported generation, counted apart from
@@ -103,6 +104,7 @@ internal class InstallBookkeeping(private val module: XposedModule) {
         synchronized(lock) {
             hooksInstalled = 0
             hookTargetsAbsent = 0
+            failedGroups = 0
             hookTargetsAbsentOtherGeneration = 0
             otherGenerationAbsent.clear()
             probeFindings.clear()
@@ -245,12 +247,14 @@ internal class InstallBookkeeping(private val module: XposedModule) {
         val installed: Int
         val absent: Int
         val crossGeneration: Int
+        val failed: Int
         synchronized(lock) {
             installed = hooksInstalled
             absent = hookTargetsAbsent
             crossGeneration = hookTargetsAbsentOtherGeneration
+            failed = failedGroups
         }
-        return formatSummary(process, installed, absent, crossGeneration)
+        return formatSummary(process, installed, absent, crossGeneration, failed)
     }
 
     internal companion object {
@@ -258,16 +262,22 @@ internal class InstallBookkeeping(private val module: XposedModule) {
             process: String,
             installed: Int,
             absent: Int,
-            crossGeneration: Int
+            crossGeneration: Int,
+            failedGroups: Int = 0
         ): String {
             return "HyperGreeze active in $process: " +
                 "$installed hook(s) installed, " +
                 "$absent target(s) absent on this ROM" +
-                if (crossGeneration == 0) {
+                (if (crossGeneration == 0) {
                     ""
                 } else {
                     ", $crossGeneration cross-generation (expected)"
-                }
+                }) +
+                (if (failedGroups == 0) {
+                    ""
+                } else {
+                    ", $failedGroups group(s) failed"
+                })
         }
     }
 
@@ -276,6 +286,9 @@ internal class InstallBookkeeping(private val module: XposedModule) {
         try {
             group.install()
         } catch (t: Throwable) {
+            synchronized(lock) {
+                failedGroups++
+            }
             module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to ${group.verb} ${group.name}", t)
         }
     }

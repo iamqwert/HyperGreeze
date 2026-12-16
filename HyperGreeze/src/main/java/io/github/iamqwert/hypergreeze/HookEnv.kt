@@ -73,7 +73,7 @@ internal class HookEnv(
                     }
                     args = copy
                 } catch (t: Throwable) {
-                    module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to evaluate $label#$name", t)
+                    module.logErrorThrottled("Failed to evaluate $label#$name", t)
                 }
                 if (args != null) chain.proceed(args) else chain.proceed()
             }

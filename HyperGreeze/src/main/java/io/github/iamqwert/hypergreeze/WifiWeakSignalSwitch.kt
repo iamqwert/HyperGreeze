@@ -146,6 +146,9 @@ internal object WifiWeakSignalSwitch {
         }
         notifyMethod.isAccessible = true
         scoreField.isAccessible = true
+        if (hookGeneration.get() != gen || wifiScorerResolved.get()) {
+            return true
+        }
         env.hookE(notifyMethod).intercept { chain: XposedInterface.Chain ->
             if (!isWifiWeakSignalSwitchRelaxed(module)) {
                 chain.proceed()

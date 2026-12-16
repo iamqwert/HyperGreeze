@@ -112,7 +112,7 @@ internal object SleepModeGate {
                 }
                 addGmsToSleepModeWhitelist(module, whitelistField, chain.thisObject, env::gmsUid)
             } catch (t: Throwable) {
-                module.logGated(Log.ERROR, HookerSupport.TAG, "Failed to extend sleep-mode network whitelist", t)
+                module.logErrorThrottled("Failed to extend sleep-mode network whitelist", t)
             }
             chain.proceed()
         }
@@ -169,8 +169,7 @@ internal object SleepModeGate {
                     )
                 }
             } catch (t: Throwable) {
-                module.logGated(
-                    Log.ERROR, HookerSupport.TAG,
+                module.logErrorThrottled(
                     "Failed to evaluate MiuiNetworkPolicyManagerService#enableSleepModeChain", t
                 )
             }
@@ -218,8 +217,7 @@ internal object SleepModeGate {
                     sGmsKeptOnSleepWhitelist = false
                 }
             } catch (t: Throwable) {
-                module.logGated(
-                    Log.ERROR, HookerSupport.TAG,
+                module.logErrorThrottled(
                     "Failed to run MiuiNetworkPolicyManagerService#enableSleepModeChain post-hook", t
                 )
             }
@@ -364,8 +362,7 @@ internal object SleepModeGate {
                     }
                 }
             } catch (t: Throwable) {
-                module.logGated(
-                    Log.ERROR, HookerSupport.TAG,
+                module.logErrorThrottled(
                     "Failed to evaluate WifiManager#setWifiEnabled keepalive hook", t
                 )
             }
@@ -400,8 +397,7 @@ internal object SleepModeGate {
                     }
                 }
             } catch (t: Throwable) {
-                module.logGated(
-                    Log.ERROR, HookerSupport.TAG,
+                module.logErrorThrottled(
                     "Failed to evaluate CommonAdapter#setDataEnabled keepalive hook", t
                 )
             }

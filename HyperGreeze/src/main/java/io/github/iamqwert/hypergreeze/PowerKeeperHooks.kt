@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The PowerKeeper process hooks: [hookGmsObserver] + [hookScenarioCompiler]
@@ -27,8 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal object PowerKeeperHooks {
 
     /** Whitelist writes this process has seen WeChat dropped from (doze-keepout). */
-    @Volatile
-    private var wechatDozeKeepoutCount = 0L
+    private val wechatDozeKeepoutCount = AtomicLong(0L)
 
     /**
      * Keep GMS out of PowerKeeper's per-uid network restriction set.
@@ -124,8 +124,7 @@ internal object PowerKeeperHooks {
                         }
                         args = copy
                     } catch (t: Throwable) {
-                        module.logGated(
-                            Log.ERROR, HookerSupport.TAG,
+                        module.logErrorThrottled(
                             "Failed to evaluate AppStandbyController#setUidState", t
                         )
                     }
@@ -302,7 +301,7 @@ internal object PowerKeeperHooks {
                     pkgs.contains(HookerSupport.WECHAT_PACKAGE_NAME)
                 ) {
                     val kept = pkgs.filter { it != HookerSupport.WECHAT_PACKAGE_NAME }.toTypedArray()
-                    val dropped = ++wechatDozeKeepoutCount
+                    val dropped = wechatDozeKeepoutCount.incrementAndGet()
                     if (dropped == 1L || dropped % 10L == 0L) {
                         module.logGated(
                             Log.INFO, HookerSupport.TAG,
@@ -315,8 +314,7 @@ internal object PowerKeeperHooks {
                     replacement = args
                 }
             } catch (t: Throwable) {
-                module.logGated(
-                    Log.ERROR, HookerSupport.TAG,
+                module.logErrorThrottled(
                     "Failed to evaluate CommonAdapter#addPowerSaveWhitelistApps", t
                 )
             }
@@ -384,8 +382,7 @@ internal object PowerKeeperHooks {
                         copy[2] = "ACCEPT"
                         args = copy
                     } catch (t: Throwable) {
-                        module.logGated(
-                            Log.ERROR, HookerSupport.TAG,
+                        module.logErrorThrottled(
                             "Failed to evaluate NetdExecutor#initGmsChain", t
                         )
                     }
@@ -420,8 +417,7 @@ internal object PowerKeeperHooks {
                         }
                         args = copy
                     } catch (t: Throwable) {
-                        module.logGated(
-                            Log.ERROR, HookerSupport.TAG,
+                        module.logErrorThrottled(
                             "Failed to evaluate NetdExecutor#setGmsChainState", t
                         )
                     }
@@ -482,8 +478,7 @@ internal object PowerKeeperHooks {
                             }
                         }
                     } catch (t: Throwable) {
-                        module.logGated(
-                            Log.ERROR, HookerSupport.TAG,
+                        module.logErrorThrottled(
                             "Failed to evaluate NetdExecutor#execute", t
                         )
                     }
@@ -654,7 +649,7 @@ internal object PowerKeeperHooks {
                     }
                     GmsSupport.postEnsureGmsUserTableBgControl(module, env::systemContext)
                 } catch (t: Throwable) {
-                    module.logGated(Log.ERROR, HookerSupport.TAG, "P3: failed to rewrite GMS scenario", t)
+                    module.logErrorThrottled("P3: failed to rewrite GMS scenario", t)
                 }
                 null
             }

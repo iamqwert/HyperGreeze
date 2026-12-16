@@ -32,6 +32,7 @@ internal object ProcessCleanerHooks {
         val classLoader = env.classLoader
         val processRecordClass = classLoader.loadClass("com.android.server.am.ProcessRecord")
         val mGetApplicationInfo = processRecordClass.getDeclaredMethod("getApplicationInfo")
+        val applicationInfoInvoker = module.getInvoker(mGetApplicationInfo)
         val processManagerServiceClass =
             classLoader.loadClass("com.android.server.am.ProcessManagerService")
         val mPkms = try {
@@ -52,7 +53,7 @@ internal object ProcessCleanerHooks {
                     val pm = (if (mPkms != null) mPkms.get(chain.thisObject) as? PackageManager else null)
                         ?: env.systemContext()?.packageManager
                     val info =
-                        module.getInvoker(mGetApplicationInfo).invoke(chain.getArg(0)) as? ApplicationInfo
+                        applicationInfoInvoker.invoke(chain.getArg(0)) as? ApplicationInfo
                     val pkgName = info?.packageName
                     if (policy is Int && policy != 13 &&
                         pm != null &&
@@ -72,7 +73,7 @@ internal object ProcessCleanerHooks {
                     }
                 }
             } catch (t: Throwable) {
-                module.logGated(Log.ERROR, HookerSupport.TAG, "isForceStopEnable hook failed", t)
+                module.logErrorThrottled("isForceStopEnable hook failed", t)
             }
             result
         }
@@ -96,7 +97,7 @@ internal object ProcessCleanerHooks {
         val declares: Boolean = try {
             FcmAppScan.declaresFcm(pm, packageName)
         } catch (t: Throwable) {
-            module.logGated(Log.ERROR, HookerSupport.TAG, "FCM lookup failed for $packageName", t)
+            module.logErrorThrottled("FCM lookup failed for $packageName", t)
             return false
         }
         synchronized(fcmCache) {
