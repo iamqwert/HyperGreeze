@@ -18,7 +18,6 @@ import androidx.activity.ComponentActivity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.widget.Toast
 import android.net.Uri
@@ -46,6 +45,7 @@ import io.github.iamqwert.hypergreeze.theme.ThemeSupport
 import io.github.iamqwert.hypergreeze.ui.AboutActions
 import io.github.iamqwert.hypergreeze.ui.AboutScreen
 import io.github.iamqwert.hypergreeze.ui.AboutTabScreen
+import io.github.iamqwert.hypergreeze.ui.AppListSelection
 import io.github.iamqwert.hypergreeze.ui.AppListStore
 import io.github.iamqwert.hypergreeze.ui.DefaultTopAppBarTitleAlpha
 import io.github.iamqwert.hypergreeze.ui.ThemeSettingsScreen
@@ -75,7 +75,6 @@ import io.github.iamqwert.hypergreeze.ui.shouldExpandGlassNavigationRail
 import io.github.iamqwert.hypergreeze.ui.shouldUseGlassNavigationRail
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -1066,15 +1065,7 @@ class MainActivity : ComponentActivity() {
         // allowlist, so existing members are visible (checkboxes on) and the
         // user edits membership directly — check to add, uncheck to remove —
         // then taps save.
-        for (app in allApps) {
-            if (!app.exempt && app.checked) {
-                selectedPkgs.add(app.packageName)
-            }
-        }
-        if (firstPackage != null) {
-            // Entered via a long-press: stage the pressed row too.
-            selectedPkgs.add(firstPackage)
-        }
+        selectedPkgs.addAll(AppListSelection.initialSelection(allApps, firstPackage))
         pushUiState()
     }
 
@@ -1087,15 +1078,7 @@ class MainActivity : ComponentActivity() {
 
     /** All currently visible (filtered) rows are selected → show deselect-all icon. */
     private fun isAllVisibleSelected(): Boolean {
-        if (filteredApps.isEmpty()) {
-            return false
-        }
-        for (app in filteredApps) {
-            if (!selectedPkgs.contains(app.packageName)) {
-                return false
-            }
-        }
-        return true
+        return AppListSelection.allVisibleSelected(filteredApps, selectedPkgs)
     }
 
     /** Select-all / deselect-all toggle for visible rows. */
@@ -1103,21 +1086,9 @@ class MainActivity : ComponentActivity() {
         if (!multiSelectMode) {
             return
         }
-        if (isAllVisibleSelected()) {
-            for (app in filteredApps) {
-                selectedPkgs.remove(app.packageName)
-            }
-        } else {
-            for (app in filteredApps) {
-                // Exempt rows stay out of the staging set: a batch would either
-                // add a package that is already unconditionally active, or
-                // remove one whose removal changes nothing.
-                if (app.exempt) {
-                    continue
-                }
-                selectedPkgs.add(app.packageName)
-            }
-        }
+        val next = AppListSelection.toggleAllVisible(filteredApps, selectedPkgs)
+        selectedPkgs.clear()
+        selectedPkgs.addAll(next)
         pushUiState()
     }
 
@@ -1126,31 +1097,16 @@ class MainActivity : ComponentActivity() {
         if (!multiSelectMode) {
             return
         }
-        val desired = HashSet(selectedPkgs)
-        var changed = false
-        val newAllow = HashSet(allowlist)
-        for (app in allApps) {
-            // Exempt rows are neither members nor stageable; leave them.
-            if (app.exempt) {
-                continue
+        val edit = AppListSelection.batchEdit(allApps, selectedPkgs, allowlist)
+        if (edit.changed) {
+            for (app in allApps) {
+                edit.checkedUpdates[app.packageName]?.let { app.checked = it }
             }
-            val shouldBe = desired.contains(app.packageName)
-            if (shouldBe && !app.checked) {
-                app.checked = true
-                newAllow.add(app.packageName)
-                changed = true
-            } else if (!shouldBe && app.checked) {
-                app.checked = false
-                newAllow.remove(app.packageName)
-                changed = true
-            }
-        }
-        if (changed) {
-            allowlist = newAllow
+            allowlist = edit.allowlist
             updateAllowlist()
         }
         refreshVisibleRows()
-        if (changed) {
+        if (edit.changed) {
             showMessage(getString(R.string.batch_added))
         }
         exitMultiSelect()
@@ -1174,25 +1130,7 @@ class MainActivity : ComponentActivity() {
 
     private fun filterApps(query: String?) {
         filteredApps.clear()
-        // Locale.ROOT: the default locale would fold "I" to "ı" under a Turkish
-        // locale and silently stop matching package names that contain it.
-        val lower = if (!query.isNullOrEmpty()) query.lowercase(Locale.ROOT) else null
-        val dropMiPush = excludeMiPushApps
-        for (app in allApps) {
-            // Already checked apps stay: dropping them would hide a choice the
-            // user has already made — it would remain in the allowlist, still
-            // costing what the filter is meant to save, with no row left to undo
-            // it from. They keep the tag, so the reason to uncheck them shows.
-            if (dropMiPush && app.supportMiPush && !app.checked) {
-                continue
-            }
-            if (lower == null ||
-                app.label.lowercase(Locale.ROOT).contains(lower) ||
-                app.packageName.lowercase(Locale.ROOT).contains(lower)
-            ) {
-                filteredApps.add(app)
-            }
-        }
+        filteredApps.addAll(AppListSelection.visible(allApps, query, excludeMiPushApps))
         // filteredApps is a snapshot list: this is what recomposes the rows.
         maybeShowNoFcmApps()
         pushUiState()
@@ -1273,25 +1211,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sortApps() {
-        allApps.sortWith { a, b -> compareEntries(a, b) }
-    }
-
-    /**
-     * An app the user cannot remove: preinstalled on the system image.
-     *
-     * `FLAG_SYSTEM` alone is the whole test. An updated system app is
-     * still a system app — updating it only replaces its APK under /data, and
-     * it stays uninstallable; "uninstall updates" only takes it back to the
-     * factory version. So `FLAG_UPDATED_SYSTEM_APP` is deliberately not
-     * excluded here. Excluding it used to hide the contradiction, until the
-     * Play Store family made it visible: Google Play services and Google Play
-     * Store are preinstalled and update themselves, so they carried the flag
-     * and showed up with system apps hidden — while the preinstalled apps the
-     * user never touched stayed hidden. Treating "was updated" as "became a
-     * user app" inverts what people expect this toggle to mean.
-     */
-    private fun isSystemApp(ai: ApplicationInfo): Boolean {
-        return (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        allApps.sortWith { a, b -> AppListSelection.compareEntries(a, b) }
     }
 
     private fun initXposedService() {
@@ -1359,83 +1279,18 @@ class MainActivity : ComponentActivity() {
         // module service never binds.
         Prefs.dropRetiredConfigKeys(this, prefs)
         if (prefs == null) return
-        if (Prefs.hasPendingWechatDozeKeepoutPush(this)) {
-            // And for the WeChat keepout switch: a flip made before the
-            // service bound lives only in the local mirror.
-            Prefs.writeWechatDozeKeepout(
-                this, prefs, Prefs.readLocalWechatDozeKeepout(this)
-            )
-        }
-        if (Prefs.hasPendingWifiWeakSignalSwitchRelaxedPush(this)) {
-            // And for the relaxed WiFi weak-signal switch, which the experiment
-            // screen owns: a flip made before the service bound lives only in
-            // the local mirror.
-            Prefs.writeWifiWeakSignalSwitchRelaxed(
-                this, prefs, Prefs.readLocalWifiWeakSignalSwitchRelaxed(this)
-            )
-        }
-        if (Prefs.hasPendingWifiWeakSignalFloorPush(this)) {
-            // Same repair for that switch's floor. Without it a choice made
-            // before the service bound would stay local forever, and the hook
-            // would go on using the default — silently wider or narrower than
-            // what the screen says it is using.
-            Prefs.writeWifiWeakSignalFloor(
-                this, prefs, Prefs.readLocalWifiWeakSignalFloor(this)
-            )
-        }
-        if (Prefs.hasPendingSleepKeepalivePush(this)) {
-            // Same repair for the sleep-keepalive switch, which the experiment
-            // screen owns; without this a flip made before the service bound
-            // would be reverted here rather than pushed up.
-            Prefs.writeSleepKeepalive(this, prefs, Prefs.readLocalSleepKeepalive(this))
-        }
-        if (Prefs.hasPendingSleepKeepaliveDataPush(this)) {
-            // And for its mobile-data sub-switch.
-            Prefs.writeSleepKeepaliveData(
-                this, prefs, Prefs.readLocalSleepKeepaliveData(this)
-            )
-        }
-        if (Prefs.hasPendingDebugLogPush(this)) {
-            // Same repair for the debug-log switch; without it a flip made
-            // before the service bound would never reach the gate in
-            // system_server, which would keep logging (or staying silent)
-            // against what the screen shows.
-            Prefs.writeDebugLog(this, prefs, Prefs.readLocalDebugLog(this))
-        }
-        if (Prefs.hasPendingAutoCheckPush(this)) {
-            // Same repair for the auto-check switch — with one rule kept
-            // sacred: the switch and its baseline travel together (see
-            // [Prefs.writeAutoCheckEnable]), so the repair re-writes the pair
-            // as one write. A repaired toggle without its baseline would read
-            // to the hook as "widen for every FCM app on the device".
-            Prefs.writeAutoCheckEnable(
-                this, prefs,
-                Prefs.readLocalAutoCheckNew(this),
-                Prefs.readLocalAutoCheckBaseline(this) ?: emptySet()
-            )
-        }
-        if (Prefs.hasPendingPush(this)) {
-            // The mirror is newer than the remote copy: push it up instead of
-            // adopting the stale value.
-            Prefs.writeAllowlist(this, prefs, allowlist)
-        } else {
-            var next = Prefs.readAllowlist(prefs)
-            // Remote is authoritative, but an empty remote with a populated local
-            // mirror means the allowlist was written before the service bound: push
-            // the mirror up instead of wiping it.
-            if (next.isEmpty()) {
-                val local = Prefs.readLocalAllowlist(this)
-                if (local.isNotEmpty()) {
-                    Prefs.writeAllowlist(this, prefs, local)
-                    next = local
-                }
-            } else {
-                Prefs.writeLocalAllowlist(this, next)
-            }
-            allowlist = next
-        }
+        AllowlistSync.restorePendingWrites(this, prefs)
+        val resolution = AllowlistSync.resolveAllowlist(
+            hasPendingPush = Prefs.hasPendingPush(this),
+            current = allowlist,
+            remote = Prefs.readAllowlist(prefs),
+            local = Prefs.readLocalAllowlist(this)
+        )
+        resolution.writeRemote?.let { Prefs.writeAllowlist(this, prefs, it) }
+        resolution.writeLocalMirror?.let { Prefs.writeLocalAllowlist(this, it) }
+        allowlist = resolution.allowlist
         for (app in allApps) {
-            app.checked = effectiveChecked(app.packageName)
+            app.checked = AppListSelection.isChecked(app.packageName, allowlist, autoCheckedVirtual)
         }
         sortApps()
         filterApps(currentQuery)
@@ -1478,7 +1333,7 @@ class MainActivity : ComponentActivity() {
      * with the gate that actually wakes its app.
      */
     private fun effectiveChecked(packageName: String): Boolean {
-        return allowlist.contains(packageName) || autoCheckedVirtual.contains(packageName)
+        return AppListSelection.isChecked(packageName, allowlist, autoCheckedVirtual)
     }
 
     /**
@@ -1506,10 +1361,12 @@ class MainActivity : ComponentActivity() {
                     if (!autoCheckEnabled) {
                         return@runOnUiThreadSafe
                     }
-                    val virtual = HashSet(fcm)
-                    virtual.removeAll(autoCheckBaseline)
-                    virtual.removeAll(allowlist)
-                    virtual.remove(packageName)
+                    val virtual = AppListSelection.virtualChecked(
+                        fcm = fcm,
+                        baseline = autoCheckBaseline,
+                        allowlist = allowlist,
+                        selfPackage = packageName
+                    )
                     if (virtual != autoCheckedVirtual) {
                         autoCheckedVirtual = virtual
                         for (app in allApps) {
@@ -1554,7 +1411,7 @@ class MainActivity : ComponentActivity() {
                     entry.checked = true
                     selected.add(entry)
                 }
-                selected.sortWith { a, b -> compareEntries(a, b) }
+                selected.sortWith { a, b -> AppListSelection.compareEntries(a, b) }
                 // First open only: show allowlisted apps before the full query returns.
                 if (emptyUi && selected.isNotEmpty() && isLatestScan(generation)) {
                     runOnUiThreadSafe { applyAppSnapshot(selected, false) }
@@ -1564,7 +1421,9 @@ class MainActivity : ComponentActivity() {
                 // and visibility filtering returns exactly the apps that declare
                 // them — the only apps an FCM wake allowlist can mean anything
                 // for. See the <queries> block in AndroidManifest.xml.
-                val support = scanPushSupport(pm)
+                val support = AppScan.scanPushSupport(pm) { label, t ->
+                    Log.w(TAG_UI, label, t)
+                }
                 // A newer scan started while this one was querying; its answer
                 // is already on the way, so abandon the rest of the work.
                 if (!isLatestScan(generation)) {
@@ -1577,11 +1436,12 @@ class MainActivity : ComponentActivity() {
                 // switch is on — the checkbox answers what system_server
                 // answers, not merely what this screen remembers.
                 val virtual = if (autoCheckEnabled) {
-                    val v = HashSet(support.fcm)
-                    v.removeAll(autoCheckBaseline)
-                    v.removeAll(allow)
-                    v.remove(packageName)
-                    v
+                    AppListSelection.virtualChecked(
+                        fcm = support.fcm,
+                        baseline = autoCheckBaseline,
+                        allowlist = allow,
+                        selfPackage = packageName
+                    )
                 } else {
                     emptySet<String>()
                 }
@@ -1597,21 +1457,20 @@ class MainActivity : ComponentActivity() {
                     if (ai.packageName == packageName) {
                         continue
                     }
-                    if (!showSys && isSystemApp(ai)) {
+                    if (!showSys && AppScan.isSystemApp(ai)) {
                         continue
                     }
                     val entry = AppListStore.AppEntry(ai.packageName, ai.loadLabel(pm).toString())
                     entry.supportMiPush = support.miPush.contains(ai.packageName)
-                    if (EXEMPT_PACKAGES.contains(ai.packageName)) {
+                    if (AppScan.EXEMPT_PACKAGES.contains(ai.packageName)) {
                         entry.exempt = true
                     }
                     result.add(entry)
                 }
                 for (app in result) {
-                    app.checked = allow.contains(app.packageName) ||
-                        virtual.contains(app.packageName)
+                    app.checked = AppListSelection.isChecked(app.packageName, allow, virtual)
                 }
-                result.sortWith { a, b -> compareEntries(a, b) }
+                result.sortWith { a, b -> AppListSelection.compareEntries(a, b) }
                 // Remember the scan for a configuration change.
                 if (result.isNotEmpty() && isLatestScan(generation)) {
                     sAppScanCache = ArrayList(result)
@@ -1663,13 +1522,12 @@ class MainActivity : ComponentActivity() {
         // is landing on the screen.
         val live = allowlist
         for (app in next) {
-            app.checked = live.contains(app.packageName) ||
-                autoCheckedVirtual.contains(app.packageName)
+            app.checked = AppListSelection.isChecked(app.packageName, live, autoCheckedVirtual)
         }
         val ordered = ArrayList(next)
-        ordered.sortWith { a, b -> compareEntries(a, b) }
+        ordered.sortWith { a, b -> AppListSelection.compareEntries(a, b) }
 
-        val changed = !sameAppSnapshot(allApps, ordered)
+        val changed = !AppListSelection.sameSnapshot(allApps, ordered)
         if (stopRefresh) {
             packagesReady = true
         }
@@ -1692,95 +1550,29 @@ class MainActivity : ComponentActivity() {
         private const val TAG_UI = "HyperGreeze"
 
         /**
-         * The settings page's auto-check toggle. Lives on the companion
-         * because the flip happens with the 应用 page (and its instance
-         * state) out of sight — the screen talks to prefs and the package
-         * manager directly, and this page re-derives its rows on the next
-         * [reloadAllowlist] pass.
-         *
-         * ON  — first enable seeds the baseline with the FCM scan of the
-         * moment (everything existing is thereby exempt from the widening,
-         * forever: apps the user never checked stay unchecked across updates,
-         * which are not installs). A later enable keeps the old baseline, so
-         * the history of manual unchecks survives a toggle cycle. A failed
-         * scan falls back to seeding with the current allowlist: less
-         * complete, but strictly on the safe side — a package missed by the
-         * scan stays exempt rather than being auto-checked by surprise.
-         *
-         * OFF — the widening's virtual members are materialized into the real
-         * allowlist before the switch flips: they have been drawn and served
-         * as checked, and turning the feature off must not silently uncheck
-         * them. Baseline is written back unchanged so a later re-enable sees
-         * the same history.
-         *
-         * The switch and its baseline are written by one transaction in every
-         * path — a toggle that landed alone would either widen for everything
-         * (no baseline) or strand a pending flag (see
-         * [Prefs.writeAutoCheckEnable]).
+         * The settings page's auto-check toggle. Lives on the companion because
+         * the flip happens with the 应用 page (and its instance state) out of
+         * sight — the screen talks to prefs and the package manager directly,
+         * and this page re-derives its rows on the next [reloadAllowlist] pass.
+         * The decision itself lives in [AllowlistSync.toggleAutoCheck].
          */
         fun handleAutoCheckToggle(context: Context, checked: Boolean) {
-            val service = boundService
             val remote = try {
-                service?.getRemotePreferences(Prefs.GROUP_CONFIG)
+                boundService?.getRemotePreferences(Prefs.GROUP_CONFIG)
             } catch (ignored: Throwable) {
                 null
             }
-            // Same authority rule the reload uses: remote when it holds
-            // anything, the local mirror otherwise.
-            val current = remote?.let { Prefs.readAllowlist(it) }
-                ?.takeIf { it.isNotEmpty() }
-                ?: Prefs.readLocalAllowlist(context)
-            if (checked) {
-                val existing = Prefs.readLocalAutoCheckBaseline(context)
-                if (existing != null) {
-                    Prefs.writeAutoCheckEnable(context, remote, true, existing)
-                    return
-                }
-                var fcm = try {
+            AllowlistSync.toggleAutoCheck(
+                context = context,
+                remotePrefs = remote,
+                checked = checked,
+                scanFcm = {
                     FcmAppScan.queryFcmPackages(context.packageManager) { label, t ->
                         Log.w(TAG_UI, label, t)
                     }
-                } catch (t: Throwable) {
-                    Log.w(TAG_UI, "Auto-check baseline scan failed", t)
-                    null
-                }
-                if (fcm == null) {
-                    // Scan failed entirely: exempt what is already selected
-                    // rather than risking a surprise auto-check of unknowns.
-                    fcm = HashSet(current)
-                } else if (fcm.isEmpty()) {
-                    // A legitimately empty baseline is fine, but only when the
-                    // scan actually answered; an empty answer with the current
-                    // allowlist non-empty means the queries came back hollow
-                    // (they are visibility-dependent) — prefer safety.
-                    fcm = HashSet(current)
-                }
-                Prefs.writeAutoCheckEnable(context, remote, true, fcm)
-            } else {
-                val baseline = Prefs.readLocalAutoCheckBaseline(context) ?: emptySet()
-                val virtual = try {
-                    val fcm = FcmAppScan.queryFcmPackages(context.packageManager) { label, t ->
-                        Log.w(TAG_UI, label, t)
-                    }
-                    val v = HashSet(fcm)
-                    v.removeAll(baseline)
-                    v
-                } catch (t: Throwable) {
-                    // Without a scan there is nothing to materialize; the
-                    // switch still flips and the widening still stops — the
-                    // virtual members simply stay unchecked, which is the
-                    // pre-feature behaviour rather than a regression.
-                    Log.w(TAG_UI, "Auto-check materialize scan failed", t)
-                    emptySet()
-                }
-                // Order matters: materialize first, flip second. A crash in
-                // between leaves the widening on with everything it served now
-                // also on the real list — consistent, just redundant.
-                if (virtual.isNotEmpty()) {
-                    Prefs.writeAllowlist(context, remote, current + virtual)
-                }
-                Prefs.writeAutoCheckEnable(context, remote, false, baseline)
-            }
+                },
+                onScanError = { message, t -> Log.w(TAG_UI, message, t) }
+            )
         }
 
         /**
@@ -1811,33 +1603,6 @@ class MainActivity : ComponentActivity() {
         /** The settings shortcut's action: open the home on the 设置 tab. */
         const val ACTION_OPEN_SETTINGS = "io.github.iamqwert.hypergreeze.OPEN_SETTINGS"
 
-        /**
-         * Google Play services. Spelled out once here because the UI needs the
-         * name for two different questions and they must agree: the row is inert
-         * ([EXEMPT_PACKAGES]) *and* it is listed as push-capable whatever its
-         * Manifest holds ([scanPushSupport]).
-         *
-         * The hook side has its own private copy (`HookerSupport.GMS_PACKAGE_NAME`) in
-         * the `system_server` process, which this one cannot reach into.
-         */
-        private const val GMS_PACKAGE_NAME = "com.google.android.gms"
-
-        /**
-         * The packages the module is unconditionally exempt for — the same two
-         * [io.github.iamqwert.hypergreeze.Hooker] special-cases in
-         * `AllowlistGate.moduleAppliesTo`. Duplicated here rather than shared because the hook
-         * side's copy is private to its own companion and is loaded in
-         * `system_server`, a process this one cannot reach into.
-         *
-         * They exist on the UI side only to decide that a row is inert. GMS is
-         * always acted for whatever the allowlist holds, so offering a checkbox
-         * for it would be offering a control that does nothing.
-         */
-        private val EXEMPT_PACKAGES = setOf(
-            GMS_PACKAGE_NAME,
-            "com.google.android.gms.persistent"
-        )
-
         private const val RAPID_CHECK_WINDOW_MS = 12000L
         private const val RAPID_CHECK_HINT_AT = 4
 
@@ -1852,14 +1617,6 @@ class MainActivity : ComponentActivity() {
         private const val FILTER_DEBOUNCE_MS = 150L
 
         /**
-         * The service the MiPush SDK merges into the host Manifest. Its presence —
-         * enabled or not — is the MiPush test: no device-wide query can see it (it
-         * declares no intent-filter), so packages are asked one by one in
-         * [declaresMiPushService], with disabled components included.
-         */
-        private const val MIPUSH_SERVICE_CLASS = "com.xiaomi.push.service.XMPushService"
-
-        /**
          * Last full package scan, reused across a configuration change. A rotation or
          * a theme/language rebuild recreates this activity, and re-running
          * `getInstalledPackages()` plus a label load per app to produce a
@@ -1872,138 +1629,5 @@ class MainActivity : ComponentActivity() {
 
         @Volatile
         private var sAppScanCacheShowSystemApps = false
-
-        private fun compareEntries(a: AppListStore.AppEntry, b: AppListStore.AppEntry): Int {
-            if (a.checked != b.checked) {
-                return if (a.checked) -1 else 1
-            }
-            val c = a.label.compareTo(b.label, ignoreCase = true)
-            return if (c != 0) c else a.packageName.compareTo(b.packageName)
-        }
-
-        /**
-         * Packages that look FCM-capable, scored by four independent Manifest
-         * markers and then judged by one rule — with GMS carved out in front.
-         *
-         * Every marker is a device-wide intent query; the manifest declares
-         * these actions and visibility filtering returns exactly the apps that
-         * answer to them, so the candidate set is the union of the query
-         * results and no permission is involved anywhere.
-         *
-         * 2. `com.google.firebase.iid.FirebaseInstanceIdReceiver` — an
-         *    intent-filter action (`INSTANCE_ID_EVENT`) on the receiver.
-         * 3. `com.google.firebase.MESSAGING_EVENT` — an intent-filter
-         *    action, normally on the messaging service.
-         * 4. `com.google.android.c2dm.intent.RECEIVE` — an intent-filter
-         *    action, normally on the instance-id receiver.
-         * 5. — tracked alongside ④ — the RECEIVE receiver resolving to
-         *    Google's notifications-platform PushReceiver.
-         *
-         * The former marker 1 (the `FirebaseMessagingService` *class*, asked
-         * per package) is gone with the permission-free rework: it never
-         * participated in the rule below — ② alone and ③ alone are accepted,
-         * so any package that ① would have pushed over the line already
-         * qualifies without it — and a class shipped without any of the
-         * declared actions produces no query hit, leaving nothing to ask.
-         *
-         * **GMS is included unconditionally, before and independently of the
-         * rule.** It is the one package the screen exists for, and a list of
-         * "apps that support push" with no Google Play services in it reads as a
-         * broken module rather than as a strict filter. The SDK lets an app
-         * point `RECEIVE` at a receiver of its own, so a client need not
-         * declare the components the rule looks for, and on-device GMS did not
-         * turn up through them; the `<queries>` entry naming the package makes
-         * the row resolvable regardless.
-         *
-         * **The rule, for everything else: any two of ②③④ is enough; ② or ③
-         * alone is also enough; ④ alone, and nothing at all, are out.**
-         *
-         * Why ② is not required: the SDK's public receiver expects a *custom*
-         * receiver class to hand the message to, so an app can receive `RECEIVE`
-         * without ever declaring `FirebaseInstanceIdReceiver`. Tying acceptance
-         * to ② would drop such clients.
-         *
-         * Why ④ alone is out: the pre-Firebase c2dm era left bare `RECEIVE`
-         * actions behind on components that have nothing to do with messaging
-         * (`framework-res` still carries one on its factory-reset receiver, a
-         * remote-wipe leftover). ② alone and ③ alone stay in because an app
-         * that ships one of the SDK's own components is a client whether or not
-         * anything else in its Manifest corroborates it.
-         *
-         * The actions are `HookerSupport`'s constants, and the module asks the
-         * same questions in system_server (`ProcessCleanerHooks#declaresFcmComponent`)
-         * — asking it the same way is the point. GMS is the one deliberate
-         * divergence there too: the hook exempts it before asking any of this
-         * (see `AllowlistGate.moduleAppliesTo`), so it never depends on the answer.
-         */
-        private fun scanPushSupport(pm: PackageManager): PushSupport {
-            val support = PushSupport()
-            // GMS is listed unconditionally, ahead of the rule below and
-            // regardless of what its Manifest says. The check is a plain name
-            // test, not a marker count.
-            support.fcm.add(GMS_PACKAGE_NAME)
-            // Markers 2, 3, 4 and 5, device-wide, queried by the shared scan
-            // ([FcmAppScan]) — the exact code system_server runs when the
-            // auto-check experiment evaluates a newly installed package, so
-            // the screen and the hook cannot drift apart on what qualifies.
-            // Marker 5 tracks which packages' RECEIVE receiver is Google's
-            // notifications-platform PushReceiver — the entrypoint shape of
-            // Google's own apps, which ship no Firebase SDK push component.
-            val markers = FcmAppScan.queryMarkers(pm) { label, t ->
-                Log.w(TAG_UI, label, t)
-            }
-            // The candidate set: everything at least one query answered for.
-            // A package gets in only after the one rule is applied to
-            // everything known about it — the union is the *input*, not the
-            // result.
-            val candidates = HashSet<String>()
-            candidates.addAll(markers.iid)
-            candidates.addAll(markers.messaging)
-            candidates.addAll(markers.receive)
-            for (pkg in candidates) {
-                if (FcmAppScan.isFcmClient(
-                        hasIidService = markers.iid.contains(pkg),
-                        hasMessagingEvent = markers.messaging.contains(pkg),
-                        hasC2dmSendReceive = markers.c2dmSendReceive.contains(pkg),
-                        hasGooglePushReceiver = markers.googleReceive.contains(pkg)
-                    )
-                ) {
-                    support.fcm.add(pkg)
-                }
-                if (FcmAppScan.declaresMiPushService(pm, pkg, MIPUSH_SERVICE_CLASS)) {
-                    support.miPush.add(pkg)
-                }
-            }
-            return support
-        }
-
-        private fun sameAppSnapshot(
-            a: List<AppListStore.AppEntry>,
-            b: List<AppListStore.AppEntry>
-        ): Boolean {
-            if (a.size != b.size) {
-                return false
-            }
-            for (i in a.indices) {
-                val x = a[i]
-                val y = b[i]
-                if (x.packageName != y.packageName || x.checked != y.checked ||
-                    x.supportMiPush != y.supportMiPush ||
-                    x.label != y.label
-                ) {
-                    return false
-                }
-            }
-            return true
-        }
-    }
-
-    /** One package scan: which packages carry which push route. */
-    private class PushSupport {
-        /** FCM-capable: packages the rule accepted (GMS always among them). */
-        val fcm = HashSet<String>()
-
-        /** Declares [MIPUSH_SERVICE_CLASS]. */
-        val miPush = HashSet<String>()
     }
 }

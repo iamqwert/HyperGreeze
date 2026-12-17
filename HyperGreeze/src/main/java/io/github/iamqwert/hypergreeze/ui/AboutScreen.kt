@@ -1,134 +1,54 @@
 package io.github.iamqwert.hypergreeze.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.content.res.Configuration
-import android.view.HapticFeedbackConstants
 import android.widget.Toast
-import androidx.compose.animation.CapturedAnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.foundation.layout.requiredSize
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurBlendMode
-import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.VerticalScrollBar
-import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode as ComposeBlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.iamqwert.hypergreeze.AppLocale
 import io.github.iamqwert.hypergreeze.LauncherIcon
-import io.github.iamqwert.hypergreeze.MainActivity
-import io.github.iamqwert.hypergreeze.Prefs
 import io.github.iamqwert.hypergreeze.R
-import io.github.iamqwert.hypergreeze.UpdateChecker
-import io.github.iamqwert.hypergreeze.mcu.Hct
-import io.github.iamqwert.hypergreeze.mcu.Scheme
 import io.github.iamqwert.hypergreeze.theme.AppearanceState
 import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
-import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
-import io.github.iamqwert.hypergreeze.theme.LocalIsExpressive
-import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
-import io.github.iamqwert.hypergreeze.theme.MIUIX_ACCENT_OPTIONS
-import io.github.iamqwert.hypergreeze.theme.UiStyle
 import io.github.iamqwert.hypergreeze.theme.ThemePrefs
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 
 /** Settings screen: appearance, per-feature sections, links and update check. */
 data class AboutActions(
@@ -374,436 +294,11 @@ fun AboutTabScreen(
     }
 }
 
-/**
- * Fixed about hero under the Miuix look: icon, app name and release tag. The
- * list scrolls over it, while [scrollProgressProvider] fades the three stages
- * in order (tag, wordmark, mark) using ink alpha rather than graphics layers —
- * layer-bearing nodes on this hero mis-drew on scroll.
- */
-@Composable
-private fun AboutHeroMiuix(
-    versionTag: String,
-    /** The page's one clock: the scroll fraction over the spacer's height. */
-    scrollProgressProvider: () -> Float,
-    topPadding: Dp,
-    onColumnHeight: (Dp) -> Unit
-) {
-    val density = LocalDensity.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // Top air belongs to the column; the gap under the tag belongs to the spacer.
-            .padding(
-                top = topPadding + 40.dp + 52.dp,
-                start = WindowInsets.displayCutout.asPaddingValues()
-                    .calculateLeftPadding(LayoutDirection.Ltr),
-                end = WindowInsets.displayCutout.asPaddingValues()
-                    .calculateRightPadding(LayoutDirection.Ltr)
-            )
-            // Report the column's own height (padding excluded) for the spacer.
-            .onSizeChanged { size ->
-                with(density) { onColumnHeight(size.height.toDp()) }
-            },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        val backdrop = LocalMiuixGlassBackdrop.current
-        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        val nameGlass = if (backdrop == null) {
-            Modifier
-        } else {
-            Modifier.textureBlur(
-                backdrop = backdrop,
-                shape = RoundedCornerShape(16.dp),
-                blurRadius = NAME_BLUR_RADIUS,
-                colors = BlurColors(
-                    blendColors = if (isDark) LOGO_BLEND_DARK else LOGO_BLEND_LIGHT
-                ),
-                contentBlendMode = ComposeBlendMode.DstIn,
-                enabled = true
-            )
-        }
-        val iconProgress =
-            ((scrollProgressProvider() - 0.35f) / 0.15f).coerceIn(0f, 1f)
-        val nameInk = MiuixTheme.colorScheme.onBackground
-        if (backdrop != null) {
-            // Monochrome mark sampled through the same DstIn blur as the wordmark.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(88.dp)
-                    .then(nameGlass),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_monochrome),
-                    contentDescription = null,
-                    alpha = nameInk.alpha * (1f - iconProgress),
-                    modifier = Modifier.requiredSize(172.dp)
-                )
-            }
-        } else {
-            // Blur off: full-colour launcher icon instead.
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = rememberLauncherIconPainter(),
-                    contentDescription = null,
-                    alpha = 1f - iconProgress,
-                    modifier = Modifier.size(88.dp)
-                )
-            }
-        }
-        // Fade through ink alpha (not a layer) so the glass mask follows the
-        // wordmark; the node stays full-width and layer-free for the blur.
-        val nameProgress =
-            ((scrollProgressProvider() - 0.20f) / 0.15f).coerceIn(0f, 1f)
-        MiuixText(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 5.dp)
-                .then(nameGlass),
-            text = stringResource(R.string.launcher_name),
-            color = nameInk.copy(alpha = nameInk.alpha * (1f - nameProgress)),
-            fontWeight = FontWeight.Bold,
-            fontSize = 35.sp,
-            textAlign = TextAlign.Center
-        )
-        // Multiply the token's own alpha; replacing it would paint the tag
-        // opaque and drop the intended grey.
-        val tagProgress =
-            ((scrollProgressProvider() - 0.05f) / 0.15f).coerceIn(0f, 1f)
-        val tagInk = MiuixTheme.colorScheme.onSurfaceVariantSummary
-        MiuixText(
-            modifier = Modifier.fillMaxWidth(),
-            text = versionTag,
-            color = tagInk.copy(alpha = tagInk.alpha * (1f - tagProgress)),
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
 /** The key of the list's transparent spacer — [scrollProgress]'s denominator. */
 private const val LOGO_SPACER_KEY = "logoSpacer"
 
 /** The key of the cards' item, the one viewport of column under the hero. */
 private const val ABOUT_SECTION_KEY = "about"
-
-/** The wordmark glass's blur radius, in the blur library's own units (matches miuix demo). */
-private const val NAME_BLUR_RADIUS = 100f
-
-/** Ink blend passes for the glass wordmark on light and dark pages. */
-private val LOGO_BLEND_LIGHT = listOf(
-    BlendColorEntry(Color(0xcc4a4a4a), BlurBlendMode.ColorBurn),
-    BlendColorEntry(Color(0xff4f4f4f), BlurBlendMode.LinearLight),
-    BlendColorEntry(Color(0xff1af200), BlurBlendMode.Lab)
-)
-private val LOGO_BLEND_DARK = listOf(
-    BlendColorEntry(Color(0xe6a1a1a1), BlurBlendMode.ColorDodge),
-    BlendColorEntry(Color(0x4de6e6e6), BlurBlendMode.LinearLight),
-    BlendColorEntry(Color(0xff1af500), BlurBlendMode.Lab)
-)
-
-/**
- * The adaptive launcher icon rasterised once — [painterResource] refuses an
- * [android.graphics.drawable.AdaptiveIconDrawable] — so the hero can wear the
- * full-colour icon the home screen shows, not just its monochrome foreground.
- *
- * The home screen's 24dp-on-88dp corner rounding is baked into the raster
- * itself (the same 24/88 ratio the Miuix hero wears): masking here, in the
- * canvas, keeps every consumer of this painter layer-free — a Compose-side
- * clip on the hero's mark mis-drew its first frame in the overlay.
- */
-@Composable
-private fun rememberLauncherIconPainter(): androidx.compose.ui.graphics.painter.Painter {
-    val context = LocalContext.current
-    val dynamicIcon by AppearanceState.dynamicLauncherIcon
-    val nightMode = androidx.compose.ui.platform.LocalConfiguration.current.uiMode and
-        Configuration.UI_MODE_NIGHT_MASK
-    return remember(dynamicIcon, nightMode) {
-        val resId = if (dynamicIcon) R.mipmap.ic_launcher_dynamic else R.mipmap.ic_launcher
-        val drawable = androidx.core.content.ContextCompat.getDrawable(
-            context, resId
-        ) ?: error("no launcher icon")
-        val side = 432 // 108dp at 4x: plenty for a 74dp mark
-        val bitmap = android.graphics.Bitmap.createBitmap(
-            side, side, android.graphics.Bitmap.Config.ARGB_8888
-        )
-        val canvas = android.graphics.Canvas(bitmap)
-        // 24dp rounding on an 88dp mark, scaled to this raster.
-        val radius = side * (24f / 88f)
-        // The FULL adaptive canvas, drawn as-is. A launcher-viewport crop
-        // (middle 72dp of the 108dp canvas) was tried and rejected: this
-        // icon's foreground is drawn past the AOSP safe zone, and the ROM's
-        // own mask is wider than 72dp anyway, so the crop clipped the mark
-        // mid-shape. The home screen's exact mask is the launcher's private
-        // geometry — not recoverable from the public APIs — so the raster
-        // shows every pixel the icon's designer drew, and the rounding below
-        // is the only mask applied.
-        drawable.setBounds(0, 0, side, side)
-        drawable.draw(canvas)
-        // The rounding goes in as an anti-aliased alpha mask, not a
-        // `clipPath`: a software-canvas clip is aliased — every edge pixel is
-        // either kept whole or dropped — and against the page's moving
-        // gradient that hard edge read as a rough outline around the mark.
-        // Painting the rounded rect through DST_IN keeps the icon wherever the
-        // mask is opaque and scales the boundary pixels' alpha by the mask's
-        // own anti-aliased coverage, so the edge dissolves into the page.
-        val mask = android.graphics.Path().apply {
-            addRoundRect(
-                android.graphics.RectF(0f, 0f, side.toFloat(), side.toFloat()),
-                radius, radius, android.graphics.Path.Direction.CW
-            )
-        }
-        val maskPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            @Suppress("DEPRECATION")
-            xfermode = android.graphics.PorterDuffXfermode(
-                android.graphics.PorterDuff.Mode.DST_IN
-            )
-        }
-        canvas.drawPath(mask, maskPaint)
-        androidx.compose.ui.graphics.painter.BitmapPainter(bitmap.asImageBitmap())
-    }
-}
-
-/**
- * The same hero under the Material look: the launcher icon as the home screen
- * shows it (rasterised once by [rememberLauncherIconPainter]), name and release
- * tag in M3 type.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun AboutHeroMaterial(versionTag: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // Shared 126dp air between the release tag and the card below.
-            .padding(top = 32.dp, bottom = 126.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Image(
-            painter = rememberLauncherIconPainter(),
-            contentDescription = null,
-            modifier = Modifier
-                .size(80.dp)
-                // The shape system, not a call-site literal: 16dp under the
-                // 2021 spec, 20dp under Expressive — the hero plate keeps the
-                // same radius language as every card on the page.
-                .clip(LocalAppShapes.current.card)
-        )
-        Text(
-            modifier = Modifier.padding(top = 12.dp),
-            text = stringResource(R.string.launcher_name),
-            style = if (LocalIsExpressive.current) {
-                MaterialTheme.typography.headlineMediumEmphasized
-            } else {
-                MaterialTheme.typography.headlineMedium
-            }
-        )
-        Text(
-            text = versionTag,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-/**
- * The「关于」card. Self-contained — it carries the update state the settings
- * body used to hold, because on the M3 home it is the whole「关于」tab.
- *
- * In [aboutOnly] mode it shows the three project rows: source, licence and
- * open-source licences. The full settings page also shows the update check.
- */
-@Composable
-private fun AboutProjectSection(
-    actions: AboutActions,
-    snackbarHostState: SnackbarHostState,
-    aboutOnly: Boolean = false
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var updateBadge by remember { mutableStateOf(UpdateChecker.isUpdateAvailable(context)) }
-    // The offer, while it is on screen. Keeping it in the section rather than
-    // the Activity is what makes the dialog a Compose dialog: it is screen
-    // state, and the Activity only supplies the URL it would open.
-    var updateOffer by remember { mutableStateOf<UpdateOutcome.Available?>(null) }
-
-    val checkingText = stringResource(R.string.update_checking)
-    val noneText = stringResource(R.string.update_none)
-    val errorText = stringResource(R.string.update_error)
-    // Read here, in composition, not inside show(): LocalUiStyle.current is a
-    // @Composable read and show() is a plain function.
-    val miuixNow = LocalUiStyle.current.isMiuixBased
-
-    fun show(text: String) {
-        if (miuixNow) {
-            // This look's one-line acknowledgment is the system toast, not the
-            // Material bar at the page's foot.
-            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-            return
-        }
-        scope.launch {
-            // One line at a time: the message replacing the current one should
-            // not have to wait out its predecessor's four seconds first.
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(text)
-        }
-    }
-
-    updateOffer?.let { offer ->
-        UpdateOfferDialog(
-            version = offer.version,
-            notes = offer.releaseNotes,
-            onDismissRequest = { updateOffer = null },
-            // The badge is cleared where the URL is opened, so the stored flag
-            // and what is on screen can only move together.
-            onConfirm = {
-                updateBadge = false
-                actions.onUpdateOpen()
-            }
-        )
-    }
-
-    // Miuix draws the rows as two plain cards (title + right-end value);
-    // Material keeps its single group card.
-    if (LocalUiStyle.current.isMiuixBased) {
-        Column {
-            GlassCard(
-                modifier = Modifier.padding(horizontal = MiuixMetrics.PageInset)
-            ) {
-                ArrowPreference(
-                    title = stringResource(R.string.view_source_code),
-                    onClick = actions.onViewSource,
-                    endActions = { AboutRowValue("GitHub") }
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.help_guide),
-                    onClick = actions.onHelp,
-                    endActions = { AboutRowValue("GitHub") }
-                )
-            }
-            GlassCard(
-                modifier = Modifier
-                    .padding(horizontal = MiuixMetrics.PageInset)
-                    .padding(top = MiuixMetrics.PageGap)
-            ) {
-                ArrowPreference(
-                    title = stringResource(R.string.about_license),
-                    onClick = actions.onLicense,
-                    endActions = { AboutRowValue("GPL-3.0") }
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.open_source_licenses),
-                    onClick = actions.onLicenses
-                )
-            }
-            Spacer(modifier = Modifier.height(MiuixMetrics.PageGap))
-        }
-        return
-    }
-    SettingsGroup {
-        if (!aboutOnly) {
-            NavCard(
-                iconRes = R.drawable.ic_check_update,
-                title = stringResource(R.string.check_for_updates),
-                subtitle = stringResource(R.string.check_for_updates_sub),
-                onClick = {
-                    show(checkingText)
-                    actions.onCheckUpdate { outcome ->
-                        updateBadge = outcome is UpdateOutcome.Available
-                        when (outcome) {
-                            UpdateOutcome.None -> show(noneText)
-                            UpdateOutcome.Error -> show(errorText)
-                            is UpdateOutcome.Available -> updateOffer = outcome
-                        }
-                    }
-                },
-                first = true,
-                last = false,
-                trailing = {
-                    if (updateBadge) {
-                        val badgeDesc = stringResource(R.string.update_badge_desc)
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .size(8.dp)
-                                // Colour alone says nothing to a screen reader;
-                                // see the same badge on the home page.
-                                .semantics { contentDescription = badgeDesc }
-                                .background(MaterialTheme.colorScheme.error, CircleShape)
-                        )
-                    }
-                }
-            )
-            NavCard(
-                iconRes = R.drawable.ic_view_source,
-                title = stringResource(R.string.view_source_code),
-                subtitle = "",
-                onClick = actions.onViewSource,
-                first = false,
-                last = false,
-                trailing = { AboutRowValue("GitHub") }
-            )
-        } else {
-            NavCard(
-                iconRes = R.drawable.ic_view_source,
-                title = stringResource(R.string.view_source_code),
-                subtitle = "",
-                onClick = actions.onViewSource,
-                first = true,
-                last = false,
-                trailing = { AboutRowValue("GitHub") }
-            )
-        }
-        NavCard(
-            iconRes = R.drawable.ic_help,
-            title = stringResource(R.string.help_guide),
-            subtitle = "",
-            onClick = actions.onHelp,
-            first = false,
-            last = false,
-            trailing = { AboutRowValue("GitHub") }
-        )
-        NavCard(
-            iconRes = R.drawable.ic_license,
-            title = stringResource(R.string.about_license),
-            subtitle = "",
-            onClick = actions.onLicense,
-            first = false,
-            last = false,
-            trailing = { AboutRowValue("GPL-3.0") }
-        )
-        NavCard(
-            iconRes = R.drawable.ic_description,
-            title = stringResource(R.string.open_source_licenses),
-            subtitle = "",
-            onClick = actions.onLicenses,
-            first = false,
-            last = true
-        )
-    }
-}
-
-/** Quiet right-end value for an about row (e.g. "GitHub", "GPL-3.0"). */
-@Composable
-private fun AboutRowValue(text: String) {
-    if (LocalUiStyle.current.isMiuixBased) {
-        MiuixText(
-            text = text,
-            fontSize = MiuixTheme.textStyles.body2.fontSize,
-            color = MiuixTheme.colorScheme.onSurfaceVariantActions
-        )
-    } else {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -831,39 +326,7 @@ private fun AboutBody(
     // system-side setting with no palette behind it, and the update badge is
     // screen state by definition.
     var hideIcon by remember { mutableStateOf(LauncherIcon.isHidden(context)) }
-    // Read once per screen: the hook side owns the live value, and the mirror
-    // is only the answer the UI last left behind (same rule as other settings
-    // mirrors).
-    var wechatDozeKeepout by remember { mutableStateOf(Prefs.readLocalWechatDozeKeepout(context)) }
-    // 移动数据子开关只在 WiFi 主开关开启时展示并生效。
-    var sleepKeepalive by remember { mutableStateOf(Prefs.readLocalSleepKeepalive(context)) }
-    var sleepKeepaliveData by remember {
-        mutableStateOf(
-            Prefs.readLocalSleepKeepalive(context) && Prefs.readLocalSleepKeepaliveData(context)
-        )
-    }
-    var wifiWeakSignalRelaxed by remember {
-        mutableStateOf(Prefs.readLocalWifiWeakSignalSwitchRelaxed(context))
-    }
-    var wifiWeakSignalFloor by remember {
-        mutableIntStateOf(Prefs.readLocalWifiWeakSignalFloor(context))
-    }
-    val wifiFloorRange = Prefs.WIFI_WEAK_SIGNAL_FLOOR_MIN..Prefs.WIFI_WEAK_SIGNAL_FLOOR_MAX
-    val wifiFloorKeyPoints = remember(wifiFloorRange) {
-        (Prefs.WIFI_WEAK_SIGNAL_FLOOR_MIN..Prefs.WIFI_WEAK_SIGNAL_FLOOR_MAX step 5).toList()
-    }
-    val onWifiFloorChange: (Int) -> Unit = { picked ->
-        Prefs.writeWifiWeakSignalFloor(context, Prefs.remote(), picked)
-        wifiWeakSignalFloor = picked
-    }
-    val motion = MaterialTheme.motionScheme
-    // 自动勾选影响应用页的勾选来源（见 AllowlistGate）。
-    var autoCheckNew by remember { mutableStateOf(Prefs.readLocalAutoCheckNew(context)) }
-    var debugLog by remember {
-        mutableStateOf(Prefs.readLocalDebugLog(context))
-    }
-    // 记录页归档的行数上限：纯本地值，钩子侧不读，所以没有 remote 镜像要同步。
-    var recordRows by remember { mutableIntStateOf(Prefs.readRecordRows(context)) }
+
     val themeMode by AppearanceState.themeMode
     val uiStyle by AppearanceState.uiStyle
     val miuixMonet by AppearanceState.miuixMonet
@@ -875,8 +338,6 @@ private fun AboutBody(
     // 语言下拉：选项是各自的原生名（简体中文 / English），不翻译，所以这份
     // 数组只有 values/ 一份定义。
     val languageEntries = stringArrayResource(R.array.language_entries)
-    // 「事件记录上限行数」的下拉：标签数组与 [Prefs.RECORD_ROWS_CHOICES] 同序。
-    val recordRowsEntries = stringArrayResource(R.array.record_rows_entries)
 
     val themeSummary = run {
         val modeIndex = ALL_THEME_MODES.indexOf(themeMode).coerceAtLeast(0)
@@ -1016,257 +477,19 @@ private fun AboutBody(
         }
 
         item {
-            // 电池与后台：微信保活、夜间休眠不断网主/子开关、系统电池用量与自启动入口。
-            SectionTitle(R.string.about_section_battery)
-            SettingsGroup {
-                SettingsSwitchCard(
-                    iconRes = R.drawable.ic_energy_program_time_used,
-                    title = stringResource(R.string.experiment_wechat_doze_keepout),
-                    description = stringResource(R.string.experiment_wechat_doze_keepout_desc),
-                    checked = wechatDozeKeepout,
-                    onCheckedChange = { checked ->
-                        Prefs.writeWechatDozeKeepout(context, Prefs.remote(), checked)
-                        wechatDozeKeepout = checked
-                    },
-                    first = true,
-                    last = false
-                )
-                // 夜间休眠不断开 WiFi 是主开关，下面的移动数据行由它展开；
-                // 关闭主开关时同时把移动数据子开关写回关闭，避免留下看不到
-                // 却在 hook 侧仍生效的残留。
-                //
-                // 主从两行包在同一个 Column 里：Material 的 SettingsGroup 自身
-                // 有 spacedBy(2dp)，若把展开行直接作为它的孩子，主到子会先
-                // 拿到组缝 2dp、再叠加内容里的 GroupRowGap 变成 4dp。包成一块
-                // 后组缝只落在块与前后行之间，块内由 GroupRowGap 提供唯一一道
-                // 2dp，并在退出动画里随内容折叠。
-                Column {
-                    SettingsSwitchCard(
-                        iconRes = R.drawable.ic_signal_wifi_3_bar_lock,
-                        title = stringResource(R.string.experiment_sleep_keepalive),
-                        description = stringResource(R.string.experiment_sleep_keepalive_desc),
-                        checked = sleepKeepalive,
-                        onCheckedChange = { checked ->
-                            Prefs.writeSleepKeepalive(context, Prefs.remote(), checked)
-                            // 关闭主开关时子项跟着关；主刚从关打开时也写回一次，
-                            // 清掉旧配置里残留的单开 data 键。
-                            val data = checked && sleepKeepaliveData
-                            Prefs.writeSleepKeepaliveData(context, Prefs.remote(), data)
-                            sleepKeepaliveData = data
-                            sleepKeepalive = checked
-                        },
-                        first = false,
-                        last = false
-                    )
-                    CapturedAnimatedVisibility(
-                        visible = sleepKeepalive,
-                        enter = expandVertically(
-                            expandFrom = Alignment.Top,
-                            animationSpec = motion.defaultSpatialSpec()
-                        ) + fadeIn(animationSpec = motion.defaultEffectsSpec()),
-                        exit = shrinkVertically(
-                            shrinkTowards = Alignment.Top,
-                            animationSpec = motion.defaultSpatialSpec()
-                        ) + fadeOut(animationSpec = motion.defaultEffectsSpec())
-                    ) {
-                        Column {
-                            GroupRowGap()
-                            SettingsSwitchCard(
-                                iconRes = R.drawable.ic_network_locked,
-                                title = stringResource(R.string.experiment_sleep_keepalive_data),
-                                description = stringResource(
-                                    R.string.experiment_sleep_keepalive_data_desc
-                                ),
-                                checked = sleepKeepaliveData,
-                                onCheckedChange = { checked ->
-                                    Prefs.writeSleepKeepaliveData(context, Prefs.remote(), checked)
-                                    sleepKeepaliveData = checked
-                                },
-                                first = false,
-                                last = false
-                            )
-                        }
-                    }
-                }
-                NavCard(
-                    iconRes = R.drawable.ic_battery_profile,
-                    title = stringResource(R.string.about_battery_aosp_usage),
-                    subtitle = stringResource(R.string.about_battery_aosp_usage_desc),
-                    onClick = {
-                        try {
-                            context.startActivity(
-                                Intent().setClassName(
-                                    "com.android.settings",
-                                    "com.android.settings.Settings\$AppBatteryUsageActivity"
-                                )
-                            )
-                        } catch (ignored: ActivityNotFoundException) {
-                            Toast.makeText(
-                                context,
-                                R.string.about_battery_aosp_usage_missing,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
-                    first = false,
-                    last = false
-                )
-                // 自启动管理入口：只跳转手机管家页面。
-                NavCard(
-                    iconRes = R.drawable.ic_autostart_manage,
-                    title = stringResource(R.string.experiment_wake_autostart_write),
-                    subtitle = stringResource(R.string.experiment_wake_autostart_write_desc),
-                    onClick = {
-                        try {
-                            context.startActivity(
-                                Intent().setClassName(
-                                    "com.miui.securitycenter",
-                                    "com.miui.permcenter.autostart.AutoStartManagementActivity"
-                                )
-                            )
-                        } catch (ignored: ActivityNotFoundException) {
-                            Toast.makeText(
-                                context,
-                                R.string.experiment_autostart_entry_missing,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
-                    first = false,
-                    last = true
-                )
-            }
+            AboutBatterySection()
         }
 
         item {
-            // 「网络连接」区：弱 WiFi 保持连接与阈值子项。
-            SectionTitle(R.string.experiment_section_network)
-            Column {
-                SettingsSwitchCard(
-                    iconRes = R.drawable.ic_network_manage,
-                    title = stringResource(R.string.experiment_wifi_weak_signal_relaxed),
-                    description = stringResource(R.string.experiment_wifi_weak_signal_relaxed_desc),
-                    checked = wifiWeakSignalRelaxed,
-                    onCheckedChange = { checked ->
-                        Prefs.writeWifiWeakSignalSwitchRelaxed(context, Prefs.remote(), checked)
-                        wifiWeakSignalRelaxed = checked
-                    },
-                    // 下面的阈值行是本行的同组伙伴：它出现的整段时间里，主行让出
-                    // 底角，两张卡读作一个块。
-                    last = !wifiWeakSignalRelaxed
-                )
-                CapturedAnimatedVisibility(
-                    visible = wifiWeakSignalRelaxed,
-                    enter = expandVertically(
-                        expandFrom = Alignment.Top,
-                        animationSpec = motion.defaultSpatialSpec()
-                    ) + fadeIn(animationSpec = motion.defaultEffectsSpec()),
-                    exit = shrinkVertically(
-                        shrinkTowards = Alignment.Top,
-                        animationSpec = motion.defaultSpatialSpec()
-                    ) + fadeOut(animationSpec = motion.defaultEffectsSpec())
-                ) {
-                    Column {
-                        GroupRowGap()
-                        // 阈值两观感都用连续滑杆（30–50，带刻度）。
-                        if (LocalUiStyle.current.isMiuixBased) {
-                            MiuixSliderCard(
-                                title = stringResource(R.string.experiment_wifi_weak_signal_floor),
-                                summary = stringResource(
-                                    R.string.experiment_wifi_weak_signal_floor_desc
-                                ),
-                                value = wifiWeakSignalFloor,
-                                valueRange = wifiFloorRange,
-                                keyPoints = wifiFloorKeyPoints,
-                                onValueChangeFinished = onWifiFloorChange,
-                                first = false,
-                                last = true
-                            )
-                        } else {
-                            MaterialSliderCard(
-                                iconRes = R.drawable.ic_tune,
-                                title = stringResource(R.string.experiment_wifi_weak_signal_floor),
-                                description = stringResource(
-                                    R.string.experiment_wifi_weak_signal_floor_desc
-                                ),
-                                value = wifiWeakSignalFloor,
-                                valueRange = wifiFloorRange,
-                                keyPoints = wifiFloorKeyPoints,
-                                onValueChangeFinished = onWifiFloorChange,
-                                first = false,
-                                last = true
-                            )
-                        }
-                    }
-                }
-            }
+            AboutNetworkSection()
         }
 
         item {
-            // 自动勾选：它改变的是「哪些应用算已勾选」，所以贴着白名单自己的
-            // 行为，而不是某个 ROM 门。没有空白名单提示——它就是那份名单虚拟
-            // 成员的来源。
-            SectionTitle(R.string.experiment_section_auto_check)
-            SettingsGroup {
-                SettingsSwitchCard(
-                    iconRes = R.drawable.ic_library_add_check,
-                    title = stringResource(R.string.experiment_auto_check_new),
-                    description = stringResource(R.string.experiment_auto_check_new_desc),
-                    checked = autoCheckNew,
-                    onCheckedChange = { checked ->
-                        MainActivity.handleAutoCheckToggle(context, checked)
-                        autoCheckNew = checked
-                    }
-                )
-            }
+            AboutAutoCheckSection()
         }
 
         item {
-            // One merged section: the debug switch on top (a pure emission
-            // toggle — nothing here changes what a hook decides, only whether
-            // the log line describing it is written out), the records cap
-            // below. No confirm dialog, no allowlist dependency in either row.
-            SectionTitle(R.string.about_section_experiment_debug)
-            SettingsGroup {
-                SettingsSwitchCard(
-                    // Style-dependent icon: under Material 3 the row carries the
-                    // filled bug_report glyph — the "log a defect report" reading —
-                    // while the MIUIX style keeps the diagnostics glyph it shares
-                    // with the module-status page.
-                    iconRes = if (AppearanceState.uiStyle.intValue == ThemePrefs.UI_STYLE_MATERIAL) {
-                        R.drawable.ic_bug_report
-                    } else {
-                        R.drawable.ic_fcm_diagnostics
-                    },
-                    title = stringResource(R.string.experiment_debug_log),
-                    description = stringResource(R.string.experiment_debug_log_desc),
-                    checked = debugLog,
-                    onCheckedChange = { checked ->
-                        Prefs.writeDebugLog(context, Prefs.remote(), checked)
-                        debugLog = checked
-                    },
-                    first = true,
-                    last = false
-                )
-                PopupCard(
-                    iconRes = R.drawable.ic_event_note,
-                    title = stringResource(R.string.record_rows_limit),
-                    subtitle = stringResource(R.string.record_rows_limit_desc),
-                    entries = recordRowsEntries.toList(),
-                    // 档位没在菜单里时（旧值或数组被改过）落到默认档，而不是显示 -1。
-                    currentIndex = Prefs.RECORD_ROWS_CHOICES
-                        .indexOf(recordRows)
-                        .takeIf { it >= 0 }
-                        ?: Prefs.RECORD_ROWS_CHOICES.indexOf(Prefs.DEFAULT_RECORD_ROWS),
-                    first = false,
-                    last = true,
-                    onPick = { index ->
-                        val rows = Prefs.RECORD_ROWS_CHOICES[index]
-                        Prefs.writeRecordRows(context, rows)
-                        recordRows = rows
-                    }
-                )
-            }
+            AboutDebugSection()
         }
 
         if (showProjectSection) {
@@ -1280,49 +503,6 @@ private fun AboutBody(
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
     }
-}
-
-/**
- * A row whose tap opens a menu: the current value sits on the right in the
- * accent, and the menu marks it with the primary container tone. The View
- * version built the panel by hand inside the window; a [DropdownMenu] does the
- * positioning.
- *
- * The menu must stay as narrow as its widest label. A [Modifier.fillMaxWidth]
- * row inside it makes the popup as wide as the window, and a window-wide menu
- * no longer fits beside its anchor — the position provider then falls back to
- * the window's own left margin, which is what put the panel out beside the
- * card instead of under it.
- */
-@Composable
-internal fun PopupCard(
-    iconRes: Int,
-    title: String,
-    subtitle: String,
-    entries: List<String>,
-    currentIndex: Int,
-    first: Boolean,
-    last: Boolean,
-    onPick: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    // False dims the row to M3's disabled ink, removes click affordance and
-    // marks it disabled for accessibility. Used by the palette row while
-    // Spec 2026 is in effect (locked to CMF).
-    enabled: Boolean = true
-) {
-    SettingsMenuCard(
-        iconRes = iconRes,
-        title = title,
-        description = subtitle,
-        entries = entries,
-        currentIndex = currentIndex,
-        onPick = onPick,
-        modifier = modifier,
-        first = first,
-        last = last,
-        enabled = enabled,
-        alignValueToSwitchSlot = false
-    )
 }
 
 @Preview(name = "About — light", showBackground = true)

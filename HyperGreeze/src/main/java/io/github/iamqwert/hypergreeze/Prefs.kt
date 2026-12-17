@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong
  * still a stored pref, so a hook that read only the sub key would keep acting
  * after the master is turned off. New master/sub pairs must gate every hook
  * read on the master (`isSleepKeepaliveDataEnabled()`), keep the sub inside the
- * master's visibility, and add the key to `MainActivity.reloadAllowlist`'s
+ * master's visibility, and add the key to `AllowlistSync.restorePendingWrites`'s
  * pending-repair set. Non-boolean sub-options (like
  * `wifi_weak_signal_floor`) follow the same rule; the gate is structural and
  * the value is sanitized.
