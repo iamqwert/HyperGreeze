@@ -149,26 +149,18 @@
         <item>Spec 2026</item>
     </string-array>
     <!-- 强调色菜单：第 0 项是「未选择」（存储值 0，跟随壁纸），其余与
-         MIUIX_ACCENT_OPTIONS 的顺序一一对应（Material 500 档 + 樱粉）。 -->
+         MIUIX_ACCENT_OPTIONS 的顺序一一对应（MIUIX 示例的 KeyColors）。 -->
     <string-array name="miuix_accent_entries">
         <item>Follow Wallpaper</item>
-        <item>Red</item>
-        <item>Pink</item>
-        <item>Purple</item>
-        <item>Deep Purple</item>
-        <item>Indigo</item>
         <item>Blue</item>
-        <item>Cyan</item>
-        <item>Teal</item>
         <item>Green</item>
+        <item>Purple</item>
         <item>Yellow</item>
-        <item>Amber</item>
         <item>Orange</item>
-        <item>Brown</item>
-        <item>Blue Grey</item>
-        <item>Sakura Pink</item>
+        <item>Pink</item>
+        <item>Teal</item>
     </string-array>
-    <!-- Material 3 custom seed swatches: order matches SEED_COLORS in ui/AboutScreen.kt. -->
+    <!-- Material 3 custom seed swatches: order matches SEED_COLORS in ui/DynamicColorCard.kt. -->
     <string-array name="seed_color_names">
         <item>Purple (Default)</item>
         <item>Red</item>

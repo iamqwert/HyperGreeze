@@ -25,14 +25,15 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.VerticalScrollBar
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
@@ -376,25 +377,29 @@ private fun MaterialLicenseDialog(
                     )
                 }
                 // Keep the gap above the action row (body -> buttons) equal to
-                // the gap below it (buttons -> dialog bottom edge): both sides
-                // add 12dp outside the TextButton's symmetric 48dp touch box
-                // (16dp to the 40dp pill, 26dp to the label text).
+                // the gap below it (buttons -> dialog bottom edge).
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     sheet.url?.let { url ->
-                        TextButton(
+                        OutlinedButton(
                             onClick = { onOpenSource(url) },
+                            modifier = Modifier.weight(1f),
                             shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(sourceLabel)
                         }
                     }
-                    TextButton(
+                    Button(
                         onClick = onDismiss,
+                        modifier = if (sheet.url != null) {
+                            Modifier.weight(1f)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
                         shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(closeLabel)

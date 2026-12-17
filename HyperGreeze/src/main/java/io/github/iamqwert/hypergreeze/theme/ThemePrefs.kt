@@ -217,7 +217,10 @@ object ThemePrefs {
      */
     @JvmStatic
     fun miuixAccent(context: Context): Int {
-        return prefs(context).safeInt(KEY_MIUIX_ACCENT, 0)
+        val stored = prefs(context).safeInt(KEY_MIUIX_ACCENT, 0)
+        // A pick from a retired colour table reads as unset instead of keeping
+        // the Monet key while the menu shows 跟随壁纸.
+        return if (stored == 0 || stored in MIUIX_ACCENT_OPTIONS) stored else 0
     }
 
     @JvmStatic

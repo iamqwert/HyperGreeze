@@ -149,26 +149,18 @@
         <item>Spec 2026</item>
     </string-array>
     <!-- 强调色菜单：第 0 项是「未选择」（存储值 0，跟随壁纸），其余与
-         MIUIX_ACCENT_OPTIONS 的顺序一一对应（Material 500 档 + 樱粉）。 -->
+         MIUIX_ACCENT_OPTIONS 的顺序一一对应（MIUIX 示例的 KeyColors）。 -->
     <string-array name="miuix_accent_entries">
         <item>跟随壁纸</item>
-        <item>红</item>
-        <item>粉</item>
-        <item>紫</item>
-        <item>深紫</item>
-        <item>靛蓝</item>
         <item>蓝</item>
-        <item>青</item>
-        <item>蓝绿</item>
         <item>绿</item>
+        <item>紫</item>
         <item>黄</item>
-        <item>琥珀</item>
         <item>橙</item>
-        <item>棕</item>
-        <item>蓝灰</item>
-        <item>樱粉</item>
+        <item>粉</item>
+        <item>青</item>
     </string-array>
-    <!-- Material 3 自定义种子色块名称：顺序与 ui/AboutScreen.kt 的 SEED_COLORS 一一对应。 -->
+    <!-- Material 3 自定义种子色块名称：顺序与 ui/DynamicColorCard.kt 的 SEED_COLORS 一一对应。 -->
     <string-array name="seed_color_names">
         <item>紫（默认）</item>
         <item>红</item>
