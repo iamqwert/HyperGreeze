@@ -996,7 +996,6 @@ internal open class ColorSpec2021 {
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.CONTENT, Scheme.Variant.FIDELITY ->
@@ -1024,7 +1023,6 @@ internal open class ColorSpec2021 {
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.CONTENT, Scheme.Variant.FIDELITY ->
@@ -1066,7 +1064,6 @@ internal open class ColorSpec2021 {
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.CONTENT ->
@@ -1112,7 +1109,6 @@ internal open class ColorSpec2021 {
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.CONTENT, Scheme.Variant.FIDELITY ->
@@ -1135,7 +1131,6 @@ internal open class ColorSpec2021 {
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.CONTENT, Scheme.Variant.FIDELITY ->
@@ -1162,7 +1157,6 @@ internal open class ColorSpec2021 {
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette? = when (variant) {
         Scheme.Variant.CONTENT,

@@ -31,14 +31,11 @@ package io.github.iamqwert.hypergreeze.mcu
  * `SchemeCmf` rejects any other version outright.
  *
  * The upstream file is a subclass of the 2025 spec overriding ~40 roles; this port follows it role
- * for role, in the function style the rest of this vendored subset uses. Two adaptations:
- *  - Upstream `SchemeCmf` takes a *list* of source colors; this app is single-seed, so the
- *    list-derived rules (tertiary from the second source, `?: source` when absent) collapse to the
- *    single-source branch — which is also exactly what upstream's own secondary constructor does.
- *  - The CMF **palettes** (primary at full chroma, secondary at half, tertiary at three quarters,
- *    neutrals at a fifth, and the piecewise error hue) are upstream's `SchemeCmf` constructor body;
- *    they arrive here as [getPrimaryPalette]-family overrides so [Scheme]'s "palettes come from the
- *    requested spec" flow builds a CMF scheme without a scheme subclass.
+ * for role, in the function style the rest of this vendored subset uses. Upstream's second-source
+ * rules for `tertiary` and `tertiary_container` read [DynamicScheme.sourceColorHctList] the same
+ * way. The CMF **palettes** (primary at full chroma, secondary at half, tertiary from the second
+ * source or three quarters of the first, neutrals at a fifth, and the piecewise error hue) are
+ * upstream `SchemeCmf`'s constructor body and live in [Scheme], where CMF schemes are built.
  */
 internal class ColorSpec2026 : ColorSpec2025() {
 
@@ -310,14 +307,10 @@ internal class ColorSpec2026 : ColorSpec2025() {
             .setBackground { s -> highestSurface(s) }
             .setContrastCurve { getContrastCurve(4.5) }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    ToneDeltaPair(
-                        primaryContainer(), primary(), 5.0,
-                        TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                ToneDeltaPair(
+                    primaryContainer(), primary(), 5.0,
+                    TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
+                )
             }
             .build()
         return super.primary().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2026, color2026).build()
@@ -451,14 +444,10 @@ internal class ColorSpec2026 : ColorSpec2025() {
             .setBackground { s -> highestSurface(s) }
             .setContrastCurve { getContrastCurve(4.5) }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    ToneDeltaPair(
-                        secondaryContainer(), secondary(), 5.0,
-                        TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                ToneDeltaPair(
+                    secondaryContainer(), secondary(), 5.0,
+                    TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
+                )
             }
             .build()
         return super.secondary().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2026, color2026).build()
@@ -589,19 +578,15 @@ internal class ColorSpec2026 : ColorSpec2025() {
             .setPalette { s -> s.tertiaryPalette }
             // Upstream takes the second source color's tone when one was given;
             // single-seed, this is always the source's own tone.
-            .setTone { s -> s.sourceColorHct.tone }
+            .setTone { s -> s.sourceColorHctList.getOrNull(1)?.tone ?: s.sourceColorHct.tone }
             .setIsBackground(true)
             .setBackground { s -> highestSurface(s) }
             .setContrastCurve { getContrastCurve(4.5) }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    ToneDeltaPair(
-                        tertiaryContainer(), tertiary(), 5.0,
-                        TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                ToneDeltaPair(
+                    tertiaryContainer(), tertiary(), 5.0,
+                    TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
+                )
             }
             .build()
         return super.tertiary().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2026, color2026).build()
@@ -631,12 +616,12 @@ internal class ColorSpec2026 : ColorSpec2025() {
         val color2026 = DynamicColor.Builder()
             .setName("tertiary_container")
             .setPalette { s -> s.tertiaryPalette }
-            // Single source: the "second source" is the source itself.
             .setTone { s ->
-                if (s.sourceColorHct.tone > 55) {
-                    s.sourceColorHct.tone.coerceIn(61.0, 90.0)
+                val secondarySourceColorHct = s.sourceColorHctList.getOrNull(1) ?: s.sourceColorHct
+                if (secondarySourceColorHct.tone > 55) {
+                    secondarySourceColorHct.tone.coerceIn(61.0, 90.0)
                 } else {
-                    s.sourceColorHct.tone.coerceIn(20.0, 49.0)
+                    secondarySourceColorHct.tone.coerceIn(20.0, 49.0)
                 }
             }
             .setIsBackground(true)
@@ -736,14 +721,10 @@ internal class ColorSpec2026 : ColorSpec2025() {
             .setBackground { s -> highestSurface(s) }
             .setContrastCurve { getContrastCurve(4.5) }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    ToneDeltaPair(
-                        errorContainer(), error(), 5.0,
-                        TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                ToneDeltaPair(
+                    errorContainer(), error(), 5.0,
+                    TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
+                )
             }
             .build()
         return super.error().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2026, color2026).build()
@@ -791,113 +772,5 @@ internal class ColorSpec2026 : ColorSpec2025() {
         return super.onErrorContainer().toBuilder()
             .extendSpecVersion(Scheme.Spec.SPEC_2026, color2026)
             .build()
-    }
-
-    // ----------------------------------------------------------------- CMF palettes
-
-    /**
-     * The CMF palettes — upstream `SchemeCmf`'s constructor body, expressed the way [Scheme] asks
-     * for palettes: per spec, per variant. Single source, so the tertiary is the source at three
-     * quarters chroma (upstream's rule when no second color is supplied).
-     */
-    override fun getPrimaryPalette(
-        variant: Scheme.Variant,
-        sourceColorHct: Hct,
-        isDark: Boolean,
-        platform: DynamicScheme.Platform,
-        contrastLevel: Double
-    ): TonalPalette = if (variant == Scheme.Variant.CMF) {
-        TonalPalette.fromHueAndChroma(sourceColorHct.hue, sourceColorHct.chroma)
-    } else {
-        super.getPrimaryPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
-    }
-
-    override fun getSecondaryPalette(
-        variant: Scheme.Variant,
-        sourceColorHct: Hct,
-        isDark: Boolean,
-        platform: DynamicScheme.Platform,
-        contrastLevel: Double
-    ): TonalPalette = if (variant == Scheme.Variant.CMF) {
-        TonalPalette.fromHueAndChroma(sourceColorHct.hue, sourceColorHct.chroma * 0.5)
-    } else {
-        super.getSecondaryPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
-    }
-
-    override fun getTertiaryPalette(
-        variant: Scheme.Variant,
-        sourceColorHct: Hct,
-        isDark: Boolean,
-        platform: DynamicScheme.Platform,
-        contrastLevel: Double
-    ): TonalPalette = if (variant == Scheme.Variant.CMF) {
-        TonalPalette.fromHueAndChroma(sourceColorHct.hue, sourceColorHct.chroma * 0.75)
-    } else {
-        super.getTertiaryPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
-    }
-
-    override fun getNeutralPalette(
-        variant: Scheme.Variant,
-        sourceColorHct: Hct,
-        isDark: Boolean,
-        platform: DynamicScheme.Platform,
-        contrastLevel: Double
-    ): TonalPalette = if (variant == Scheme.Variant.CMF) {
-        TonalPalette.fromHueAndChroma(sourceColorHct.hue, sourceColorHct.chroma * 0.2)
-    } else {
-        super.getNeutralPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
-    }
-
-    override fun getNeutralVariantPalette(
-        variant: Scheme.Variant,
-        sourceColorHct: Hct,
-        isDark: Boolean,
-        platform: DynamicScheme.Platform,
-        contrastLevel: Double
-    ): TonalPalette = if (variant == Scheme.Variant.CMF) {
-        TonalPalette.fromHueAndChroma(sourceColorHct.hue, sourceColorHct.chroma * 0.2)
-    } else {
-        super.getNeutralVariantPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
-    }
-
-    override fun getErrorPalette(
-        variant: Scheme.Variant,
-        sourceColorHct: Hct,
-        isDark: Boolean,
-        platform: DynamicScheme.Platform,
-        contrastLevel: Double
-    ): TonalPalette? = if (variant == Scheme.Variant.CMF) {
-        TonalPalette.fromHueAndChroma(
-            getErrorHue(sourceColorHct.hue, sourceColorHct.hue),
-            sourceColorHct.chroma.coerceAtLeast(50.0)
-        )
-    } else {
-        super.getErrorPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
-    }
-
-    /**
-     * Upstream `SchemeCmf`'s error hue table. The second argument is the *tertiary* palette's hue;
-     * single-seed, the tertiary hue is the source hue, so both arguments agree.
-     */
-    private fun getErrorHue(primaryHue: Double, tertiaryHue: Double): Double {
-        if (primaryHue <= 8) {
-            return if (tertiaryHue <= 24) 28.0 else if (tertiaryHue <= 32) 16.0 else 20.0
-        } else if (primaryHue <= 16) {
-            return if (tertiaryHue <= 24) 32.0 else if (tertiaryHue <= 32) 20.0 else 24.0
-        } else if (primaryHue <= 20) {
-            return if (tertiaryHue <= 28) 32.0 else if (tertiaryHue <= 32) 24.0 else 28.0
-        } else if (primaryHue <= 28) {
-            return if (tertiaryHue <= 24) 32.0 else 16.0
-        } else if (primaryHue <= 32) {
-            return if (tertiaryHue <= 20) 24.0 else if (tertiaryHue <= 28) 16.0 else 20.0
-        } else if (primaryHue <= 40) {
-            return if (tertiaryHue > 20 && tertiaryHue <= 28) 16.0 else 24.0
-        } else if (primaryHue <= 152) {
-            return if (tertiaryHue > 24 && tertiaryHue <= 36) 20.0 else 32.0
-        } else if (primaryHue <= 272) {
-            return if (tertiaryHue > 20 && tertiaryHue <= 28) 16.0 else 24.0
-        } else {
-            return if (tertiaryHue > 12 && tertiaryHue <= 28) 32.0 else 16.0
-        }
     }
 }

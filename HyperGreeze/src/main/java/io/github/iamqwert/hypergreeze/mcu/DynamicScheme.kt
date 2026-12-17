@@ -27,8 +27,11 @@ package io.github.iamqwert.hypergreeze.mcu
  * publish rules for its variant.
  */
 internal class DynamicScheme(
-    /** The source color of the scheme, in HCT. */
-    val sourceColorHct: Hct,
+    /**
+     * The source colors of the scheme, in HCT. The first is the primary seed; an optional second
+     * seed drives CMF's tertiary palette (upstream `SchemeCmf`'s two-source rule).
+     */
+    val sourceColorHctList: List<Hct>,
     /** The variant of the scheme. */
     val variant: Scheme.Variant,
     /** Whether the scheme is dark mode. */
@@ -38,8 +41,6 @@ internal class DynamicScheme(
      * contrast.
      */
     val contrastLevel: Double,
-    /** The platform the scheme is intended for. */
-    val platform: Platform,
     requestedSpecVersion: Scheme.Spec,
     val primaryPalette: TonalPalette,
     val secondaryPalette: TonalPalette,
@@ -49,7 +50,14 @@ internal class DynamicScheme(
     val errorPalette: TonalPalette
 ) {
 
-    /** The source color of the scheme in ARGB format. */
+    init {
+        require(sourceColorHctList.isNotEmpty()) { "sourceColorHctList cannot be empty" }
+    }
+
+    /** The primary source color of the scheme, in HCT. */
+    val sourceColorHct: Hct = sourceColorHctList.first()
+
+    /** The primary source color of the scheme in ARGB format. */
     val sourceColorArgb: Int = sourceColorHct.toInt()
 
     /**
@@ -57,12 +65,6 @@ internal class DynamicScheme(
      * version can be reduced.
      */
     val specVersion: Scheme.Spec = maybeFallbackSpecVersion(requestedSpecVersion, variant)
-
-    /** The platform on which this scheme is intended to be used. */
-    enum class Platform {
-        PHONE,
-        WATCH
-    }
 
     fun getHct(dynamicColor: DynamicColor): Hct = dynamicColor.getHct(this)
 
@@ -80,11 +82,10 @@ internal class DynamicScheme(
          */
         fun from(other: DynamicScheme, isDark: Boolean, contrastLevel: Double): DynamicScheme =
             DynamicScheme(
-                other.sourceColorHct,
+                other.sourceColorHctList,
                 other.variant,
                 isDark,
                 contrastLevel,
-                other.platform,
                 other.specVersion,
                 other.primaryPalette,
                 other.secondaryPalette,

@@ -57,7 +57,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
         // Remapped to onSurface for the 2025 spec.
         val color2025Builder = onSurface().toBuilder().setName("on_background")
         color2025Builder.setTone { s ->
-            if (s.platform == DynamicScheme.Platform.WATCH) 100.0 else onSurface().getTone(s)
+            onSurface().getTone(s)
         }
         return super.onBackground().toBuilder()
             .extendSpecVersion(Scheme.Spec.SPEC_2025, color2025Builder.build())
@@ -69,18 +69,14 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("surface")
             .setPalette { s -> s.neutralPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) {
-                        4.0
-                    } else if (Hct.isYellow(s.neutralPalette.hue)) {
-                        99.0
-                    } else if (s.variant == Scheme.Variant.VIBRANT) {
-                        97.0
-                    } else {
-                        98.0
-                    }
+                if (s.isDark) {
+                    4.0
+                } else if (Hct.isYellow(s.neutralPalette.hue)) {
+                    99.0
+                } else if (s.variant == Scheme.Variant.VIBRANT) {
+                    97.0
                 } else {
-                    0.0
+                    98.0
                 }
             }
             .setIsBackground(true)
@@ -177,33 +173,25 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("surface_container_low")
             .setPalette { s -> s.neutralPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) {
-                        6.0
-                    } else if (Hct.isYellow(s.neutralPalette.hue)) {
-                        98.0
-                    } else if (s.variant == Scheme.Variant.VIBRANT) {
-                        95.0
-                    } else {
-                        96.0
-                    }
+                if (s.isDark) {
+                    6.0
+                } else if (Hct.isYellow(s.neutralPalette.hue)) {
+                    98.0
+                } else if (s.variant == Scheme.Variant.VIBRANT) {
+                    95.0
                 } else {
-                    15.0
+                    96.0
                 }
             }
             .setIsBackground(true)
             .setChromaMultiplier { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    when (s.variant) {
-                        Scheme.Variant.NEUTRAL -> 1.3
-                        Scheme.Variant.TONAL_SPOT -> 1.25
-                        Scheme.Variant.EXPRESSIVE ->
-                            if (Hct.isYellow(s.neutralPalette.hue)) 1.3 else 1.15
-                        Scheme.Variant.VIBRANT -> 1.08
-                        else -> 1.0
-                    }
-                } else {
-                    1.0
+                when (s.variant) {
+                    Scheme.Variant.NEUTRAL -> 1.3
+                    Scheme.Variant.TONAL_SPOT -> 1.25
+                    Scheme.Variant.EXPRESSIVE ->
+                        if (Hct.isYellow(s.neutralPalette.hue)) 1.3 else 1.15
+                    Scheme.Variant.VIBRANT -> 1.08
+                    else -> 1.0
                 }
             }
             .build()
@@ -217,33 +205,25 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("surface_container")
             .setPalette { s -> s.neutralPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) {
-                        9.0
-                    } else if (Hct.isYellow(s.neutralPalette.hue)) {
-                        96.0
-                    } else if (s.variant == Scheme.Variant.VIBRANT) {
-                        92.0
-                    } else {
-                        94.0
-                    }
+                if (s.isDark) {
+                    9.0
+                } else if (Hct.isYellow(s.neutralPalette.hue)) {
+                    96.0
+                } else if (s.variant == Scheme.Variant.VIBRANT) {
+                    92.0
                 } else {
-                    20.0
+                    94.0
                 }
             }
             .setIsBackground(true)
             .setChromaMultiplier { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    when (s.variant) {
-                        Scheme.Variant.NEUTRAL -> 1.6
-                        Scheme.Variant.TONAL_SPOT -> 1.4
-                        Scheme.Variant.EXPRESSIVE ->
-                            if (Hct.isYellow(s.neutralPalette.hue)) 1.6 else 1.3
-                        Scheme.Variant.VIBRANT -> 1.15
-                        else -> 1.0
-                    }
-                } else {
-                    1.0
+                when (s.variant) {
+                    Scheme.Variant.NEUTRAL -> 1.6
+                    Scheme.Variant.TONAL_SPOT -> 1.4
+                    Scheme.Variant.EXPRESSIVE ->
+                        if (Hct.isYellow(s.neutralPalette.hue)) 1.6 else 1.3
+                    Scheme.Variant.VIBRANT -> 1.15
+                    else -> 1.0
                 }
             }
             .build()
@@ -257,33 +237,25 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("surface_container_high")
             .setPalette { s -> s.neutralPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) {
-                        12.0
-                    } else if (Hct.isYellow(s.neutralPalette.hue)) {
-                        94.0
-                    } else if (s.variant == Scheme.Variant.VIBRANT) {
-                        90.0
-                    } else {
-                        92.0
-                    }
+                if (s.isDark) {
+                    12.0
+                } else if (Hct.isYellow(s.neutralPalette.hue)) {
+                    94.0
+                } else if (s.variant == Scheme.Variant.VIBRANT) {
+                    90.0
                 } else {
-                    25.0
+                    92.0
                 }
             }
             .setIsBackground(true)
             .setChromaMultiplier { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    when (s.variant) {
-                        Scheme.Variant.NEUTRAL -> 1.9
-                        Scheme.Variant.TONAL_SPOT -> 1.5
-                        Scheme.Variant.EXPRESSIVE ->
-                            if (Hct.isYellow(s.neutralPalette.hue)) 1.95 else 1.45
-                        Scheme.Variant.VIBRANT -> 1.22
-                        else -> 1.0
-                    }
-                } else {
-                    1.0
+                when (s.variant) {
+                    Scheme.Variant.NEUTRAL -> 1.9
+                    Scheme.Variant.TONAL_SPOT -> 1.5
+                    Scheme.Variant.EXPRESSIVE ->
+                        if (Hct.isYellow(s.neutralPalette.hue)) 1.95 else 1.45
+                    Scheme.Variant.VIBRANT -> 1.22
+                    else -> 1.0
                 }
             }
             .build()
@@ -333,40 +305,28 @@ internal open class ColorSpec2025 : ColorSpec2021() {
                     tMaxC(s.neutralPalette, 0.0, 100.0, 1.1)
                 } else {
                     DynamicColor.getInitialToneFromBackground { scheme ->
-                        if (scheme.platform == DynamicScheme.Platform.PHONE) {
-                            if (scheme.isDark) surfaceBright() else surfaceDim()
-                        } else {
-                            surfaceContainerHigh()
-                        }
+                        if (scheme.isDark) surfaceBright() else surfaceDim()
                     }.invoke(s)
                 }
             }
             .setChromaMultiplier { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    when (s.variant) {
-                        Scheme.Variant.NEUTRAL -> 2.2
-                        Scheme.Variant.TONAL_SPOT -> 1.7
-                        Scheme.Variant.EXPRESSIVE ->
-                            if (Hct.isYellow(s.neutralPalette.hue)) {
-                                if (s.isDark) 3.0 else 2.3
-                            } else {
-                                1.6
-                            }
-                        else -> 1.0
-                    }
-                } else {
-                    1.0
+                when (s.variant) {
+                    Scheme.Variant.NEUTRAL -> 2.2
+                    Scheme.Variant.TONAL_SPOT -> 1.7
+                    Scheme.Variant.EXPRESSIVE ->
+                        if (Hct.isYellow(s.neutralPalette.hue)) {
+                            if (s.isDark) 3.0 else 2.3
+                        } else {
+                            1.6
+                        }
+                    else -> 1.0
                 }
             }
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    surfaceContainerHigh()
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.isDark && s.platform == DynamicScheme.Platform.PHONE) {
+                if (s.isDark) {
                     getContrastCurve(11.0)
                 } else {
                     getContrastCurve(9.0)
@@ -391,35 +351,23 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("on_surface_variant")
             .setPalette { s -> s.neutralPalette }
             .setChromaMultiplier { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    when (s.variant) {
-                        Scheme.Variant.NEUTRAL -> 2.2
-                        Scheme.Variant.TONAL_SPOT -> 1.7
-                        Scheme.Variant.EXPRESSIVE ->
-                            if (Hct.isYellow(s.neutralPalette.hue)) {
-                                if (s.isDark) 3.0 else 2.3
-                            } else {
-                                1.6
-                            }
-                        else -> 1.0
-                    }
-                } else {
-                    1.0
+                when (s.variant) {
+                    Scheme.Variant.NEUTRAL -> 2.2
+                    Scheme.Variant.TONAL_SPOT -> 1.7
+                    Scheme.Variant.EXPRESSIVE ->
+                        if (Hct.isYellow(s.neutralPalette.hue)) {
+                            if (s.isDark) 3.0 else 2.3
+                        } else {
+                            1.6
+                        }
+                    else -> 1.0
                 }
             }
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    surfaceContainerHigh()
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) getContrastCurve(6.0) else getContrastCurve(4.5)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                if (s.isDark) getContrastCurve(6.0) else getContrastCurve(4.5)
             }
             .build()
         return super.onSurfaceVariant().toBuilder()
@@ -456,35 +404,23 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("outline")
             .setPalette { s -> s.neutralPalette }
             .setChromaMultiplier { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    when (s.variant) {
-                        Scheme.Variant.NEUTRAL -> 2.2
-                        Scheme.Variant.TONAL_SPOT -> 1.7
-                        Scheme.Variant.EXPRESSIVE ->
-                            if (Hct.isYellow(s.neutralPalette.hue)) {
-                                if (s.isDark) 3.0 else 2.3
-                            } else {
-                                1.6
-                            }
-                        else -> 1.0
-                    }
-                } else {
-                    1.0
+                when (s.variant) {
+                    Scheme.Variant.NEUTRAL -> 2.2
+                    Scheme.Variant.TONAL_SPOT -> 1.7
+                    Scheme.Variant.EXPRESSIVE ->
+                        if (Hct.isYellow(s.neutralPalette.hue)) {
+                            if (s.isDark) 3.0 else 2.3
+                        } else {
+                            1.6
+                        }
+                    else -> 1.0
                 }
             }
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    surfaceContainerHigh()
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(3.0)
-                } else {
-                    getContrastCurve(4.5)
-                }
+                getContrastCurve(3.0)
             }
             .build()
         return super.outline().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2025, color2025).build()
@@ -495,35 +431,23 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("outline_variant")
             .setPalette { s -> s.neutralPalette }
             .setChromaMultiplier { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    when (s.variant) {
-                        Scheme.Variant.NEUTRAL -> 2.2
-                        Scheme.Variant.TONAL_SPOT -> 1.7
-                        Scheme.Variant.EXPRESSIVE ->
-                            if (Hct.isYellow(s.neutralPalette.hue)) {
-                                if (s.isDark) 3.0 else 2.3
-                            } else {
-                                1.6
-                            }
-                        else -> 1.0
-                    }
-                } else {
-                    1.0
+                when (s.variant) {
+                    Scheme.Variant.NEUTRAL -> 2.2
+                    Scheme.Variant.TONAL_SPOT -> 1.7
+                    Scheme.Variant.EXPRESSIVE ->
+                        if (Hct.isYellow(s.neutralPalette.hue)) {
+                            if (s.isDark) 3.0 else 2.3
+                        } else {
+                            1.6
+                        }
+                    else -> 1.0
                 }
             }
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    surfaceContainerHigh()
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(1.5)
-                } else {
-                    getContrastCurve(3.0)
-                }
+                getContrastCurve(1.5)
             }
             .build()
         return super.outlineVariant().toBuilder()
@@ -547,64 +471,36 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setPalette { s -> s.primaryPalette }
             .setTone { s ->
                 if (s.variant == Scheme.Variant.NEUTRAL) {
-                    if (s.platform == DynamicScheme.Platform.PHONE) {
-                        if (s.isDark) 80.0 else 40.0
-                    } else {
-                        90.0
-                    }
+                    if (s.isDark) 80.0 else 40.0
                 } else if (s.variant == Scheme.Variant.TONAL_SPOT) {
-                    if (s.platform == DynamicScheme.Platform.PHONE) {
-                        if (s.isDark) 80.0 else tMaxC(s.primaryPalette)
-                    } else {
-                        tMaxC(s.primaryPalette, 0.0, 90.0)
-                    }
+                    if (s.isDark) 80.0 else tMaxC(s.primaryPalette)
                 } else if (s.variant == Scheme.Variant.EXPRESSIVE) {
-                    if (s.platform == DynamicScheme.Platform.PHONE) {
-                        val upperBound = if (s.isDark) {
-                            if (Hct.isCyan(s.primaryPalette.hue)) 88.0 else 98.0
-                        } else {
-                            if (Hct.isYellow(s.primaryPalette.hue)) 25.0 else 98.0
-                        }
-                        tMaxC(s.primaryPalette, 0.0, upperBound)
-                    } else { // WATCH
-                        tMaxC(s.primaryPalette)
+                    val upperBound = if (s.isDark) {
+                        if (Hct.isCyan(s.primaryPalette.hue)) 88.0 else 98.0
+                    } else {
+                        if (Hct.isYellow(s.primaryPalette.hue)) 25.0 else 98.0
                     }
+                    tMaxC(s.primaryPalette, 0.0, upperBound)
                 } else { // VIBRANT
-                    if (s.platform == DynamicScheme.Platform.PHONE) {
-                        tMaxC(
-                            s.primaryPalette,
-                            0.0,
-                            if (Hct.isCyan(s.primaryPalette.hue)) 88.0 else 98.0
-                        )
-                    } else { // WATCH
-                        tMaxC(s.primaryPalette)
-                    }
+                    tMaxC(
+                        s.primaryPalette,
+                        0.0,
+                        if (Hct.isCyan(s.primaryPalette.hue)) 88.0 else 98.0
+                    )
                 }
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    surfaceContainerHigh()
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(4.5)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(4.5)
             }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    ToneDeltaPair(
-                        primaryContainer(), primary(), 5.0,
-                        TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                ToneDeltaPair(
+                    primaryContainer(), primary(), 5.0,
+                    TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
+                )
             }
             .build()
         return super.primary().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2025, color2025).build()
@@ -635,14 +531,10 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("on_primary")
             .setPalette { s -> s.primaryPalette }
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) primary() else primaryDim()
+                primary()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(6.0)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(6.0)
             }
             .build()
         return super.onPrimary().toBuilder()
@@ -655,9 +547,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("primary_container")
             .setPalette { s -> s.primaryPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    30.0
-                } else if (s.variant == Scheme.Variant.NEUTRAL) {
+                if (s.variant == Scheme.Variant.NEUTRAL) {
                     if (s.isDark) 30.0 else 90.0
                 } else if (s.variant == Scheme.Variant.TONAL_SPOT) {
                     if (s.isDark) {
@@ -689,24 +579,13 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    null
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    ToneDeltaPair(
-                        primaryContainer(), primaryDim(), 10.0,
-                        TonePolarity.DARKER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                null
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE && s.contrastLevel > 0) {
+                if (s.contrastLevel > 0) {
                     getContrastCurve(1.5)
                 } else {
                     null
@@ -724,11 +603,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setPalette { s -> s.primaryPalette }
             .setBackground { primaryContainer() }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(6.0)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(6.0)
             }
             .build()
         return super.onPrimaryContainer().toBuilder()
@@ -743,11 +618,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setTone { s -> tMaxC(s.primaryPalette) }
             .setBackground { inverseSurface() }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(6.0)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(6.0)
             }
             .build()
         return super.inversePrimary().toBuilder()
@@ -762,9 +633,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("secondary")
             .setPalette { s -> s.secondaryPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    if (s.variant == Scheme.Variant.NEUTRAL) 90.0 else tMaxC(s.secondaryPalette, 0.0, 90.0)
-                } else if (s.variant == Scheme.Variant.NEUTRAL) {
+                if (s.variant == Scheme.Variant.NEUTRAL) {
                     if (s.isDark) tMinC(s.secondaryPalette, 0.0, 98.0) else tMaxC(s.secondaryPalette)
                 } else if (s.variant == Scheme.Variant.VIBRANT) {
                     tMaxC(s.secondaryPalette, 0.0, if (s.isDark) 90.0 else 98.0)
@@ -774,28 +643,16 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    surfaceContainerHigh()
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(4.5)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(4.5)
             }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    ToneDeltaPair(
-                        secondaryContainer(), secondary(), 5.0,
-                        TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                ToneDeltaPair(
+                    secondaryContainer(), secondary(), 5.0,
+                    TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
+                )
             }
             .build()
         return super.secondary().toBuilder()
@@ -828,14 +685,10 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("on_secondary")
             .setPalette { s -> s.secondaryPalette }
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) secondary() else secondaryDim()
+                secondary()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(6.0)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(6.0)
             }
             .build()
         return super.onSecondary().toBuilder()
@@ -848,9 +701,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("secondary_container")
             .setPalette { s -> s.secondaryPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    30.0
-                } else if (s.variant == Scheme.Variant.VIBRANT) {
+                if (s.variant == Scheme.Variant.VIBRANT) {
                     if (s.isDark) {
                         tMinC(s.secondaryPalette, 30.0, 40.0)
                     } else {
@@ -864,24 +715,13 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    null
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    ToneDeltaPair(
-                        secondaryContainer(), secondaryDim(), 10.0,
-                        TonePolarity.DARKER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                null
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE && s.contrastLevel > 0) {
+                if (s.contrastLevel > 0) {
                     getContrastCurve(1.5)
                 } else {
                     null
@@ -899,11 +739,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setPalette { s -> s.secondaryPalette }
             .setBackground { secondaryContainer() }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(6.0)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(6.0)
             }
             .build()
         return super.onSecondaryContainer().toBuilder()
@@ -918,13 +754,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("tertiary")
             .setPalette { s -> s.tertiaryPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    if (s.variant == Scheme.Variant.TONAL_SPOT) {
-                        tMaxC(s.tertiaryPalette, 0.0, 90.0)
-                    } else {
-                        tMaxC(s.tertiaryPalette)
-                    }
-                } else if (s.variant == Scheme.Variant.EXPRESSIVE ||
+                if (s.variant == Scheme.Variant.EXPRESSIVE ||
                     s.variant == Scheme.Variant.VIBRANT
                 ) {
                     val upperBound = if (Hct.isCyan(s.tertiaryPalette.hue)) {
@@ -939,28 +769,16 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    surfaceContainerHigh()
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(4.5)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(4.5)
             }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    ToneDeltaPair(
-                        tertiaryContainer(), tertiary(), 5.0,
-                        TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                ToneDeltaPair(
+                    tertiaryContainer(), tertiary(), 5.0,
+                    TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
+                )
             }
             .build()
         return super.tertiary().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2025, color2025).build()
@@ -991,14 +809,10 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("on_tertiary")
             .setPalette { s -> s.tertiaryPalette }
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) tertiary() else tertiaryDim()
+                tertiary()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(6.0)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(6.0)
             }
             .build()
         return super.onTertiary().toBuilder()
@@ -1011,13 +825,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("tertiary_container")
             .setPalette { s -> s.tertiaryPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    if (s.variant == Scheme.Variant.TONAL_SPOT) {
-                        tMaxC(s.tertiaryPalette, 0.0, 90.0)
-                    } else {
-                        tMaxC(s.tertiaryPalette)
-                    }
-                } else if (s.variant == Scheme.Variant.NEUTRAL) {
+                if (s.variant == Scheme.Variant.NEUTRAL) {
                     if (s.isDark) tMaxC(s.tertiaryPalette, 0.0, 93.0) else tMaxC(s.tertiaryPalette, 0.0, 96.0)
                 } else if (s.variant == Scheme.Variant.TONAL_SPOT) {
                     tMaxC(s.tertiaryPalette, 0.0, if (s.isDark) 93.0 else 100.0)
@@ -1038,24 +846,13 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    null
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    ToneDeltaPair(
-                        tertiaryContainer(), tertiaryDim(), 10.0,
-                        TonePolarity.DARKER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                null
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE && s.contrastLevel > 0) {
+                if (s.contrastLevel > 0) {
                     getContrastCurve(1.5)
                 } else {
                     null
@@ -1073,11 +870,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setPalette { s -> s.tertiaryPalette }
             .setBackground { tertiaryContainer() }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(6.0)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(6.0)
             }
             .build()
         return super.onTertiaryContainer().toBuilder()
@@ -1092,36 +885,20 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("error")
             .setPalette { s -> s.errorPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) tMinC(s.errorPalette, 0.0, 98.0) else tMaxC(s.errorPalette)
-                } else {
-                    tMinC(s.errorPalette)
-                }
+                if (s.isDark) tMinC(s.errorPalette, 0.0, 98.0) else tMaxC(s.errorPalette)
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    surfaceContainerHigh()
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(4.5)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(4.5)
             }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    ToneDeltaPair(
-                        errorContainer(), error(), 5.0,
-                        TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                ToneDeltaPair(
+                    errorContainer(), error(), 5.0,
+                    TonePolarity.RELATIVE_LIGHTER, DeltaConstraint.FARTHER
+                )
             }
             .build()
         return super.error().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2025, color2025).build()
@@ -1144,14 +921,10 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("on_error")
             .setPalette { s -> s.errorPalette }
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) error() else errorDim()
+                error()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(6.0)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(6.0)
             }
             .build()
         return super.onError().toBuilder().extendSpecVersion(Scheme.Spec.SPEC_2025, color2025).build()
@@ -1162,32 +935,17 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setName("error_container")
             .setPalette { s -> s.errorPalette }
             .setTone { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    30.0
-                } else {
-                    if (s.isDark) tMinC(s.errorPalette, 30.0, 93.0) else tMaxC(s.errorPalette, 0.0, 90.0)
-                }
+                if (s.isDark) tMinC(s.errorPalette, 30.0, 93.0) else tMaxC(s.errorPalette, 0.0, 90.0)
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    null
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setToneDeltaPair { s ->
-                if (s.platform == DynamicScheme.Platform.WATCH) {
-                    ToneDeltaPair(
-                        errorContainer(), errorDim(), 10.0,
-                        TonePolarity.DARKER, DeltaConstraint.FARTHER
-                    )
-                } else {
-                    null
-                }
+                null
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE && s.contrastLevel > 0) {
+                if (s.contrastLevel > 0) {
                     getContrastCurve(1.5)
                 } else {
                     null
@@ -1205,11 +963,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             .setPalette { s -> s.errorPalette }
             .setBackground { errorContainer() }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    getContrastCurve(4.5)
-                } else {
-                    getContrastCurve(7.0)
-                }
+                getContrastCurve(4.5)
             }
             .build()
         return super.onErrorContainer().toBuilder()
@@ -1229,14 +983,10 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    null
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE && s.contrastLevel > 0) {
+                if (s.contrastLevel > 0) {
                     getContrastCurve(1.5)
                 } else {
                     null
@@ -1302,14 +1052,10 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    null
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE && s.contrastLevel > 0) {
+                if (s.contrastLevel > 0) {
                     getContrastCurve(1.5)
                 } else {
                     null
@@ -1375,14 +1121,10 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             }
             .setIsBackground(true)
             .setBackground { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE) {
-                    if (s.isDark) surfaceBright() else surfaceDim()
-                } else {
-                    null
-                }
+                if (s.isDark) surfaceBright() else surfaceDim()
             }
             .setContrastCurve { s ->
-                if (s.platform == DynamicScheme.Platform.PHONE && s.contrastLevel > 0) {
+                if (s.contrastLevel > 0) {
                     getContrastCurve(1.5)
                 } else {
                     null
@@ -1740,55 +1482,41 @@ internal open class ColorSpec2025 : ColorSpec2021() {
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.NEUTRAL ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                if (platform == DynamicScheme.Platform.PHONE) {
-                    if (Hct.isBlue(sourceColorHct.hue)) 12.0 else 8.0
-                } else {
-                    if (Hct.isBlue(sourceColorHct.hue)) 16.0 else 12.0
-                }
+                if (Hct.isBlue(sourceColorHct.hue)) 12.0 else 8.0
             )
         Scheme.Variant.TONAL_SPOT ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                if (platform == DynamicScheme.Platform.PHONE && isDark) 26.0 else 32.0
+                if (isDark) 26.0 else 32.0
             )
         Scheme.Variant.EXPRESSIVE ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                if (platform == DynamicScheme.Platform.PHONE) {
-                    if (isDark) 36.0 else 48.0
-                } else {
-                    40.0
-                }
+                if (isDark) 36.0 else 48.0
             )
         Scheme.Variant.VIBRANT ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                if (platform == DynamicScheme.Platform.PHONE) 74.0 else 56.0
+                74.0
             )
-        else -> super.getPrimaryPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
+        else -> super.getPrimaryPalette(variant, sourceColorHct, isDark, contrastLevel)
     }
 
     override fun getSecondaryPalette(
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.NEUTRAL ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                if (platform == DynamicScheme.Platform.PHONE) {
-                    if (Hct.isBlue(sourceColorHct.hue)) 6.0 else 4.0
-                } else {
-                    if (Hct.isBlue(sourceColorHct.hue)) 10.0 else 6.0
-                }
+                if (Hct.isBlue(sourceColorHct.hue)) 6.0 else 4.0
             )
         Scheme.Variant.TONAL_SPOT ->
             TonalPalette.fromHueAndChroma(sourceColorHct.hue, 16.0)
@@ -1799,11 +1527,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
                     doubleArrayOf(0.0, 105.0, 140.0, 204.0, 253.0, 278.0, 300.0, 333.0, 360.0),
                     doubleArrayOf(-160.0, 155.0, -100.0, 96.0, -96.0, -156.0, -165.0, -160.0)
                 ),
-                if (platform == DynamicScheme.Platform.PHONE) {
-                    if (isDark) 16.0 else 24.0
-                } else {
-                    24.0
-                }
+                if (isDark) 16.0 else 24.0
             )
         Scheme.Variant.VIBRANT ->
             TonalPalette.fromHueAndChroma(
@@ -1812,16 +1536,15 @@ internal open class ColorSpec2025 : ColorSpec2021() {
                     doubleArrayOf(0.0, 38.0, 105.0, 140.0, 333.0, 360.0),
                     doubleArrayOf(-14.0, 10.0, -14.0, 10.0, -14.0)
                 ),
-                if (platform == DynamicScheme.Platform.PHONE) 56.0 else 36.0
+                56.0
             )
-        else -> super.getSecondaryPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
+        else -> super.getSecondaryPalette(variant, sourceColorHct, isDark, contrastLevel)
     }
 
     override fun getTertiaryPalette(
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.NEUTRAL ->
@@ -1831,7 +1554,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
                     doubleArrayOf(0.0, 38.0, 105.0, 161.0, 204.0, 278.0, 333.0, 360.0),
                     doubleArrayOf(-32.0, 26.0, 10.0, -39.0, 24.0, -15.0, -32.0)
                 ),
-                if (platform == DynamicScheme.Platform.PHONE) 20.0 else 36.0
+                20.0
             )
         Scheme.Variant.TONAL_SPOT ->
             TonalPalette.fromHueAndChroma(
@@ -1840,7 +1563,7 @@ internal open class ColorSpec2025 : ColorSpec2021() {
                     doubleArrayOf(0.0, 20.0, 71.0, 161.0, 333.0, 360.0),
                     doubleArrayOf(-40.0, 48.0, -32.0, 40.0, -32.0)
                 ),
-                if (platform == DynamicScheme.Platform.PHONE) 28.0 else 32.0
+                28.0
             )
         Scheme.Variant.EXPRESSIVE ->
             TonalPalette.fromHueAndChroma(
@@ -1862,60 +1585,58 @@ internal open class ColorSpec2025 : ColorSpec2021() {
                 ),
                 56.0
             )
-        else -> super.getTertiaryPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
+        else -> super.getTertiaryPalette(variant, sourceColorHct, isDark, contrastLevel)
     }
 
     override fun getNeutralPalette(
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.NEUTRAL ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                if (platform == DynamicScheme.Platform.PHONE) 1.4 else 6.0
+                1.4
             )
         Scheme.Variant.TONAL_SPOT ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                if (platform == DynamicScheme.Platform.PHONE) 5.0 else 10.0
+                5.0
             )
         Scheme.Variant.EXPRESSIVE ->
             TonalPalette.fromHueAndChroma(
                 getExpressiveNeutralHue(sourceColorHct),
-                getExpressiveNeutralChroma(sourceColorHct, isDark, platform)
+                getExpressiveNeutralChroma(sourceColorHct, isDark)
             )
         Scheme.Variant.VIBRANT ->
             TonalPalette.fromHueAndChroma(
                 getVibrantNeutralHue(sourceColorHct),
-                getVibrantNeutralChroma(sourceColorHct, platform)
+                28.0
             )
-        else -> super.getNeutralPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
+        else -> super.getNeutralPalette(variant, sourceColorHct, isDark, contrastLevel)
     }
 
     override fun getNeutralVariantPalette(
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette = when (variant) {
         Scheme.Variant.NEUTRAL ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                (if (platform == DynamicScheme.Platform.PHONE) 1.4 else 6.0) * 2.2
+                1.4 * 2.2
             )
         Scheme.Variant.TONAL_SPOT ->
             TonalPalette.fromHueAndChroma(
                 sourceColorHct.hue,
-                (if (platform == DynamicScheme.Platform.PHONE) 5.0 else 10.0) * 1.7
+                5.0 * 1.7
             )
         Scheme.Variant.EXPRESSIVE -> {
             val expressiveNeutralHue = getExpressiveNeutralHue(sourceColorHct)
             val expressiveNeutralChroma =
-                getExpressiveNeutralChroma(sourceColorHct, isDark, platform)
+                getExpressiveNeutralChroma(sourceColorHct, isDark)
             TonalPalette.fromHueAndChroma(
                 expressiveNeutralHue,
                 expressiveNeutralChroma *
@@ -1930,11 +1651,11 @@ internal open class ColorSpec2025 : ColorSpec2021() {
         }
         Scheme.Variant.VIBRANT -> {
             val vibrantNeutralHue = getVibrantNeutralHue(sourceColorHct)
-            val vibrantNeutralChroma = getVibrantNeutralChroma(sourceColorHct, platform)
+            val vibrantNeutralChroma = 28.0
             TonalPalette.fromHueAndChroma(vibrantNeutralHue, vibrantNeutralChroma * 1.29)
         }
         else -> super.getNeutralVariantPalette(
-            variant, sourceColorHct, isDark, platform, contrastLevel
+            variant, sourceColorHct, isDark, contrastLevel
         )
     }
 
@@ -1947,7 +1668,6 @@ internal open class ColorSpec2025 : ColorSpec2021() {
         variant: Scheme.Variant,
         sourceColorHct: Hct,
         isDark: Boolean,
-        platform: DynamicScheme.Platform,
         contrastLevel: Double
     ): TonalPalette? {
         val errorHue = DynamicScheme.getPiecewiseValue(
@@ -1958,21 +1678,21 @@ internal open class ColorSpec2025 : ColorSpec2021() {
         return when (variant) {
             Scheme.Variant.NEUTRAL ->
                 TonalPalette.fromHueAndChroma(
-                    errorHue, if (platform == DynamicScheme.Platform.PHONE) 50.0 else 40.0
+                    errorHue, 50.0
                 )
             Scheme.Variant.TONAL_SPOT ->
                 TonalPalette.fromHueAndChroma(
-                    errorHue, if (platform == DynamicScheme.Platform.PHONE) 60.0 else 48.0
+                    errorHue, 60.0
                 )
             Scheme.Variant.EXPRESSIVE ->
                 TonalPalette.fromHueAndChroma(
-                    errorHue, if (platform == DynamicScheme.Platform.PHONE) 64.0 else 48.0
+                    errorHue, 64.0
                 )
             Scheme.Variant.VIBRANT ->
                 TonalPalette.fromHueAndChroma(
-                    errorHue, if (platform == DynamicScheme.Platform.PHONE) 80.0 else 60.0
+                    errorHue, 80.0
                 )
-            else -> super.getErrorPalette(variant, sourceColorHct, isDark, platform, contrastLevel)
+            else -> super.getErrorPalette(variant, sourceColorHct, isDark, contrastLevel)
         }
     }
 
@@ -1985,18 +1705,13 @@ internal open class ColorSpec2025 : ColorSpec2021() {
 
     private fun getExpressiveNeutralChroma(
         sourceColorHct: Hct,
-        isDark: Boolean,
-        platform: DynamicScheme.Platform
+        isDark: Boolean
     ): Double {
         val neutralHue = getExpressiveNeutralHue(sourceColorHct)
-        return if (platform == DynamicScheme.Platform.PHONE) {
-            if (isDark) {
-                if (Hct.isYellow(neutralHue)) 6.0 else 14.0
-            } else {
-                18.0
-            }
+        return if (isDark) {
+            if (Hct.isYellow(neutralHue)) 6.0 else 14.0
         } else {
-            12.0
+            18.0
         }
     }
 
@@ -2006,16 +1721,4 @@ internal open class ColorSpec2025 : ColorSpec2021() {
             doubleArrayOf(0.0, 38.0, 105.0, 140.0, 333.0, 360.0),
             doubleArrayOf(-14.0, 10.0, -14.0, 10.0, -14.0)
         )
-
-    private fun getVibrantNeutralChroma(
-        sourceColorHct: Hct,
-        platform: DynamicScheme.Platform
-    ): Double {
-        val neutralHue = getVibrantNeutralHue(sourceColorHct)
-        return if (platform == DynamicScheme.Platform.PHONE) {
-            28.0
-        } else {
-            if (Hct.isBlue(neutralHue)) 28.0 else 20.0
-        }
-    }
 }

@@ -32,7 +32,7 @@ package io.github.iamqwert.hypergreeze.mcu
  * Every role is resolved once, in the constructor.
  */
 class Scheme private constructor(
-    source: Hct,
+    sourceColorHctList: List<Hct>,
     variant: Variant,
     dark: Boolean,
     spec: Spec
@@ -172,27 +172,52 @@ class Scheme private constructor(
     var onErrorContainer: Int = 0
 
     init {
-        val platform = DynamicScheme.Platform.PHONE
+        require(sourceColorHctList.isNotEmpty()) { "sourceColorHctList cannot be empty" }
         // The app ships the design as spec'd and offers no contrast slider, so
         // every scheme is built at the standard contrast level. The engine
         // supports -1..1; nothing here would have to change to expose it.
         val contrastLevel = 0.0
+        val source = sourceColorHctList.first()
 
-        // Palettes come from the spec that was *requested* — upstream builds a
-        // scheme's palettes before the version is resolved, and the 2025 spec's
-        // palette rules already fall through to the 2021 ones for the styles it
-        // does not cover.
-        val requested = ColorSpecs.get(spec)
-        val p = requested.getPrimaryPalette(variant, source, dark, platform, contrastLevel)
-        val s = requested.getSecondaryPalette(variant, source, dark, platform, contrastLevel)
-        val t = requested.getTertiaryPalette(variant, source, dark, platform, contrastLevel)
-        val n = requested.getNeutralPalette(variant, source, dark, platform, contrastLevel)
-        val nv = requested.getNeutralVariantPalette(variant, source, dark, platform, contrastLevel)
-        val err = requested.getErrorPalette(variant, source, dark, platform, contrastLevel)
-            ?: TonalPalette.fromHueAndChroma(25.0, 84.0)
+        // Non-CMF palettes come from the spec that was *requested* — upstream
+        // builds a scheme's palettes before the version is resolved, and the
+        // 2025 spec's palette rules already fall through to the 2021 ones for
+        // the styles it does not cover. CMF builds its own palettes from the
+        // seed list, as upstream `SchemeCmf` does.
+        val p: TonalPalette
+        val s: TonalPalette
+        val t: TonalPalette
+        val n: TonalPalette
+        val nv: TonalPalette
+        val err: TonalPalette
+        if (variant == Variant.CMF) {
+            p = TonalPalette.fromHueAndChroma(source.hue, source.chroma)
+            s = TonalPalette.fromHueAndChroma(source.hue, source.chroma * 0.5)
+            val second = sourceColorHctList.getOrNull(1)
+            t = if (second == null || second.toInt() == source.toInt()) {
+                TonalPalette.fromHueAndChroma(source.hue, source.chroma * 0.75)
+            } else {
+                TonalPalette.fromHueAndChroma(second.hue, second.chroma)
+            }
+            n = TonalPalette.fromHueAndChroma(source.hue, source.chroma * 0.2)
+            nv = TonalPalette.fromHueAndChroma(source.hue, source.chroma * 0.2)
+            err = TonalPalette.fromHueAndChroma(
+                getErrorHue(source.hue, t.hue),
+                source.chroma.coerceAtLeast(50.0)
+            )
+        } else {
+            val requested = ColorSpecs.get(spec)
+            p = requested.getPrimaryPalette(variant, source, dark, contrastLevel)
+            s = requested.getSecondaryPalette(variant, source, dark, contrastLevel)
+            t = requested.getTertiaryPalette(variant, source, dark, contrastLevel)
+            n = requested.getNeutralPalette(variant, source, dark, contrastLevel)
+            nv = requested.getNeutralVariantPalette(variant, source, dark, contrastLevel)
+            err = requested.getErrorPalette(variant, source, dark, contrastLevel)
+                ?: TonalPalette.fromHueAndChroma(25.0, 84.0)
+        }
 
         val scheme = DynamicScheme(
-            source, variant, dark, contrastLevel, platform, spec, p, s, t, n, nv, err
+            sourceColorHctList, variant, dark, contrastLevel, spec, p, s, t, n, nv, err
         )
 
         this.variant = variant
@@ -250,7 +275,45 @@ class Scheme private constructor(
         /** Builds a scheme from a seed (source) color. */
         @JvmStatic
         fun create(seedArgb: Int, variant: Variant, dark: Boolean, spec: Spec): Scheme {
-            return Scheme(Hct.fromInt(seedArgb), variant, dark, spec)
+            return create(listOf(seedArgb), variant, dark, spec)
         }
+
+        /**
+         * Builds a scheme from one or two seed colors. Every palette comes from the first seed;
+         * a second, distinct seed drives CMF's tertiary palette (upstream `SchemeCmf`'s
+         * two-source rule) and, through it, the CMF error hue.
+         */
+        @JvmStatic
+        fun create(
+            seedArgbList: List<Int>,
+            variant: Variant,
+            dark: Boolean,
+            spec: Spec
+        ): Scheme {
+            return Scheme(seedArgbList.map { Hct.fromInt(it) }, variant, dark, spec)
+        }
+    }
+}
+
+/** Upstream `SchemeCmf`'s error hue table, keyed by the primary and tertiary palette hues. */
+private fun getErrorHue(primaryHue: Double, tertiaryHue: Double): Double {
+    if (primaryHue <= 8) {
+        return if (tertiaryHue <= 24) 28.0 else if (tertiaryHue <= 32) 16.0 else 20.0
+    } else if (primaryHue <= 16) {
+        return if (tertiaryHue <= 24) 32.0 else if (tertiaryHue <= 32) 20.0 else 24.0
+    } else if (primaryHue <= 20) {
+        return if (tertiaryHue <= 28) 32.0 else if (tertiaryHue <= 32) 24.0 else 28.0
+    } else if (primaryHue <= 28) {
+        return if (tertiaryHue <= 24) 32.0 else 16.0
+    } else if (primaryHue <= 32) {
+        return if (tertiaryHue <= 20) 24.0 else if (tertiaryHue <= 28) 16.0 else 20.0
+    } else if (primaryHue <= 40) {
+        return if (tertiaryHue > 20 && tertiaryHue <= 28) 16.0 else 24.0
+    } else if (primaryHue <= 152) {
+        return if (tertiaryHue > 24 && tertiaryHue <= 36) 20.0 else 32.0
+    } else if (primaryHue <= 272) {
+        return if (tertiaryHue > 20 && tertiaryHue <= 28) 16.0 else 24.0
+    } else {
+        return if (tertiaryHue > 12 && tertiaryHue <= 28) 32.0 else 16.0
     }
 }
