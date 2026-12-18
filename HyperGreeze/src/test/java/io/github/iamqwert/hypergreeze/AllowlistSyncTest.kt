@@ -97,6 +97,97 @@ class AllowlistSyncTest {
     }
 
     @Test
+    fun resolveAutoCheckMirrorsRemoteWhenRemoteHasBaseline() {
+        val differs = AllowlistSync.resolveAutoCheck(
+            hasPendingPush = false,
+            localEnabled = true,
+            localBaseline = setOf("stale"),
+            remoteEnabled = false,
+            remoteBaseline = setOf("remote")
+        )
+        assertEquals(false, differs.enabled)
+        assertEquals(setOf("remote"), differs.baseline)
+        assertEquals(null, differs.writeRemote)
+        assertEquals(false, differs.writeLocalMirror?.enabled)
+        assertEquals(setOf("remote"), differs.writeLocalMirror?.baseline)
+
+        val equal = AllowlistSync.resolveAutoCheck(
+            hasPendingPush = false,
+            localEnabled = true,
+            localBaseline = setOf("same"),
+            remoteEnabled = true,
+            remoteBaseline = setOf("same")
+        )
+        assertEquals(true, equal.enabled)
+        assertEquals(setOf("same"), equal.baseline)
+        assertEquals(null, equal.writeRemote)
+        assertEquals(null, equal.writeLocalMirror)
+    }
+
+    @Test
+    fun resolveAutoCheckPushesLocalPairUpWhenRemoteLostIt() {
+        val resolution = AllowlistSync.resolveAutoCheck(
+            hasPendingPush = false,
+            localEnabled = true,
+            localBaseline = setOf("known"),
+            remoteEnabled = false,
+            remoteBaseline = null
+        )
+        assertEquals(true, resolution.enabled)
+        assertEquals(setOf("known"), resolution.baseline)
+        assertEquals(true, resolution.writeRemote?.enabled)
+        assertEquals(setOf("known"), resolution.writeRemote?.baseline)
+        assertEquals(null, resolution.writeLocalMirror)
+    }
+
+    @Test
+    fun resolveAutoCheckNormalizesHalfWrittenPairToOff() {
+        val resolution = AllowlistSync.resolveAutoCheck(
+            hasPendingPush = false,
+            localEnabled = true,
+            localBaseline = null,
+            remoteEnabled = true,
+            remoteBaseline = null
+        )
+        assertEquals(false, resolution.enabled)
+        assertEquals(emptySet<String>(), resolution.baseline)
+        assertEquals(false, resolution.writeRemote?.enabled)
+        assertEquals(emptySet<String>(), resolution.writeRemote?.baseline)
+        assertEquals(false, resolution.writeLocalMirror?.enabled)
+        assertEquals(emptySet<String>(), resolution.writeLocalMirror?.baseline)
+    }
+
+    @Test
+    fun resolveAutoCheckPendingLocalWinsWithoutWrites() {
+        val resolution = AllowlistSync.resolveAutoCheck(
+            hasPendingPush = true,
+            localEnabled = true,
+            localBaseline = setOf("local"),
+            remoteEnabled = false,
+            remoteBaseline = null
+        )
+        assertEquals(true, resolution.enabled)
+        assertEquals(setOf("local"), resolution.baseline)
+        assertEquals(null, resolution.writeRemote)
+        assertEquals(null, resolution.writeLocalMirror)
+    }
+
+    @Test
+    fun restorePendingAutoCheckFailsClosedWhenBaselineIsMissing() {
+        val context = FakePrefsContext()
+        val remote = FakeSharedPreferences()
+        val local = context.prefs()
+        local.putRaw(Prefs.KEY_AUTO_CHECK_NEW, true)
+        local.putRaw("auto_check_pending_push", true)
+
+        AllowlistSync.restorePendingWrites(context, remote)
+
+        awaitUntil { remote.contains(Prefs.KEY_AUTO_CHECK_BASELINE) }
+        assertEquals(false, remote.getBoolean(Prefs.KEY_AUTO_CHECK_NEW, true))
+        assertEquals(emptySet<String>(), remote.getStringSet(Prefs.KEY_AUTO_CHECK_BASELINE, null))
+    }
+
+    @Test
     fun baselineOnEnableKeepsExistingThenScanThenCurrent() {
         assertEquals(
             setOf("old"),

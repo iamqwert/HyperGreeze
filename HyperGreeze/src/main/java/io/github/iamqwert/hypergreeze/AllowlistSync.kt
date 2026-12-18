@@ -20,6 +20,20 @@ internal object AllowlistSync {
         val writeLocalMirror: Set<String>?
     )
 
+    /** The auto-check pair as one value: the switch and the baseline always travel together. */
+    class AutoCheckState(val enabled: Boolean, val baseline: Set<String>)
+
+    /** What the caller should do with the auto-check pair after one reconciliation pass. */
+    class AutoCheckResolution(
+        /** What the UI should treat the switch/baseline as (mirrors what the hook sees). */
+        val enabled: Boolean,
+        val baseline: Set<String>?,
+        /** Non-null: push this pair to the remote prefs (the hook's source). */
+        val writeRemote: AutoCheckState?,
+        /** Non-null: refresh the local mirror with the remote pair (the hook is authoritative). */
+        val writeLocalMirror: AutoCheckState?
+    )
+
     /**
      * Remote is authoritative, but an empty remote with a populated local mirror
      * means the allowlist was written before the service bound: push the mirror
@@ -83,12 +97,59 @@ internal object AllowlistSync {
             )
         }
         if (Prefs.hasPendingAutoCheckPush(context)) {
+            val baseline = Prefs.readLocalAutoCheckBaseline(context)
             Prefs.writeAutoCheckEnable(
                 context, prefs,
-                Prefs.readLocalAutoCheckNew(context),
-                Prefs.readLocalAutoCheckBaseline(context) ?: emptySet()
+                Prefs.readLocalAutoCheckNew(context) && baseline != null,
+                baseline ?: emptySet()
             )
         }
+    }
+
+    /**
+     * Align the auto-check pair the UI reads (the local mirror) with the pair the
+     * hook reads (the remote group), the same way [resolveAllowlist] does for the
+     * allowlist. Without this a lost remote pair leaves the UI auto-checking rows
+     * the hook never widens for, because the two processes read different copies.
+     *
+     * - pending push: local is newer; [restorePendingWrites] pushes it, no writes here.
+     * - remote has a baseline: remote is authoritative; mirror it locally if the
+     *   mirror differs (this also makes the UI stop drawing a stale widening).
+     * - remote baseline missing: a half-landed pair. A populated local pair is
+     *   pushed back up; an "enabled" flag with no baseline on either side is
+     *   normalized to off (the hook fails closed on the missing baseline, so the
+     *   UI must not widen either).
+     */
+    fun resolveAutoCheck(
+        hasPendingPush: Boolean,
+        localEnabled: Boolean,
+        localBaseline: Set<String>?,
+        remoteEnabled: Boolean,
+        remoteBaseline: Set<String>?
+    ): AutoCheckResolution {
+        if (hasPendingPush) {
+            return AutoCheckResolution(localEnabled, localBaseline, null, null)
+        }
+        if (remoteBaseline != null) {
+            val remoteBaselineCopy = HashSet(remoteBaseline)
+            val same = localEnabled == remoteEnabled && localBaseline == remoteBaseline
+            val mirror = if (same) {
+                null
+            } else {
+                AutoCheckState(remoteEnabled, remoteBaselineCopy)
+            }
+            return AutoCheckResolution(remoteEnabled, remoteBaselineCopy, null, mirror)
+        }
+        if (localBaseline != null) {
+            val localBaselineCopy = HashSet(localBaseline)
+            val state = AutoCheckState(localEnabled, localBaselineCopy)
+            return AutoCheckResolution(localEnabled, localBaselineCopy, state, null)
+        }
+        if (localEnabled || remoteEnabled) {
+            val off = AutoCheckState(false, emptySet())
+            return AutoCheckResolution(false, emptySet(), off, off)
+        }
+        return AutoCheckResolution(false, null, null, null)
     }
 
     /** Enabling: keep an existing baseline, otherwise seed from the scan. */

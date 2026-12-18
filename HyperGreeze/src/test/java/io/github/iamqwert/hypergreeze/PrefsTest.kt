@@ -39,6 +39,18 @@ class PrefsTest {
     }
 
     @Test
+    fun writeLocalAutoCheckMirrorsWithoutMarkingPending() {
+        val context = FakePrefsContext()
+        val local = context.prefs(Prefs.LOCAL_PREFS)
+
+        Prefs.writeLocalAutoCheck(context, enabled = true, baseline = setOf("a", "b"))
+
+        assertTrue(local.getBoolean(Prefs.KEY_AUTO_CHECK_NEW, false))
+        assertEquals(setOf("a", "b"), local.getStringSet(Prefs.KEY_AUTO_CHECK_BASELINE, null))
+        assertFalse(local.getBoolean("auto_check_pending_push", false))
+    }
+
+    @Test
     fun nullRemotePrefsStoresLocalValueAndLeavesPendingFlag() {
         val context = FakePrefsContext()
         Prefs.writeDebugLog(context, null, true)

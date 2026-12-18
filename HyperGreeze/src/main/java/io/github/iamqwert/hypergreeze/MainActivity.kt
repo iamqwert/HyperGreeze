@@ -127,9 +127,10 @@ class MainActivity : ComponentActivity() {
     private val iconsByPkg = androidx.compose.runtime.mutableStateMapOf<String, android.graphics.drawable.Drawable?>()
     private var allowlist: Set<String> = HashSet()
 
-    // Auto-check mirror of the hook's widen rule; recomputed on load/reload.
+    // Auto-check mirror of the hook's widen rule; reconciled with the remote pair
+    // on reload and recomputed on load/reload.
     private var autoCheckEnabled = false
-    private var autoCheckBaseline: Set<String> = emptySet()
+    private var autoCheckBaseline: Set<String>? = null
 
     /** Virtually checked FCM apps; separate from [allowlist] so unchecking pins them into the baseline. */
     private var autoCheckedVirtual: Set<String> = emptySet()
@@ -807,9 +808,9 @@ class MainActivity : ComponentActivity() {
             if (autoCheckedVirtual.contains(app.packageName)) {
                 autoCheckedVirtual =
                     HashSet(autoCheckedVirtual).also { it.remove(app.packageName) }
-                Prefs.writeAutoCheckBaseline(
-                    this, remotePrefs(), autoCheckBaseline + app.packageName
-                )
+                val nextBaseline = (autoCheckBaseline ?: emptySet()) + app.packageName
+                autoCheckBaseline = nextBaseline
+                Prefs.writeAutoCheckBaseline(this, remotePrefs(), nextBaseline)
             }
         }
         updateAllowlist()
@@ -1294,15 +1295,41 @@ class MainActivity : ComponentActivity() {
         }
         sortApps()
         filterApps(currentQuery)
+        // Reconcile the auto-check pair with the remote group first: the hook only
+        // reads the remote copy, so the checkbox must draw what the hook sees, not
+        // what a possibly stale local mirror remembers.
+        val remoteEnabled = try {
+            prefs.getBoolean(Prefs.KEY_AUTO_CHECK_NEW, false)
+        } catch (t: Throwable) {
+            false
+        }
+        val remoteBaseline = try {
+            prefs.getStringSet(Prefs.KEY_AUTO_CHECK_BASELINE, null)?.let { HashSet(it) }
+        } catch (t: Throwable) {
+            null
+        }
+        val autoResolution = AllowlistSync.resolveAutoCheck(
+            hasPendingPush = Prefs.hasPendingAutoCheckPush(this),
+            localEnabled = Prefs.readLocalAutoCheckNew(this),
+            localBaseline = Prefs.readLocalAutoCheckBaseline(this),
+            remoteEnabled = remoteEnabled,
+            remoteBaseline = remoteBaseline
+        )
+        autoResolution.writeRemote?.let {
+            Prefs.writeAutoCheckEnable(this, prefs, it.enabled, it.baseline)
+        } ?: autoResolution.writeLocalMirror?.let {
+            Prefs.writeLocalAutoCheck(this, it.enabled, it.baseline)
+        }
+        autoCheckEnabled = autoResolution.enabled
+        autoCheckBaseline = autoResolution.baseline
+        val wideningActive = autoCheckEnabled && autoCheckBaseline != null
         // Refresh the widening mirror: the switch may have been flipped on the
         // settings page since the last pass (the fields above were seeded
         // at create time), and a row the hook now serves must draw checked
         // before the user asks why. The FCM half of the answer comes from the
         // package manager, so it runs off the main thread; until it lands the
         // previous virtual set (or none) is drawn.
-        autoCheckEnabled = Prefs.readLocalAutoCheckNew(this)
-        autoCheckBaseline = Prefs.readLocalAutoCheckBaseline(this) ?: emptySet()
-        if (autoCheckEnabled) {
+        if (wideningActive) {
             recomputeAutoCheckedVirtual()
         } else if (autoCheckedVirtual.isNotEmpty()) {
             // Switch went off: rows checked only by the widening go back to
@@ -1358,12 +1385,13 @@ class MainActivity : ComponentActivity() {
                     return@Thread
                 }
                 runOnUiThreadSafe {
+                    val baseline = autoCheckBaseline ?: return@runOnUiThreadSafe
                     if (!autoCheckEnabled) {
                         return@runOnUiThreadSafe
                     }
                     val virtual = AppListSelection.virtualChecked(
                         fcm = fcm,
-                        baseline = autoCheckBaseline,
+                        baseline = baseline,
                         allowlist = allowlist,
                         selfPackage = packageName
                     )
@@ -1435,10 +1463,11 @@ class MainActivity : ComponentActivity() {
                 // is checked for real. Rows in this set draw checked while the
                 // switch is on — the checkbox answers what system_server
                 // answers, not merely what this screen remembers.
-                val virtual = if (autoCheckEnabled) {
+                val baseline = autoCheckBaseline
+                val virtual = if (autoCheckEnabled && baseline != null) {
                     AppListSelection.virtualChecked(
                         fcm = support.fcm,
-                        baseline = autoCheckBaseline,
+                        baseline = baseline,
                         allowlist = allow,
                         selfPackage = packageName
                     )

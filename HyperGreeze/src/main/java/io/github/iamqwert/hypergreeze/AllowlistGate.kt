@@ -34,6 +34,16 @@ internal object AllowlistGate {
     @Volatile
     private var sAutoSet: Set<String> = emptySet()
 
+    /**
+     * Packages confirmed as FCM clients outside a full scan (the synchronous
+     * install-broadcast probe and the stale-cache on-demand check). Kept apart
+     * so a full scan can prune entries for packages that no longer exist.
+     */
+    @Volatile
+    private var sAutoConfirmed: Set<String> = emptySet()
+
+    private val autoStateLock = Any()
+
     /** Last completed auto-check scan; drives the lazy stale check. */
     @Volatile
     private var sAutoScanMs = 0L
@@ -96,6 +106,9 @@ internal object AllowlistGate {
                 "auto-check loaded: enabled=$enabled baseline=${baseline?.size ?: -1}"
             )
             sAutoScanMs = 0
+            synchronized(autoStateLock) {
+                sAutoConfirmed = emptySet()
+            }
         }
         sAutoCheckEnabled = enabled
         sAutoBaseline = baseline
@@ -134,16 +147,116 @@ internal object AllowlistGate {
         return sWifiWeakSignalFloor
     }
 
-    /** Widening answer for one package (cached state, baseline re-checked). */
-    private fun autoAllows(packageName: String?): Boolean {
-        if (packageName == null || !sAutoCheckEnabled) {
+    /** True when the last full scan is recent enough to answer misses authoritatively. */
+    internal fun isAutoScanFresh(lastScanMs: Long, nowMs: Long): Boolean =
+        lastScanMs != 0L && nowMs - lastScanMs < HookerSupport.ALLOWLIST_STALE_MS
+
+    /**
+     * Pure widening decision. `onDemandQualifies` is the escape hatch for a stale
+     * or never-completed scan: without it the first gate decision after an
+     * install would answer from a set that predates the package.
+     */
+    internal fun autoCheckAllows(
+        packageName: String?,
+        enabled: Boolean,
+        baseline: Set<String>?,
+        widened: Set<String>,
+        confirmed: Set<String>,
+        scanFresh: Boolean,
+        onDemandQualifies: (String) -> Boolean
+    ): Boolean {
+        if (packageName == null || !enabled) {
             return false
         }
-        val baseline = sAutoBaseline ?: return false
+        val base = baseline ?: return false
+        if (base.contains(packageName)) {
+            return false
+        }
+        if (widened.contains(packageName) || confirmed.contains(packageName)) {
+            return true
+        }
+        if (scanFresh) {
+            return false
+        }
+        return onDemandQualifies(packageName)
+    }
+
+    private fun rememberAutoAllowed(packageName: String) {
+        synchronized(autoStateLock) {
+            val baseline = sAutoBaseline
+            if (!sAutoCheckEnabled || baseline == null || baseline.contains(packageName)) {
+                return
+            }
+            if (sAutoSet.contains(packageName) || sAutoConfirmed.contains(packageName)) {
+                return
+            }
+            sAutoConfirmed = HashSet(sAutoConfirmed).also { it.add(packageName) }
+        }
+    }
+
+    /** Widening answer for one package (cached state, baseline re-checked, stale fallback). */
+    private fun autoAllows(packageName: String?, systemContext: () -> Context?): Boolean {
+        return autoCheckAllows(
+            packageName = packageName,
+            enabled = sAutoCheckEnabled,
+            baseline = sAutoBaseline,
+            widened = sAutoSet,
+            confirmed = sAutoConfirmed,
+            scanFresh = isAutoScanFresh(sAutoScanMs, SystemClock.uptimeMillis()),
+            onDemandQualifies = { pkg ->
+                val pm = try {
+                    systemContext()?.packageManager
+                } catch (t: Throwable) {
+                    null
+                }
+                val qualifies = if (pm == null) {
+                    false
+                } else {
+                    try {
+                        FcmAppScan.declaresFcm(pm, pkg)
+                    } catch (t: Throwable) {
+                        false
+                    }
+                }
+                if (qualifies) {
+                    rememberAutoAllowed(pkg)
+                }
+                qualifies
+            }
+        )
+    }
+
+    /**
+     * Synchronous single-package probe for a package event, on the allowlist
+     * handler thread (never a hook hot path): lets an install widen immediately
+     * instead of waiting for the queued full scan to finish.
+     */
+    private fun confirmAutoPackage(
+        module: XposedInterface,
+        systemContext: () -> Context?,
+        packageName: String
+    ) {
+        if (!sAutoCheckEnabled) {
+            return
+        }
+        val baseline = sAutoBaseline ?: return
         if (baseline.contains(packageName)) {
-            return false
+            return
         }
-        return sAutoSet.contains(packageName)
+        if (sAutoSet.contains(packageName) || sAutoConfirmed.contains(packageName)) {
+            return
+        }
+        val sys = systemContext() ?: return
+        try {
+            if (FcmAppScan.declaresFcm(sys.packageManager, packageName)) {
+                rememberAutoAllowed(packageName)
+            }
+        } catch (t: Throwable) {
+            module.logGated(
+                Log.WARN, HookerSupport.TAG,
+                "auto-check package probe failed for $packageName", t
+            )
+        }
     }
 
     /** Queue a re-scan if stale; work runs on the allowlist handler thread. */
@@ -154,7 +267,7 @@ internal object AllowlistGate {
         if (!sAutoCheckEnabled || sAutoBaseline == null) {
             return
         }
-        if (SystemClock.uptimeMillis() - sAutoScanMs < HookerSupport.ALLOWLIST_STALE_MS) {
+        if (isAutoScanFresh(sAutoScanMs, SystemClock.uptimeMillis())) {
             return
         }
         scheduleAutoScan(module, systemContext)
@@ -226,7 +339,14 @@ internal object AllowlistGate {
         }
         val widened = HashSet(fcm)
         widened.removeAll(baseline)
-        if (widened != sAutoSet) {
+        val changed = widened != sAutoSet
+        synchronized(autoStateLock) {
+            // Prune confirmations for packages the full scan no longer sees.
+            sAutoConfirmed = sAutoConfirmed.filterTo(HashSet()) { fcm.contains(it) }
+            sAutoSet = widened
+            sAutoScanMs = SystemClock.uptimeMillis()
+        }
+        if (changed) {
             // Content change only, mirroring the allowlist line: the counts are
             // the part a troubleshooting session can act on.
             module.logGated(
@@ -234,8 +354,6 @@ internal object AllowlistGate {
                 "auto-check scan: fcm=${fcm.size} widened=${widened.size}"
             )
         }
-        sAutoSet = widened
-        sAutoScanMs = SystemClock.uptimeMillis()
     }
 
     internal fun hookAllowlist(
@@ -381,6 +499,11 @@ internal object AllowlistGate {
                     merged.add(pkg)
                 }
             }
+            for (pkg in sAutoConfirmed) {
+                if (!baseline.contains(pkg)) {
+                    merged.add(pkg)
+                }
+            }
         }
         return merged
     }
@@ -397,7 +520,7 @@ internal object AllowlistGate {
         if (sAllowlist.contains(packageName)) {
             return true
         }
-        return autoAllows(packageName)
+        return autoAllows(packageName, systemContext)
     }
 
     /**
@@ -463,7 +586,12 @@ internal object AllowlistGate {
                 override fun onReceive(context: Context, intent: Intent) {
                     when (intent.action) {
                         Intent.ACTION_PACKAGE_ADDED,
-                        Intent.ACTION_PACKAGE_REPLACED -> scheduleAutoScan(module, systemContext)
+                        Intent.ACTION_PACKAGE_REPLACED -> {
+                            intent.data?.schemeSpecificPart?.let {
+                                confirmAutoPackage(module, systemContext, it)
+                            }
+                            scheduleAutoScan(module, systemContext)
+                        }
                     }
                 }
             }

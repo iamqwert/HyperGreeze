@@ -448,6 +448,18 @@ object Prefs {
     }
 
     /**
+     * Local-mirror-only write used when adopting the remote auto-check pair: no
+     * pending flag, because the remote copy is the source this value came from.
+     */
+    @JvmStatic
+    fun writeLocalAutoCheck(context: Context, enabled: Boolean, baseline: Set<String>) {
+        localPrefs(appContext(context)).edit()
+            .putBoolean(KEY_AUTO_CHECK_NEW, enabled)
+            .putStringSet(KEY_AUTO_CHECK_BASELINE, HashSet(baseline))
+            .apply()
+    }
+
+    /**
      * Write the auto-check switch and its baseline in one transaction: the hook
      * widens for any package in neither the allowlist nor the baseline, so a
      * toggle without a baseline would widen for every FCM app.
