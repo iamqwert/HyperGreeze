@@ -47,7 +47,7 @@
     <string name="about_battery_aosp_usage_desc">管理应用后台的电池使用情况</string>
     <string name="about_battery_aosp_usage_missing">未找到应用电池使用情况页面，当前系统可能不适用</string>
     <string name="about_section_experiment_debug">实验与调试</string>
-    <string name="about_sub_hide_icon_on">已隐藏，可从 LSPosed 打开</string>
+    <string name="about_sub_hide_icon_on">已隐藏，可从框架管理器打开</string>
     <string name="about_sub_hide_icon_off">已显示，点击后隐藏</string>
     <string name="dynamic_launcher_icon">桌面图标使用动态取色</string>
     <string name="start_page">自定义启动页</string>
@@ -179,7 +179,7 @@
         <item>粉</item>
         <item>中性灰</item>
     </string-array>
-    <string name="hide_icon_toast">桌面图标已隐藏，需要设置时请从 LSPosed 打开模块</string>
+    <string name="hide_icon_toast">桌面图标已隐藏，需要设置时请从框架管理器打开模块</string>
     <string name="show_icon_toast">桌面图标已恢复</string>
     <string name="dynamic_icon_on_toast">已切换为动态取色桌面图标</string>
     <string name="dynamic_icon_off_toast">已切换为默认桌面图标</string>
@@ -203,7 +203,7 @@
     <string name="records_export">导出诊断</string>
     <string name="records_export_failed">写入所选文件失败</string>
     <string name="records_locked_title">模块未激活</string>
-    <string name="records_locked_body">记录页通过运行在系统框架内的模块读取 GCM 的 dump。请在 LSPosed 中启用模块并勾选「系统框架」作用域。</string>
+    <string name="records_locked_body">记录页通过运行在系统框架内的模块读取 GCM 的 dump。请在支持 libxposed API 102 的框架管理器中启用模块并勾选「系统框架」作用域。</string>
     <string name="records_module_off">模块未激活，显示已保存的记录</string>
     <string name="records_module_unavailable">模块未响应记录查询</string>
     <string name="records_loading">正在读取…</string>
@@ -447,7 +447,7 @@
     <string name="status_device_name">设备型号</string>
     <string name="status_os_version">系统版本</string>
     <string name="status_android_version">Android 版本</string>
-    <string name="status_manager_version">LSPosed 版本</string>
+    <string name="status_manager_version">框架版本</string>
     <string name="status_manager_missing">未检测到</string>
 
     <!-- 帮助内容已迁出应用：唯一来源是仓库根目录的 HELP.md（在线文档）。

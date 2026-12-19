@@ -40,7 +40,7 @@
 
         <!-- Settings UI. No LAUNCHER category here: the desktop icon is the
              alias below, so we can hide the icon without disabling this activity
-             (LSPosed can still open the module via MODULE_SETTINGS /
+             (the framework manager can still open the module via MODULE_SETTINGS /
              LAUNCH_MODULE when the alias is disabled).
 
              locale|layoutDirection: a language pick applies in place
@@ -63,7 +63,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- LSPosed / Xposed module "Launch" from the module manager UI. -->
+            <!-- Module "Launch" from the manager UI: org.lsposed.manager.LAUNCH_MODULE
+                 is LSPosed's own category; MODULE_SETTINGS below is the standard one
+                 that other libxposed managers (e.g. Vector) resolve as well. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="org.lsposed.manager.LAUNCH_MODULE" />
@@ -72,7 +74,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
             </intent-filter>
-            <!-- Explicit entry for LSPosed / adb / shortcuts when the icon is hidden. -->
+            <!-- Explicit entry for the framework manager / adb / shortcuts when the icon is hidden. -->
             <intent-filter>
                 <action android:name="io.github.iamqwert.hypergreeze.SETTINGS" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -83,7 +83,7 @@ private val throttleStates = ConcurrentHashMap<String, ThrottleState>()
 /**
  * Runtime failure log that keeps the first full stack trace and then folds
  * identical failure sites into a periodic one-line error, so a persistent
- * hook-callback failure cannot flood LSPosed's log on every delivery.
+ * hook-callback failure cannot flood the framework log on every delivery.
  */
 internal fun XposedInterface.logErrorThrottled(message: String, t: Throwable) {
     val state = throttleStates.computeIfAbsent(message) { ThrottleState() }

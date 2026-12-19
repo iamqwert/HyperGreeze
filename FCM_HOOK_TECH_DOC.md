@@ -21,7 +21,7 @@
 ### 1.1 加载、分组隔离与热重载
 
 ```text
-LSPosed (META-INF/xposed/module.prop: minApi=102, targetApi=102, staticScope=true, autoHotReload=true)
+Xposed 框架（libxposed API 102，如 LSPosed / Vector；META-INF/xposed/module.prop: minApi=102, targetApi=102, staticScope=true, autoHotReload=true）
   ├─ system_server        → Hooker.onSystemServerStarting → HookLog.refresh → systemServerGroups (21 groups) → logSummary
   └─ com.miui.powerkeeper → Hooker.onPackageReady [isFirstPackage] → HookLog.refresh → powerKeeperGroups (6 groups) → logSummary
 ```
@@ -245,7 +245,7 @@ flowchart TD
 首选直接从模块 **「记录」页 → 导出诊断文本**（包含钩子装载摘要与 FCM 状态/事件，无需开启调试日志或连接电脑）。需要深度取证时：
 
 ```bash
-# 1. 安装与异常过滤（需先开 debug_log，或直接看 LSPosed 导出的 modules_*.log）
+# 1. 安装与异常过滤（需先开 debug_log，或直接看框架管理器导出的模块日志，如 LSPosed 的 modules_*.log）
 adb logcat -v time -s HyperGreeze | grep -E "HyperGreeze active|Failed to|target\\(s\\) absent|cross-generation"
 
 # 2. 系统策略核查
@@ -260,7 +260,7 @@ adb shell am broadcast -a io.github.iamqwert.hypergreeze.ALLOWLIST_CHANGED  # �
 - **手工 `adb am broadcast -a com.google.android.c2dm.intent.RECEIVE` 不能替代真实推送**：caller 是 shell 而非 GMS，不会命中 S9/S10 的 caller 判定。
 - **热重载后无 `HyperGreeze active` 行属正常**（见 §1.1）。
 - **`cross-generation` 缺失属正常**：OS4 上 OS3-only 钩（P1/P3/P5/P6/P7）缺失不会计入本代 absent。
-- **二分排障顺序**：关所有实验开关 → 禁用模块 → 在 `Hooker.kt` 注释单个 `Group` 重装验证。崩溃/卡死时优先在 LSPosed 禁用模块并抓取 `adb logcat -b all -v threadtime -d` 与 `dumpsys dropbox`。
+- **二分排障顺序**：关所有实验开关 → 禁用模块 → 在 `Hooker.kt` 注释单个 `Group` 重装验证。崩溃/卡死时优先在框架管理器禁用模块并抓取 `adb logcat -b all -v threadtime -d` 与 `dumpsys dropbox`。
 
 ### 5.3 GcmService Dump 判读指南
 

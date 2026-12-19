@@ -270,7 +270,7 @@ class Hooker : XposedModule() {
     }
 
     override fun onHotReloading(param: XposedModuleInterface.HotReloadingParam): Boolean {
-        // Hot reload is fully supported on LSPosed API 102: onHotReloaded unhooks every
+        // Hot reload is fully supported on libxposed API 102: onHotReloaded unhooks every
         // stale handle and re-runs the whole install sequence, so nothing is left behind
         // that would need a reboot. Do not reintroduce any "reboot required" wording —
         // HELP.md / README state no reboot is needed and this method proves it.

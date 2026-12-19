@@ -9,7 +9,7 @@ import java.lang.reflect.Proxy
 
 /**
  * Shared pure-JVM test harness for hooking subsystems without an Android
- * runtime or LSPosed framework. Mirrors the mock-ClassLoader + dynamic-proxy
+ * runtime or libxposed framework. Mirrors the mock-ClassLoader + dynamic-proxy
  * approach so firmware differences (OS3 vs OS4), polarity, and hot-reload
  * bookkeeping can be verified directly in `:HyperGreeze:testDebugUnitTest`.
  */

@@ -39,8 +39,8 @@ body:
   - type: input
     id: lsposed
     attributes:
-      label: LSPosed 版本
-      description: 管理器首页的版本号，API 101 与 102 的热重载行为不同
+      label: 框架/管理器版本
+      description: 框架/管理器首页的版本号（如 LSPosed、Vector），API 101 与 102 的热重载行为不同
       placeholder: 1.9.3 (7xxx)
     validations:
       required: false

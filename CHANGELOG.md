@@ -8,7 +8,7 @@
 
 #### 升级提示
 
-- 最低要求 libxposed API 102；请确认 LSPosed 管理器支持 API 102。
+- 最低要求 libxposed API 102；请使用支持 API 102 的框架管理器（如 LSPosed、Vector）。
 - 独立的「实验」页面已移除，原有实验开关已并入设置页分区。
 - 配置备份/还原功能已移除。
 
@@ -41,7 +41,7 @@
 
 #### Upgrade Notes
 
-- Requires libxposed API 102; make sure your LSPosed manager supports API 102.
+- Requires libxposed API 102; use a framework manager supporting API 102 (e.g. LSPosed, Vector).
 - The standalone Experiments page has been removed; existing experimental switches have been merged into settings sections.
 - Configuration backup/restore has been removed.
 
@@ -122,7 +122,7 @@
 
 ---
 
-> **重要提示**：本次更新更换了应用包名与签名信息，无法覆盖安装。启用新版本前请**先卸载旧版本**，避免新旧模块冲突；如需保留原有白名单与主要设置，可在卸载前先导出配置备份，安装新版并在 LSPosed 重新启用后再导入。
+> **重要提示**：本次更新更换了应用包名与签名信息，无法覆盖安装。启用新版本前请**先卸载旧版本**，避免新旧模块冲突；如需保留原有白名单与主要设置，可在卸载前先导出配置备份，安装新版并在框架管理器中重新启用后再导入。
 
 #### 推送与保活增强
 
@@ -147,7 +147,7 @@
 
 ---
 
-> **Important**: This release changes the application package name and signing key, so in-place upgrades are not possible. Please **uninstall the previous version** before enabling this release to avoid conflicts. To keep your allowlist and main settings, export a backup before uninstalling, then import it after installing and re-enabling the new module in LSPosed.
+> **Important**: This release changes the application package name and signing key, so in-place upgrades are not possible. Please **uninstall the previous version** before enabling this release to avoid conflicts. To keep your allowlist and main settings, export a backup before uninstalling, then import it after installing and re-enabling the new module in the framework manager.
 
 #### Push & Keep-Alive Enhancements
 

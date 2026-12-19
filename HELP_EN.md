@@ -9,8 +9,8 @@ This guide covers setup, key options, and fast troubleshooting. For framework ho
 ## 1. Quick Start
 
 1. **Install the module**: download and install the APK from [Releases](https://github.com/iamqwert/HyperGreeze/releases).
-2. **Enable and select scope**: in LSPosed Manager, enable the module and select **System Framework (`system`)** and **Battery and Performance (`com.miui.powerkeeper`)**.
-3. **Apply**: LSPosed builds supporting API 102 hot-reload automatically; older builds require a manual reboot.
+2. **Enable and select scope**: in the framework manager (LSPosed, Vector, etc.), enable the module and select **System Framework (`system`)** and **Battery and Performance (`com.miui.powerkeeper`)**.
+3. **Apply**: frameworks supporting API 102 hot-reload automatically; older builds require a manual reboot.
 4. **Select apps**: open the module and select the apps that need timely FCM push notifications.
 5. **Verify**: switch to the **Records** tab and confirm GMS shows Connected and hooks are installed in the exported summary.
 
@@ -45,7 +45,7 @@ GMS and push reconnects are **always protected**, regardless of allowlist select
 
 ## 3. Records & Diagnostics
 
-The **Records** tab reads GMS's own FCM diagnostics directly from the system process — **no root or shell needed** (the module must be active in LSPosed):
+The **Records** tab reads GMS's own FCM diagnostics directly from the system process — **no root or shell needed** (the module must be active in the framework manager):
 
 - **Status tab**: displays live Connection / Network / Heartbeat / Push / Errors rows. Rows appear only when data exists, so a missing row is normal.
 - **Events tab**: filters event history into All / Connection / Heartbeat / Push / Sleep / Errors. Keeps 500 rows or 7 days by default (configurable in Settings).
@@ -61,7 +61,7 @@ The **Records** tab reads GMS's own FCM diagnostics directly from the system pro
 
 - **Battery & Background → Keep Wi-Fi On During Sleep / Keep Mobile Data On During Sleep**: off by default. HyperOS cuts Wi-Fi and mobile data device-wide when sleep mode is entered or exited, without per-app control. Turning on "Keep Wi-Fi On During Sleep" keeps Wi-Fi on while sleep mode is active; its sub-item "Keep Mobile Data On During Sleep" only appears while the master switch is on and, when enabled, keeps mobile data on as well (increases overnight battery use). Turning the master switch off disables and hides the sub-item.
 - **Stop the system from putting WeChat back on the battery-unoptimized list**: HyperOS repeatedly resets WeChat to "Not optimized" on power-mode changes, bypassing the normal cached-process FCM path. Turn this switch on first, then tap **AOSP App Battery Usage** below to set WeChat to **Optimized** manually.
-- **Hide launcher icon**: once hidden, open the module from LSPosed Manager. When visible, long-press the icon for shortcuts (Settings, Help, FCM diagnostics).
+- **Hide launcher icon**: once hidden, open the module from the framework manager. When visible, long-press the icon for shortcuts (Settings, Help, FCM diagnostics).
 
 ### Experimental switches (settings-page sections)
 
@@ -127,6 +127,6 @@ Grab a **diagnostic report** before opening an issue:
   ```bash
   adb logcat -d | grep "HyperGreeze active in"
   ```
-  Or attach `modules_*.log` exported from LSPosed Manager.
+  Or attach the module log exported from the framework manager (e.g. `modules_*.log` on LSPosed).
 
 Open an issue using the template on [GitHub Issues](https://github.com/iamqwert/HyperGreeze/issues) and attach the exported report.

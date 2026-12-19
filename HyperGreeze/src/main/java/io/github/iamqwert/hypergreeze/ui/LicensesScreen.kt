@@ -571,7 +571,7 @@ private val REFERENCES = arrayOf(
     arrayOf("ByteJuno/fcmfix-coloros", "MIT License", "https://github.com/ByteJuno/fcmfix-coloros"),
     arrayOf("dingwen07/hyperos-fcm-fix", "GPL-3.0", "https://github.com/dingwen07/hyperos-fcm-fix"),
     // The sibling implementation P7 was measured against: the same delivery chain,
-    // repaired without LSPosed — static patches on services/miui-services plus a
+    // repaired without a hook framework — static patches on services/miui-services plus a
     // shell-side connection guard (DNS-aware probing, soft reconnect, a Box port
     // exception). Reading it is what produced this module's alarm-cadence verdict,
     // and the parts it can do that a hook cannot — iptables and dumpsys — are

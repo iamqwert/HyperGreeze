@@ -75,7 +75,7 @@ internal class InstallBookkeeping(private val module: XposedModule) {
      * Symbols collected by [logSkipOtherGeneration], flushed as one line.
      *
      * Ten OS3-only symbols on this ROM answered the same question in ten
-     * lines, and each line pays the LSPosed per-line prefix (~160 B) — more
+     * lines, and each line pays the framework per-line prefix (~160 B) — more
      * than most of the messages themselves. The symbols are all kept, so a
      * ROM that starts carrying one still shows as a differing entry.
      */
@@ -93,7 +93,7 @@ internal class InstallBookkeeping(private val module: XposedModule) {
     private val probeFindings = ArrayList<String>()
 
     /**
-     * Hook IDs installed during the current pass (LSPosed API 102+). Used by
+     * Hook IDs installed during the current pass (libxposed API 102+). Used by
      * hot reload to unhook only stale handles after the new pass replaces
      * matching IDs in place, avoiding an unprotected gap between unhook and
      * re-install.

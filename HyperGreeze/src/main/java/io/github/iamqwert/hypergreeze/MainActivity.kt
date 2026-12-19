@@ -195,7 +195,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The M3 bottom-nav verdict on the module: true once the libxposed service
-     * has bound. LSPosed hands the service to an enabled module in scope and
+     * has bound. The framework hands the service to an enabled module in scope and
      * to nothing else, so the binding *is* the activation signal — the same
      * answer the module-status tab shows.
      *
@@ -603,7 +603,7 @@ class MainActivity : ComponentActivity() {
                     active = homeTab == HomeTab.Records,
                     moduleActive = moduleActive,
                     // Same string the status tab lists; the records export states
-                    // it so a report can be matched to an LSPosed API generation.
+                    // it so a report can be matched to a framework API generation.
                     managerVersion = moduleManagerVersion,
                     onOpenStatus = { selectTab(HomeTab.Modules) }
                 )
@@ -1223,7 +1223,7 @@ class MainActivity : ComponentActivity() {
                     moduleActive = true
                     moduleApiVersion = service.apiVersion
                     moduleManagerVersion = runCatching {
-                        // Version alone: the row is already titled "LSPosed", the
+                        // Version alone: the row is already titled "Framework", the
                         // framework name would say it twice.
                         "${service.frameworkVersion} (${service.frameworkVersionCode})"
                     }.getOrDefault("")

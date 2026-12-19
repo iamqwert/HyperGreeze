@@ -6,7 +6,7 @@
   Android 12: it still switches cloud backup off, but a phone-to-phone migration
   copies app data unless this file says otherwise. Left unset, the module's
   SharedPreferences — one switch per hook — would ride along to the new device
-  even though the module has to be re-authorised in LSPosed there anyway.
+  even though the module has to be re-authorised in the framework manager there anyway.
 
   So only `sharedpref` is carried over. Naming it is enough: a domain that is
   neither included nor excluded is not extracted, which is why there is no

@@ -72,7 +72,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
  * is working, in one glance.
  *
  * Two blocks: a hero card that answers "is it on?" — the libxposed service
- * binding is the activation signal, since LSPosed only hands it to an enabled
+ * binding is the activation signal, since the framework only hands it to an enabled
  * module — carrying the module version and the service's API badge on the
  * right, and a device section naming the machine the module runs on.
  *
@@ -83,7 +83,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 @OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun ModuleStatusScreen(
-    /** True once the libxposed service has bound — LSPosed active + module enabled. */
+    /** True once the libxposed service has bound — framework active + module enabled. */
     active: Boolean,
     /**
      * The libxposed service's API level, zero while no service is bound. The
@@ -91,7 +91,7 @@ fun ModuleStatusScreen(
      * nothing behind it would be decoration, not information.
      */
     apiVersion: Int,
-    /** "LSPosed x.y.z (build)" from the bound service, empty before it binds. */
+    /** "Framework x.y.z (build)" from the bound service, empty before it binds. */
     managerVersion: String,
     versionName: String,
     versionCode: Long,
@@ -321,7 +321,7 @@ fun ModuleStatusScreen(
 
 /**
  * The activation card. The libxposed service binding is the whole verdict —
- * LSPosed binds it only for an enabled module in scope. One word answers it
+ * The framework binds it only for an enabled module in scope. One word answers it
  * (已激活 / 未激活), the version line sits underneath, and the service's API
  * level rides on the right as a pill.
  */
@@ -389,7 +389,7 @@ private fun StatusHero(
         modifier = Modifier
             .fillMaxWidth()
             // Inactive is a question the user wants answered again, not a
-            // verdict: tapping re-runs the bind handshake (LSPosed's own
+            // verdict: tapping re-runs the bind handshake (the framework's own
             // answer can lag a just-enabled module). Active needs no retry,
             // so the card stays inert.
             .then(

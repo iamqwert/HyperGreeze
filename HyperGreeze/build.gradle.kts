@@ -63,7 +63,7 @@ android {
         // with it the whole pre-edge-to-edge window handling path.
         minSdk = 35
         targetSdk = 37
-        // Fixed (bumped by hand each release) so LSPosed update checks never treat
+        // Fixed (bumped by hand each release) so manager update checks never treat
         // this fork as older than upstream builds that inherit a low jgit commitCount.
         versionCode = 70
         versionName = "5.0.0"

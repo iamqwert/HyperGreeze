@@ -123,14 +123,14 @@ import top.yukonga.miuix.kmp.utils.springAnimateToPage
 fun RecordsScreen(
     /** True while this tab is the one on screen; polling is gated on it. */
     active: Boolean,
-    /** True while the module is bound to LSPosed in this process. */
+    /** True while the module is bound to the framework in this process. */
     moduleActive: Boolean,
     /** The inactive card's tap target — the module status tab. */
     onOpenStatus: () -> Unit,
     /**
-     * The LSPosed manager's framework version, the same string the 状态 page
-     * lists. Only the export uses it: a report that omits the manager cannot be
-     * matched against the LSPosed API differences the module depends on.
+     * The framework's version, the same string the 状态 page lists. Only the
+     * export uses it: a report that omits it cannot be matched against the API
+     * differences of the framework the module depends on.
      */
     managerVersion: String = "",
     modifier: Modifier = Modifier
