@@ -262,6 +262,31 @@ class McuColorTest {
     }
 
     @Test
+    fun fixedRolesResolveFromTheCurrentSeed() {
+        val seed = 0xFF6750A4.toInt()
+        val otherSeed = 0xFF006A6A.toInt()
+        val light = Scheme.create(seed, Scheme.Variant.TONAL_SPOT, false, Scheme.Spec.SPEC_2025)
+        val other = Scheme.create(otherSeed, Scheme.Variant.TONAL_SPOT, false, Scheme.Spec.SPEC_2025)
+        listOf(
+            light.primaryFixed,
+            light.primaryFixedDim,
+            light.onPrimaryFixed,
+            light.onPrimaryFixedVariant,
+            light.secondaryFixed,
+            light.secondaryFixedDim,
+            light.onSecondaryFixed,
+            light.onSecondaryFixedVariant,
+            light.tertiaryFixed,
+            light.tertiaryFixedDim,
+            light.onTertiaryFixed,
+            light.onTertiaryFixedVariant,
+        ).forEach { assertTrue(it != 0) }
+        assertTrue(light.primaryFixed != other.primaryFixed)
+        assertTrue(light.secondaryFixed != other.secondaryFixed)
+        assertTrue(light.tertiaryFixed != other.tertiaryFixed)
+    }
+
+    @Test
     fun cmfDualSourceUsesSecondSeedForTertiary() {
         val first = Hct.fromInt(0xFF6750A4.toInt())
         val second = Hct.fromInt(0xFF006A6A.toInt())

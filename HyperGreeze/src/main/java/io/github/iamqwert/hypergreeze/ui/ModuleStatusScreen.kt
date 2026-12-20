@@ -355,7 +355,7 @@ private fun StatusHero(
         } else {
             MaterialTheme.colorScheme.errorContainer
         },
-        animationSpec = motion.defaultSpatialSpec(),
+        animationSpec = motion.defaultEffectsSpec(),
         label = "statusHeroContainer"
     )
     val badgeContainer by animateColorAsState(
@@ -364,7 +364,7 @@ private fun StatusHero(
         } else {
             MaterialTheme.colorScheme.error
         },
-        animationSpec = motion.defaultSpatialSpec(),
+        animationSpec = motion.defaultEffectsSpec(),
         label = "statusHeroBadgeContainer"
     )
     val badgeInk = if (active) {

@@ -468,6 +468,18 @@ fun AppPalette.toComposeColorScheme(): ColorScheme {
             surfaceContainerHighest = Color(this.surfaceContainerHighest),
             surfaceContainerLow = Color(this.surfaceContainerLow),
             surfaceContainerLowest = Color(this.surfaceContainerLowest),
+            primaryFixed = Color(s.primaryFixed),
+            primaryFixedDim = Color(s.primaryFixedDim),
+            onPrimaryFixed = Color(s.onPrimaryFixed),
+            onPrimaryFixedVariant = Color(s.onPrimaryFixedVariant),
+            secondaryFixed = Color(s.secondaryFixed),
+            secondaryFixedDim = Color(s.secondaryFixedDim),
+            onSecondaryFixed = Color(s.onSecondaryFixed),
+            onSecondaryFixedVariant = Color(s.onSecondaryFixedVariant),
+            tertiaryFixed = Color(s.tertiaryFixed),
+            tertiaryFixedDim = Color(s.tertiaryFixedDim),
+            onTertiaryFixed = Color(s.onTertiaryFixed),
+            onTertiaryFixedVariant = Color(s.onTertiaryFixedVariant),
         )
     } else {
         lightColorScheme(
@@ -507,6 +519,18 @@ fun AppPalette.toComposeColorScheme(): ColorScheme {
             surfaceContainerHighest = Color(this.surfaceContainerHighest),
             surfaceContainerLow = Color(this.surfaceContainerLow),
             surfaceContainerLowest = Color(this.surfaceContainerLowest),
+            primaryFixed = Color(s.primaryFixed),
+            primaryFixedDim = Color(s.primaryFixedDim),
+            onPrimaryFixed = Color(s.onPrimaryFixed),
+            onPrimaryFixedVariant = Color(s.onPrimaryFixedVariant),
+            secondaryFixed = Color(s.secondaryFixed),
+            secondaryFixedDim = Color(s.secondaryFixedDim),
+            onSecondaryFixed = Color(s.onSecondaryFixed),
+            onSecondaryFixedVariant = Color(s.onSecondaryFixedVariant),
+            tertiaryFixed = Color(s.tertiaryFixed),
+            tertiaryFixedDim = Color(s.tertiaryFixedDim),
+            onTertiaryFixed = Color(s.onTertiaryFixed),
+            onTertiaryFixedVariant = Color(s.onTertiaryFixedVariant),
         )
     }
 }

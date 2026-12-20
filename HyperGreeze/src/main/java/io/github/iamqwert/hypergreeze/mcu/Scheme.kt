@@ -171,6 +171,32 @@ class Scheme private constructor(
     @JvmField
     var onErrorContainer: Int = 0
 
+    // Fixed roles keep their light-mode tones in both appearances.
+    @JvmField
+    var primaryFixed: Int = 0
+    @JvmField
+    var primaryFixedDim: Int = 0
+    @JvmField
+    var onPrimaryFixed: Int = 0
+    @JvmField
+    var onPrimaryFixedVariant: Int = 0
+    @JvmField
+    var secondaryFixed: Int = 0
+    @JvmField
+    var secondaryFixedDim: Int = 0
+    @JvmField
+    var onSecondaryFixed: Int = 0
+    @JvmField
+    var onSecondaryFixedVariant: Int = 0
+    @JvmField
+    var tertiaryFixed: Int = 0
+    @JvmField
+    var tertiaryFixedDim: Int = 0
+    @JvmField
+    var onTertiaryFixed: Int = 0
+    @JvmField
+    var onTertiaryFixedVariant: Int = 0
+
     init {
         require(sourceColorHctList.isNotEmpty()) { "sourceColorHctList cannot be empty" }
         // The app ships the design as spec'd and offers no contrast slider, so
@@ -269,6 +295,19 @@ class Scheme private constructor(
         onError = scheme.getArgb(roles.onError())
         errorContainer = scheme.getArgb(roles.errorContainer())
         onErrorContainer = scheme.getArgb(roles.onErrorContainer())
+
+        primaryFixed = scheme.getArgb(roles.primaryFixed())
+        primaryFixedDim = scheme.getArgb(roles.primaryFixedDim())
+        onPrimaryFixed = scheme.getArgb(roles.onPrimaryFixed())
+        onPrimaryFixedVariant = scheme.getArgb(roles.onPrimaryFixedVariant())
+        secondaryFixed = scheme.getArgb(roles.secondaryFixed())
+        secondaryFixedDim = scheme.getArgb(roles.secondaryFixedDim())
+        onSecondaryFixed = scheme.getArgb(roles.onSecondaryFixed())
+        onSecondaryFixedVariant = scheme.getArgb(roles.onSecondaryFixedVariant())
+        tertiaryFixed = scheme.getArgb(roles.tertiaryFixed())
+        tertiaryFixedDim = scheme.getArgb(roles.tertiaryFixedDim())
+        onTertiaryFixed = scheme.getArgb(roles.onTertiaryFixed())
+        onTertiaryFixedVariant = scheme.getArgb(roles.onTertiaryFixedVariant())
     }
 
     companion object {
