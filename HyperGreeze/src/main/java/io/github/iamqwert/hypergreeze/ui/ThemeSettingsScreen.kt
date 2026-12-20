@@ -59,7 +59,7 @@ import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import io.github.iamqwert.hypergreeze.theme.MIUIX_ACCENT_OPTIONS
 import io.github.iamqwert.hypergreeze.theme.ThemePrefs
 import io.github.iamqwert.hypergreeze.theme.emphasizedBodyLarge
-import io.github.iamqwert.hypergreeze.theme.emphasizedLabelLarge
+import io.github.iamqwert.hypergreeze.theme.emphasizedValueStyle
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
@@ -543,7 +543,7 @@ private fun GlobalScaleCard(
                     Text(
                         text = label,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = emphasizedLabelLarge(),
+                        style = emphasizedValueStyle(),
                     )
                 }
                 MaterialSlider(

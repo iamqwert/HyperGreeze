@@ -57,7 +57,7 @@ import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import io.github.iamqwert.hypergreeze.theme.ThemeEngine
 import io.github.iamqwert.hypergreeze.theme.emphasizedBodyLarge
-import io.github.iamqwert.hypergreeze.theme.emphasizedLabelLarge
+import io.github.iamqwert.hypergreeze.theme.emphasizedValueStyle
 import kotlin.math.min
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -472,7 +472,7 @@ fun SettingsMenuCard(
                         Text(
                             text = current,
                             color = MaterialTheme.colorScheme.primary,
-                            style = emphasizedLabelLarge()
+                            style = emphasizedValueStyle()
                         )
                     }
                 } else {
@@ -480,7 +480,7 @@ fun SettingsMenuCard(
                         modifier = Modifier.padding(start = 12.dp),
                         text = current,
                         color = MaterialTheme.colorScheme.primary,
-                        style = emphasizedLabelLarge()
+                        style = emphasizedValueStyle()
                     )
                 }
             }

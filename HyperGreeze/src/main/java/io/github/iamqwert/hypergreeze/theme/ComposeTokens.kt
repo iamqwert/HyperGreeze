@@ -314,6 +314,12 @@ fun emphasizedBodyMedium(): TextStyle =
 fun emphasizedLabelLarge(): TextStyle =
     expressiveStyle(HyperGreezeTypography.labelLarge, HyperGreezeTypography.labelLargeEmphasized)
 
+/** Numeric/value readout: bodyMedium on 2021, labelLargeEmphasized on 2025+. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun emphasizedValueStyle(): TextStyle =
+    expressiveStyle(HyperGreezeTypography.bodyMedium, HyperGreezeTypography.labelLargeEmphasized)
+
 /** App container colours: raised card fill and popup fill (page's level, no border). */
 @Immutable
 class AppSurfaces(
