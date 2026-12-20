@@ -110,9 +110,8 @@ android {
                 signingConfig = signingConfigs.getByName("debug")
             }
             isMinifyEnabled = true
-            // Resource shrink often drops values only referenced from code
-            // (e.g. getColor) and can break Release-only inflation.
-            isShrinkResources = false
+            // Protected by res/raw/keep.xml (safe mode + explicit config/license keeps).
+            isShrinkResources = true
             proguardFiles("proguard-rules.pro")
             vcsInfo.include = false
         }
