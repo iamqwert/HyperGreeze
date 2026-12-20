@@ -3,7 +3,6 @@ package io.github.iamqwert.hypergreeze.ui
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,7 +45,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.R
-import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
@@ -238,7 +236,6 @@ internal fun BatchActionMenu(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun OverflowMenu(state: OverflowState, actions: MainActions) {
-    val shapes = LocalAppShapes.current
     var expanded by remember { mutableStateOf(false) }
     val moreLabel = stringResource(R.string.more_menu)
     // The Miuix overflow: an overlay popup — the page dimmed behind it, the
@@ -340,21 +337,18 @@ internal fun OverflowMenu(state: OverflowState, actions: MainActions) {
                 )
             }
         }
+        val groupShapes = MenuDefaults.groupShape(index = 0, count = 1)
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier
                 .width(IntrinsicSize.Max)
                 .defaultMinSize(minWidth = MENU_OVERFLOW_MIN_WIDTH),
-            shape = shapes.menu,
+            shape = groupShapes.shape,
             // Popup level, as every dropdown — see LocalAppSurfaces.
             containerColor = LocalAppSurfaces.current.popup,
             offset = DpOffset(x = -MENU_EDGE_INSET, y = 0.dp)
         ) {
-            val itemShapes = MenuDefaults.itemShapes(
-                shape = shapes.menuItem,
-                selectedShape = shapes.menuItem
-            )
             val itemColors = MenuDefaults.selectableItemColors(
                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -362,31 +356,26 @@ internal fun OverflowMenu(state: OverflowState, actions: MainActions) {
                 selectedTrailingContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
             DropdownMenuGroup(
-                shapes = MenuDefaults.groupShapes(
-                    shape = shapes.menu,
-                    inactiveShape = shapes.menu
-                ),
+                shapes = groupShapes,
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = LocalAppSurfaces.current.popup,
                 tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
-                contentPadding = PaddingValues(vertical = 0.dp)
+                shadowElevation = 0.dp
             ) {
                 CheckableDropdownMenuItem(
                     checked = state.excludeMiPushApps,
                     onCheckedChange = { expanded = false; actions.onToggleExcludeMiPush() },
                     text = { Text(stringResource(R.string.exclude_mipush_apps)) },
-                    shapes = itemShapes,
+                    shapes = MenuDefaults.itemShape(index = 0, count = 2),
                     modifier = Modifier.fillMaxWidth(),
                     trailingContent = { OverflowCheckbox(state.excludeMiPushApps) },
                     colors = itemColors
                 )
-                Spacer(modifier = Modifier.height(MENU_ITEM_GAP))
                 CheckableDropdownMenuItem(
                     checked = state.showSystemApps,
                     onCheckedChange = { expanded = false; actions.onToggleShowSystemApps() },
                     text = { Text(stringResource(R.string.show_system_apps)) },
-                    shapes = itemShapes,
+                    shapes = MenuDefaults.itemShape(index = 1, count = 2),
                     modifier = Modifier.fillMaxWidth(),
                     trailingContent = { OverflowCheckbox(state.showSystemApps) },
                     colors = itemColors

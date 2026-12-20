@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -52,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import io.github.iamqwert.hypergreeze.theme.ThemeEngine
@@ -397,7 +395,7 @@ fun SettingsMenuCard(
         return
     }
     var expanded by remember { mutableStateOf(false) }
-    val shapes = LocalAppShapes.current
+    val groupShapes = MenuDefaults.groupShape(index = 0, count = 1)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = connectedGroupShape(first, last, pressed = pressed)
@@ -496,7 +494,7 @@ fun SettingsMenuCard(
                 modifier = Modifier
                     .width(IntrinsicSize.Max)
                     .defaultMinSize(minWidth = menuMinWidth),
-                shape = shapes.menu,
+                shape = groupShapes.shape,
                 // The popup level, not the card's. A dropdown comes to rest on
                 // the card it was launched from, so sharing that card's fill
                 // left the overlap with no edge at all — and the shadow that
@@ -508,10 +506,6 @@ fun SettingsMenuCard(
                 containerColor = LocalAppSurfaces.current.popup,
                 offset = DpOffset(x = -MENU_EDGE_INSET, y = MENU_ANCHOR_GAP)
             ) {
-                val itemShapes = MenuDefaults.itemShapes(
-                    shape = shapes.menuItem,
-                    selectedShape = shapes.menuItem
-                )
                 val itemColors = MenuDefaults.selectableItemColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -519,20 +513,13 @@ fun SettingsMenuCard(
                     selectedTrailingContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShapes(
-                        shape = shapes.menu,
-                        inactiveShape = shapes.menu
-                    ),
+                    shapes = groupShapes,
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = LocalAppSurfaces.current.popup,
                     tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                    contentPadding = PaddingValues(vertical = 0.dp)
+                    shadowElevation = 0.dp
                 ) {
                     entries.forEachIndexed { index, label ->
-                        if (index > 0) {
-                            Spacer(modifier = Modifier.height(MENU_ITEM_GAP))
-                        }
                         SelectableDropdownMenuItem(
                             selected = index == currentIndex,
                             onClick = {
@@ -540,7 +527,10 @@ fun SettingsMenuCard(
                                 onPick(index)
                             },
                             text = { Text(label) },
-                            shapes = itemShapes,
+                            shapes = MenuDefaults.itemShape(
+                                index = index,
+                                count = entries.size
+                            ),
                             modifier = Modifier.fillMaxWidth(),
                             colors = itemColors
                         )
