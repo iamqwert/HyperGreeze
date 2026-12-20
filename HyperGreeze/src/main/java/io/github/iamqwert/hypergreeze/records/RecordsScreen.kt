@@ -136,10 +136,19 @@ fun RecordsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    // Archive starts empty and loads on IO from the effect below; null renders
-    // as 正在加载, not 从未.
+    // Tabs dispose this page while their scroll states come back through
+    // rememberSaveable. Starting the page on an empty archive would make the
+    // first frame measure a much shorter list, clamping those restored
+    // offsets to zero before the disk read lands — so keep the last archive
+    // for the first composition after a tab switch.
     var archive by remember {
-        mutableStateOf(RecordsStore.Archive(snapshot = null, fetchedAt = 0L, events = emptyList()))
+        mutableStateOf(
+            cachedArchive ?: RecordsStore.Archive(
+                snapshot = null,
+                fetchedAt = 0L,
+                events = emptyList()
+            )
+        )
     }
     var problem by remember { mutableStateOf<Int?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -262,7 +271,7 @@ fun RecordsScreen(
         }
         archive = withContext(Dispatchers.IO) {
             recordsReadMutex.withLock { RecordsStore.load(context) }
-        }
+        }.also { cachedArchive = it }
         problem = null
         if (noSource) {
             loading = false
@@ -276,6 +285,7 @@ fun RecordsScreen(
             }) {
                 is Outcome.Ok -> {
                     archive = outcome.archive
+                    cachedArchive = outcome.archive
                     problem = null
                 }
                 Outcome.Unparsable -> problem = R.string.records_error_parse
@@ -976,6 +986,9 @@ private const val SCROLL_LOG = "RecordsScroll"
  * last.
  */
 private val GLASS_RAMP = 48.dp
+
+/** Last archive shown in this process; see the initializer in [RecordsScreen]. */
+private var cachedArchive: RecordsStore.Archive? = null
 
 /** Serialises overlapping reads when a pull-to-refresh restarts the poll coroutine. */
 private val recordsReadMutex = Mutex()

@@ -91,20 +91,11 @@ class AppListSelectionTest {
     }
 
     @Test
-    fun initialSelectionMirrorsCheckedNonexemptRowsAndAddsPressedRow() {
-        val apps = listOf(
-            app("a", checked = true),
-            app("b"),
-            app("c", checked = true, exempt = true),
-            app("d", checked = true)
-        )
+    fun initialSelectionIsEmptyUnlessARowWasLongPressed() {
+        assertTrue(AppListSelection.initialSelection(firstPackage = null).isEmpty())
         assertEquals(
-            listOf("a", "d"),
-            AppListSelection.initialSelection(apps, firstPackage = null).toList()
-        )
-        assertEquals(
-            listOf("a", "d", "pressed"),
-            AppListSelection.initialSelection(apps, firstPackage = "pressed").toList()
+            listOf("pressed"),
+            AppListSelection.initialSelection(firstPackage = "pressed").toList()
         )
     }
 
@@ -134,30 +125,58 @@ class AppListSelectionTest {
     }
 
     @Test
-    fun batchEditAddsRemovesSkipsExemptAndKeepsOtherAllowlistEntries() {
+    fun batchApplyAddsOnlySelectedNonexemptRowsAndKeepsOthers() {
         val a = app("a", checked = false)
         val b = app("b", checked = true)
-        val c = app("c", checked = true, exempt = true)
-        val edit = AppListSelection.batchEdit(
+        val c = app("c", checked = false, exempt = true)
+        val result = AppListSelection.batchApply(
             apps = listOf(a, b, c),
-            selected = setOf("a", "unknown"),
-            allowlist = setOf("b", "c", "kept")
+            selected = setOf("a", "b", "c", "unknown"),
+            allowlist = setOf("b", "kept"),
+            add = true
         )
 
-        assertTrue(edit.changed)
-        assertEquals(mapOf("a" to true, "b" to false), edit.checkedUpdates)
-        assertEquals(setOf("a", "c", "kept"), edit.allowlist)
+        assertTrue(result.changed)
+        assertEquals(setOf("a"), result.changedPackages)
+        assertEquals(setOf("a", "b", "kept"), result.allowlist)
     }
 
     @Test
-    fun batchEditIsNoOpWhenSelectionMatchesCheckedRows() {
-        val edit = AppListSelection.batchEdit(
-            apps = listOf(app("a", checked = true), app("b")),
-            selected = setOf("a"),
-            allowlist = setOf("a")
+    fun batchApplyRemovesOnlySelectedRowsAndKeepsUnselectedMembers() {
+        val a = app("a", checked = true)
+        val b = app("b", checked = true)
+        val c = app("c", checked = false)
+        val result = AppListSelection.batchApply(
+            apps = listOf(a, b, c),
+            selected = setOf("a", "c"),
+            allowlist = setOf("a", "b"),
+            add = false
         )
-        assertFalse(edit.changed)
-        assertTrue(edit.checkedUpdates.isEmpty())
-        assertEquals(setOf("a"), edit.allowlist)
+
+        assertTrue(result.changed)
+        assertEquals(setOf("a"), result.changedPackages)
+        assertEquals(setOf("b"), result.allowlist)
+    }
+
+    @Test
+    fun batchApplyIsNoOpForEmptySelectionOrMatchingRows() {
+        val a = app("a", checked = true)
+        val empty = AppListSelection.batchApply(
+            apps = listOf(a),
+            selected = emptySet(),
+            allowlist = setOf("a"),
+            add = false
+        )
+        assertFalse(empty.changed)
+        assertEquals(setOf("a"), empty.allowlist)
+
+        val noOp = AppListSelection.batchApply(
+            apps = listOf(a),
+            selected = setOf("a"),
+            allowlist = setOf("a"),
+            add = true
+        )
+        assertFalse(noOp.changed)
+        assertTrue(noOp.changedPackages.isEmpty())
     }
 }

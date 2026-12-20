@@ -140,6 +140,84 @@ internal fun BatchSelectMenu(
 
 
 /**
+ * Batch actions on the staged selection: add selected rows to the allowlist or
+ * remove them. Two text rows, since these are actions rather than toggles.
+ */
+@Composable
+internal fun BatchActionMenu(
+    onAdd: () -> Unit,
+    onRemove: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    val anchor = rememberGlassPopupAnchor()
+    val pageBackdrop = LocalPageBackdrop.current
+    val addLabel = stringResource(R.string.batch_add_allowlist)
+    val removeLabel = stringResource(R.string.batch_remove_allowlist)
+    val entries = listOf(
+        DropdownEntry(
+            items = listOf(
+                DropdownItem(
+                    text = removeLabel,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        expanded = false
+                        onRemove()
+                    }
+                ),
+                DropdownItem(
+                    text = addLabel,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        expanded = false
+                        onAdd()
+                    }
+                )
+            )
+        )
+    )
+    BarIconButton(
+        onClick = {
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            expanded = !expanded
+        },
+        modifier = Modifier.glassPopupAnchor(
+            anchor = anchor,
+            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+            floating = true,
+        )
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Sort1),
+            contentDescription = stringResource(R.string.batch_actions_menu),
+            tint = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .size(28.dp)
+                .glassPopupAnchorContent(anchor)
+        )
+    }
+    TopLayer {
+        GlassIconDropdownMenu(
+            show = expanded,
+            onDismissRequest = { expanded = false },
+            anchor = anchor,
+            anchorContent = {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Sort1),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp)
+                )
+            },
+            entries = entries,
+            backdrop = pageBackdrop,
+            collapseOnSelection = true,
+        )
+    }
+}
+
+
+/**
  * Overflow menu: the 16dp panel, 12dp rows and aligned check boxes, laid out
  * in a toolkit window instead of clamped into place by hand.
  *

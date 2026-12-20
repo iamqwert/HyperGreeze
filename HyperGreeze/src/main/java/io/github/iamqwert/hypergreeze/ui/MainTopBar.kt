@@ -41,7 +41,6 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -72,9 +71,9 @@ data class MainActions(
     // gesture/arrow keeps its dual meaning (exit search first, else exit the
     // mode); this is the dedicated, unambiguous exit.
     val onExitMultiSelect: () -> Unit,
-    // One save in the reconcile model: checkbox = final membership, save applies
-    // the add/remove diff. Replaces the separate add/remove actions.
-    val onBatchSave: () -> Unit,
+    // Staging actions over the selected rows only; unselected rows unchanged.
+    val onBatchAdd: () -> Unit,
+    val onBatchRemove: () -> Unit,
     val onSelectAll: () -> Unit,
     val onToggleShowSystemApps: () -> Unit,
     val onToggleExcludeMiPush: () -> Unit
@@ -126,17 +125,10 @@ fun MainTopBar(
                     onSelectAll = actions.onSelectAll
                 )
                 Spacer(Modifier.width(8.dp))
-                BarIconButton(onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    actions.onBatchSave()
-                }) {
-                    Icon(
-                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
-                        contentDescription = stringResource(R.string.batch_save),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                BatchActionMenu(
+                    onAdd = actions.onBatchAdd,
+                    onRemove = actions.onBatchRemove
+                )
             } else {
                 TopBarIconButton(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.SelectAll),
@@ -175,12 +167,11 @@ fun MainTopBar(
         if (inMultiSelect) {
             // Batch mode keeps the resting bar's own shape — the same collapsing
             // large title. 「应用」 becomes 「已选择 N 项」 in the title slot, the
-            // leading ✕ leaves without saving, and the bar's right end carries the
-            // mode's controls where HyperOS's own batch pages keep them: the
-            // select-all flip, then 保存. Glyphs, not words — 全选 widening to
-            // 取消全选 would shove the count sideways on every flip. The
-            // select-all control is a single icon that states the action it
-            // offers: select_all at rest, select once everything is on.
+            // leading ✕ leaves without applying, and the bar's right end carries
+            // the mode's controls: the select-all flip, then the two explicit
+            // staging actions 加入白名单 / 移出白名单. The select-all control is a
+            // single icon that states the action it offers: select_all at rest,
+            // select once everything is on.
             //
             // The search card lives in the list now, so it stays put across the
             // mode's edges without a second copy here: batch is a tool over the
@@ -211,9 +202,14 @@ fun MainTopBar(
                             onClick = { actions.onSelectAll() }
                         )
                         TopBarIconButton(
-                            painter = painterResource(R.drawable.ic_done_all),
-                            description = stringResource(R.string.batch_save),
-                            onClick = { actions.onBatchSave() }
+                            painter = painterResource(R.drawable.ic_playlist_remove),
+                            description = stringResource(R.string.batch_remove_allowlist),
+                            onClick = { actions.onBatchRemove() }
+                        )
+                        TopBarIconButton(
+                            painter = painterResource(R.drawable.ic_playlist_add_check),
+                            description = stringResource(R.string.batch_add_allowlist),
+                            onClick = { actions.onBatchAdd() }
                         )
                     },
                     scrollBehavior = m3ScrollBehavior

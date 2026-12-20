@@ -110,6 +110,7 @@ fun MainScreen(
     selected: Set<String>,
     onRowClick: (AppListStore.AppEntry) -> Unit,
     onRowLongClick: (AppListStore.AppEntry) -> Unit,
+    onRowDragSelect: (String) -> Unit = {},
     loadIcon: (AppListStore.AppEntry) -> Unit,
     modifier: Modifier = Modifier,
     icons: Map<String, Drawable?> = emptyMap(),
@@ -220,6 +221,7 @@ fun MainScreen(
                         lazyListState = lazyListState,
                         onRowClick = onRowClick,
                         onRowLongClick = onRowLongClick,
+                        onRowDragSelect = onRowDragSelect,
                         loadIcon = loadIcon,
                         icons = icons,
                         topPadding = innerPadding.calculateTopPadding(),
@@ -318,6 +320,9 @@ fun MainScreen(
                                 rowSelected = selected.contains(app.packageName),
                                 onClick = { onRowClick(app) },
                                 onLongClick = { onRowLongClick(app) },
+                                onDragSelect = {},
+                                onBoundsChanged = { _, _ -> },
+                                onDisposed = {},
                                 onIconMissing = { loadIcon(app) },
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
@@ -387,6 +392,7 @@ fun MainScreen(
                     lazyListState = lazyListState,
                     onRowClick = onRowClick,
                     onRowLongClick = onRowLongClick,
+                    onRowDragSelect = onRowDragSelect,
                     loadIcon = loadIcon,
                     icons = icons,
                     topPadding = innerPadding.calculateTopPadding(),
@@ -547,7 +553,8 @@ private fun MainScreenPreview() {
                 onSearch = {},
                 onStartMultiSelect = {},
                 onExitMultiSelect = {},
-                onBatchSave = {},
+                onBatchAdd = {},
+                onBatchRemove = {},
                 onSelectAll = {},
                 onToggleShowSystemApps = {},
                 onToggleExcludeMiPush = {}

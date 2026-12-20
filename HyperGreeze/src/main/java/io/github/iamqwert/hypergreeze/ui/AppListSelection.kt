@@ -4,7 +4,7 @@ import java.util.Locale
 
 /**
  * The apps page's list policy: ordering, filtering, selection and the batch
- * reconcile. Pure functions over [AppListStore.AppEntry] so the rules can be
+ * actions. Pure functions over [AppListStore.AppEntry] so the rules can be
  * checked on the JVM instead of only through the Activity.
  */
 internal object AppListSelection {
@@ -77,17 +77,9 @@ internal object AppListSelection {
         return v
     }
 
-    /** Staging set when entering multi-select: checked rows plus a long-pressed row. */
-    fun initialSelection(
-        apps: List<AppListStore.AppEntry>,
-        firstPackage: String?
-    ): LinkedHashSet<String> {
+    /** Staging set when entering multi-select: the long-pressed row only, else empty. */
+    fun initialSelection(firstPackage: String?): LinkedHashSet<String> {
         val selected = LinkedHashSet<String>()
-        for (app in apps) {
-            if (!app.exempt && app.checked) {
-                selected.add(app.packageName)
-            }
-        }
         if (firstPackage != null) {
             selected.add(firstPackage)
         }
@@ -123,36 +115,40 @@ internal object AppListSelection {
     }
 
     /**
-     * Result of applying the staging set to the allowlist: the new allowlist and
-     * the rows whose checkbox flips. Exempt rows are neither members nor stageable.
+     * Batch action over the staged selection: add the selected rows to the
+     * allowlist or remove them. Rows outside the selection are untouched, and
+     * exempt rows are neither members nor stageable.
      */
-    class BatchEdit(
+    class BatchResult(
         val allowlist: Set<String>,
-        val checkedUpdates: Map<String, Boolean>
+        val changedPackages: Set<String>
     ) {
-        val changed: Boolean get() = checkedUpdates.isNotEmpty()
+        val changed: Boolean get() = changedPackages.isNotEmpty()
     }
 
-    fun batchEdit(
+    fun batchApply(
         apps: List<AppListStore.AppEntry>,
         selected: Set<String>,
-        allowlist: Set<String>
-    ): BatchEdit {
+        allowlist: Set<String>,
+        add: Boolean
+    ): BatchResult {
         val newAllow = HashSet(allowlist)
-        val updates = LinkedHashMap<String, Boolean>()
+        val changed = LinkedHashSet<String>()
+        if (selected.isEmpty()) {
+            return BatchResult(newAllow, changed)
+        }
         for (app in apps) {
-            if (app.exempt) {
+            if (app.exempt || app.packageName !in selected) {
                 continue
             }
-            val shouldBe = selected.contains(app.packageName)
-            if (shouldBe && !app.checked) {
+            if (add && !app.checked) {
                 newAllow.add(app.packageName)
-                updates[app.packageName] = true
-            } else if (!shouldBe && app.checked) {
+                changed.add(app.packageName)
+            } else if (!add && app.checked) {
                 newAllow.remove(app.packageName)
-                updates[app.packageName] = false
+                changed.add(app.packageName)
             }
         }
-        return BatchEdit(newAllow, updates)
+        return BatchResult(newAllow, changed)
     }
 }

@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
     /** Row icons: the only piece of the old adapter that survived. */
     private var store: AppListStore? = null
 
-    /** Multi-select staging set. Applied to the allowlist only on a batch action. */
+    /** Multi-select staging set. Applied to the allowlist only by a batch action. */
     private val selectedPkgs = LinkedHashSet<String>()
 
     /** Compose reads these; every UI change goes through [pushUiState]. */
@@ -635,9 +635,9 @@ class MainActivity : ComponentActivity() {
                 onSearch = { enterSearch() },
                 onStartMultiSelect = { enterMultiSelect(null) },
                 onExitMultiSelect = { exitMultiSelect() },
-                // Reconcile model: checkboxes show final membership, one
-                // save applies the add/remove diff.
-                onBatchSave = { saveBatchAllowlist() },
+                // Staging actions: apply only the selected rows, leave the rest alone.
+                onBatchAdd = { applyBatchAllowlist(add = true) },
+                onBatchRemove = { applyBatchAllowlist(add = false) },
                 onSelectAll = { toggleSelectAllVisible() },
                 onToggleShowSystemApps = { toggleOverflowShowSystemApps() },
                 onToggleExcludeMiPush = { toggleOverflowExcludeMiPush() }
@@ -653,6 +653,7 @@ class MainActivity : ComponentActivity() {
             selected = selectedUi,
             onRowClick = { handleRowTap(it) },
             onRowLongClick = { handleRowLongPress(it) },
+            onRowDragSelect = { selectPackage(it) },
             loadIcon = { store?.loadIcon(it) },
             icons = iconsByPkg,
             refreshing = refreshing,
@@ -744,9 +745,13 @@ class MainActivity : ComponentActivity() {
         selectedUi = HashSet(selectedPkgs)
         topBarState = MainTopBarState(
             title = if (multiSelectMode) {
-                resources.getQuantityString(
-                    R.plurals.selected_count, selectedPkgs.size, selectedPkgs.size
-                )
+                if (selectedPkgs.isEmpty()) {
+                    getString(R.string.batch_ops)
+                } else {
+                    resources.getQuantityString(
+                        R.plurals.selected_count, selectedPkgs.size, selectedPkgs.size
+                    )
+                }
             } else {
                 getString(R.string.settings_title)
             },
@@ -830,7 +835,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (multiSelectMode) {
-            toggleSelected(app.packageName)
+            selectPackage(app.packageName)
         } else {
             enterMultiSelect(app.packageName)
         }
@@ -841,6 +846,13 @@ class MainActivity : ComponentActivity() {
             selectedPkgs.remove(packageName)
         }
         pushUiState()
+    }
+
+    /** Long-press drag selection only adds rows passed over; toggling is tap's job. */
+    private fun selectPackage(packageName: String) {
+        if (selectedPkgs.add(packageName)) {
+            pushUiState()
+        }
     }
 
     private fun toggleOverflowShowSystemApps() {
@@ -1062,11 +1074,10 @@ class MainActivity : ComponentActivity() {
         multiSelectMode = true
         updateBackCallback()
         selectedPkgs.clear()
-        // Reconcile model: the staging set starts as a mirror of the current
-        // allowlist, so existing members are visible (checkboxes on) and the
-        // user edits membership directly — check to add, uncheck to remove —
-        // then taps save.
-        selectedPkgs.addAll(AppListSelection.initialSelection(allApps, firstPackage))
+        // Selection is staging only: empty from the top bar, the pressed row
+        // alone from a long-press. Existing allowlist state stays a separate
+        // readout (checked flag), never folded into the selection.
+        selectedPkgs.addAll(AppListSelection.initialSelection(firstPackage))
         pushUiState()
     }
 
@@ -1093,23 +1104,27 @@ class MainActivity : ComponentActivity() {
         pushUiState()
     }
 
-    /** Save batch edit: staging set is the desired membership; allowlist changes only here. */
-    private fun saveBatchAllowlist() {
+    /** Apply a batch action to the staged selection; unselected rows are untouched. */
+    private fun applyBatchAllowlist(add: Boolean) {
         if (!multiSelectMode) {
             return
         }
-        val edit = AppListSelection.batchEdit(allApps, selectedPkgs, allowlist)
-        if (edit.changed) {
-            for (app in allApps) {
-                edit.checkedUpdates[app.packageName]?.let { app.checked = it }
-            }
-            allowlist = edit.allowlist
-            updateAllowlist()
+        if (selectedPkgs.isEmpty()) {
+            showMessage(getString(R.string.batch_nothing_selected))
+            return
         }
-        refreshVisibleRows()
-        if (edit.changed) {
+        val result = AppListSelection.batchApply(allApps, selectedPkgs, allowlist, add)
+        if (result.changed) {
+            for (app in allApps) {
+                if (app.packageName in result.changedPackages) {
+                    app.checked = add
+                }
+            }
+            allowlist = result.allowlist
+            updateAllowlist()
             showMessage(getString(R.string.batch_added))
         }
+        refreshVisibleRows()
         exitMultiSelect()
     }
 

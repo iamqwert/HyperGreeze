@@ -12,8 +12,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,9 +45,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,11 +57,17 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -62,6 +75,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick as semanticsOnClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
@@ -75,6 +89,7 @@ import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
+import kotlinx.coroutines.withTimeout
 import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -111,6 +126,7 @@ fun AppListPane(
     lazyListState: LazyListState,
     onRowClick: (AppListStore.AppEntry) -> Unit,
     onRowLongClick: (AppListStore.AppEntry) -> Unit,
+    onRowDragSelect: (String) -> Unit,
     loadIcon: (AppListStore.AppEntry) -> Unit,
     modifier: Modifier = Modifier,
     icons: Map<String, Drawable?> = emptyMap(),
@@ -122,6 +138,16 @@ fun AppListPane(
     val isMiuix = LocalUiStyle.current.isMiuixBased
     val m3ItemFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val m3ItemPlacementSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val rowBounds = remember { HashMap<String, Pair<Float, Float>>() }
+    val currentOnDragSelect by rememberUpdatedState(onRowDragSelect)
+    // Resolve the row under a pointer reported in root coordinates, so a
+    // long-press drag that leaves the starting row can keep selecting rows.
+    val selectRowAtRootY: (Float) -> Unit = { rootY ->
+        val pkg = rowBounds.entries.firstOrNull { (_, bounds) ->
+            rootY >= bounds.first && rootY < bounds.second
+        }?.key
+        if (pkg != null) currentOnDragSelect(pkg)
+    }
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
@@ -158,6 +184,11 @@ fun AppListPane(
                     rowSelected = selected.contains(app.packageName),
                     onClick = { onRowClick(app) },
                     onLongClick = { onRowLongClick(app) },
+                    onDragSelect = selectRowAtRootY,
+                    onBoundsChanged = { top, bottom ->
+                        rowBounds[app.packageName] = top to bottom
+                    },
+                    onDisposed = { rowBounds.remove(app.packageName) },
                     onIconMissing = { loadIcon(app) },
                     modifier = if (isMiuix) {
                         Modifier
@@ -212,6 +243,9 @@ internal fun LazyItemScope.AppRow(
     rowSelected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onDragSelect: (Float) -> Unit,
+    onBoundsChanged: (Float, Float) -> Unit,
+    onDisposed: () -> Unit,
     onIconMissing: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -257,6 +291,7 @@ internal fun LazyItemScope.AppRow(
         if (checked) R.string.a11y_allowlist_on else R.string.a11y_allowlist_off
     )
     val mipushTag = stringResource(R.string.mipush_badge)
+    val allowlistedTag = stringResource(R.string.batch_allowlisted)
     val selectionState = stringResource(
         if (rowSelected) R.string.row_selected else R.string.row_unselected
     )
@@ -284,6 +319,9 @@ internal fun LazyItemScope.AppRow(
         // coalesced refresh in AppListStore recompose when the icon lands.
         LaunchedEffect(packageName) { onIconMissing() }
     }
+    DisposableEffect(packageName) {
+        onDispose { onDisposed() }
+    }
 
     // Sizing wrapper around the card. `modifier` sits here (on the LazyItemScope's
     // direct child) so Modifier.animateItem() animates placement and fade cleanly.
@@ -303,6 +341,14 @@ internal fun LazyItemScope.AppRow(
             label = "AppRowContainerColor"
         ).value
     }
+    val rowCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
+    val currentOnDragSelect by rememberUpdatedState(onDragSelect)
+    // Under Miuix the row press is the library's own feedback, not an M3
+    // ripple: LocalIndication carries Miuix's indication from the theme, so
+    // reading it here keeps one press language per look.
+    val rowIndication = if (isMiuix) LocalIndication.current else ripple()
     Box(modifier = modifier.fillMaxWidth()) {
     Surface(
         modifier = Modifier
@@ -320,38 +366,76 @@ internal fun LazyItemScope.AppRow(
                     disabled()
                 }
             }
-            // See [MenuItemRow]: the ripple `combinedClickable` installs is
-            // painted inside this node's rectangular bounds, so without the
-            // clip in front it spills over the card's rounded corners.
+            // See [MenuItemRow]: the ripple is painted inside this node's
+            // rectangular bounds, so without the clip in front it spills over
+            // the card's rounded corners.
             .clip(shape)
-            // An exempt row installs no clickable at all rather than a clickable
+            // An exempt row installs no gesture handler at all rather than one
             // that ignores taps: no ripple, no haptic, and nothing for a
             // long-press to start a selection with.
             .then(
                 if (exempt) {
                     Modifier
                 } else {
-                    Modifier.combinedClickable(
-                        interactionSource = interactionSource,
-                        // Under Miuix the row press is the library's own feedback,
-                        // not an M3 ripple: LocalIndication carries Miuix's
-                        // indication from the theme, so reading it here keeps one
-                        // press language per look instead of a Material ripple on
-                        // a Miuix screen.
-                        indication = if (LocalUiStyle.current.isMiuixBased) {
-                            LocalIndication.current
-                        } else {
-                            ripple()
-                        },
-                        onLongClick = onLongClick,
-                        onClick = {
-                            // CONTEXT_CLICK — the same list-item tap tick the
-                            // shared GroupRow fires; one list language for
-                            // both looks.
-                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            onClick()
+                    Modifier
+                        .onGloballyPositioned { coords ->
+                            rowCoords[0] = coords
+                            val top = coords.localToRoot(Offset.Zero).y
+                            val bottom = coords.localToRoot(
+                                Offset(0f, coords.size.height.toFloat())
+                            ).y
+                            onBoundsChanged(top, bottom)
                         }
-                    )
+                        .indication(interactionSource, rowIndication)
+                        .semantics {
+                            semanticsOnClick {
+                                currentOnClick()
+                                true
+                            }
+                        }
+                        .pointerInput(packageName) {
+                            awaitEachGesture {
+                                // An unconsumed down: taps on the trailing
+                                // switch/checkbox belong to that control alone.
+                                val down = awaitFirstDown()
+                                down.consume()
+                                val press = PressInteraction.Press(down.position)
+                                interactionSource.tryEmit(press)
+                                var upOrCancel: PointerInputChange? = null
+                                var longPress = false
+                                try {
+                                    withTimeout(viewConfiguration.longPressTimeoutMillis) {
+                                        upOrCancel = waitForUpOrCancellation()
+                                    }
+                                } catch (_: PointerEventTimeoutCancellationException) {
+                                    longPress = true
+                                }
+                                if (longPress) {
+                                    interactionSource.tryEmit(PressInteraction.Release(press))
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    currentOnLongClick()
+                                    // Keep tracking the same pointer after the
+                                    // long press so dragging across rows keeps
+                                    // selecting instead of scrolling the list.
+                                    drag(down.id) { change ->
+                                        change.consume()
+                                        rowCoords[0]
+                                            ?.localToRoot(change.position)
+                                            ?.let { currentOnDragSelect(it.y) }
+                                    }
+                                } else if (upOrCancel != null) {
+                                    upOrCancel!!.consume()
+                                    interactionSource.tryEmit(PressInteraction.Release(press))
+                                    // CONTEXT_CLICK — the same list-item tap tick the
+                                    // shared GroupRow fires; one list language for
+                                    // both looks.
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    currentOnClick()
+                                } else {
+                                    interactionSource.tryEmit(PressInteraction.Cancel(press))
+                                }
+                            }
+                        }
                 }
             ),
         shape = shape,
@@ -393,6 +477,12 @@ internal fun LazyItemScope.AppRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
+                    // Batch mode: selection lives in the checkbox, so current
+                    // allowlist membership gets its own readout instead of
+                    // being folded into the staging state.
+                    if (multiSelect && !exempt && checked) {
+                        AllowlistBadge(text = allowlistedTag)
+                    }
                     if (supportMiPush) {
                         MiPushBadge(text = mipushTag)
                     }
@@ -531,7 +621,32 @@ internal fun LazyItemScope.AppRow(
  */
 @Composable
 private fun MiPushBadge(text: String, modifier: Modifier = Modifier) {
-    val fill = MaterialTheme.colorScheme.primaryContainer
+    RowBadge(
+        text = text,
+        container = MaterialTheme.colorScheme.primaryContainer,
+        content = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = modifier
+    )
+}
+
+/** Current allowlist membership readout for batch mode rows. */
+@Composable
+private fun AllowlistBadge(text: String, modifier: Modifier = Modifier) {
+    RowBadge(
+        text = text,
+        container = MaterialTheme.colorScheme.secondaryContainer,
+        content = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun RowBadge(
+    text: String,
+    container: Color,
+    content: Color,
+    modifier: Modifier = Modifier
+) {
     val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
     AppText(
         text = text,
@@ -543,12 +658,12 @@ private fun MiPushBadge(text: String, modifier: Modifier = Modifier) {
         } else {
             MaterialTheme.typography.labelSmall
         },
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = content,
         maxLines = 1,
         modifier = modifier
             .padding(start = 6.dp)
             .drawBehind {
-                drawRoundRect(color = fill, size = this.size, cornerRadius = CornerRadius(radius))
+                drawRoundRect(color = container, size = this.size, cornerRadius = CornerRadius(radius))
             }
             .padding(start = 6.dp, top = 2.dp, end = 6.dp, bottom = 2.dp)
     )

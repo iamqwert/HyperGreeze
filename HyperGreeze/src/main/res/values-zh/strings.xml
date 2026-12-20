@@ -30,7 +30,11 @@
         <item quantity="other">已选择 %1$d 项</item>
     </plurals>
     <string name="batch_added">白名单已更新</string>
-    <string name="batch_save">保存</string>
+    <string name="batch_add_allowlist">加入白名单</string>
+    <string name="batch_remove_allowlist">移出白名单</string>
+    <string name="batch_nothing_selected">未选择应用</string>
+    <string name="batch_allowlisted">已加入</string>
+    <string name="batch_actions_menu">批量操作选项</string>
     <string name="batch_exit">退出选择</string>
     <string name="multi_select_tip">长按应用卡片可批量操作</string>
     <string name="multi_select_tip_miuix">点击顶栏「批量操作」可一次处理多个应用</string>

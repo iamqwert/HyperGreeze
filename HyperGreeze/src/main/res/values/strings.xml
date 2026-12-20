@@ -30,7 +30,11 @@
         <item quantity="other">%1$d selected</item>
     </plurals>
     <string name="batch_added">Allowlist updated</string>
-    <string name="batch_save">Save</string>
+    <string name="batch_add_allowlist">Add to Allowlist</string>
+    <string name="batch_remove_allowlist">Remove from Allowlist</string>
+    <string name="batch_nothing_selected">No apps selected</string>
+    <string name="batch_allowlisted">Allowlisted</string>
+    <string name="batch_actions_menu">Batch actions</string>
     <string name="batch_exit">Exit Selection</string>
     <string name="multi_select_tip">Long-press an app card to manage several apps at once</string>
     <string name="multi_select_tip_miuix">Tap \"Batch Actions\" in the top bar to manage several apps at once</string>
