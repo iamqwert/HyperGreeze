@@ -1,5 +1,6 @@
 package io.github.iamqwert.hypergreeze.ui
 
+import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,12 +43,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.Prefs
 import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.mcu.Scheme
 import io.github.iamqwert.hypergreeze.theme.AppearanceState
+import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import io.github.iamqwert.hypergreeze.theme.MIUIX_ACCENT_OPTIONS
@@ -664,6 +667,25 @@ private fun GlobalScaleCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Preview(name = "ThemeSettings — light", showBackground = true)
+@Preview(
+    name = "ThemeSettings — dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun ThemeSettingsScreenPreview() {
+    HyperGreezeTheme {
+        Surface {
+            ThemeSettingsScreen(
+                onBack = {},
+                onAppearanceChange = {},
+                onPredictiveBackChange = {}
+            )
         }
     }
 }

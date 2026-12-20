@@ -10,6 +10,7 @@
 
 package io.github.iamqwert.hypergreeze.records
 
+import android.content.res.Configuration
 import android.os.SystemClock
 import android.util.Log
 import android.view.HapticFeedbackConstants
@@ -47,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -81,10 +83,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.FcmAppScan
 import io.github.iamqwert.hypergreeze.R
+import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import io.github.iamqwert.hypergreeze.ui.AppDialog
 import io.github.iamqwert.hypergreeze.ui.GroupRow
@@ -1030,4 +1034,23 @@ private suspend fun read(context: android.content.Context): Outcome {
         RecordsQuery.Result.Unavailable -> Unit
     }
     return Outcome.NoModule
+}
+
+@Preview(name = "Records — light", showBackground = true)
+@Preview(
+    name = "Records — dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun RecordsScreenPreview() {
+    HyperGreezeTheme {
+        Surface {
+            RecordsScreen(
+                active = false,
+                moduleActive = false,
+                onOpenStatus = {}
+            )
+        }
+    }
 }

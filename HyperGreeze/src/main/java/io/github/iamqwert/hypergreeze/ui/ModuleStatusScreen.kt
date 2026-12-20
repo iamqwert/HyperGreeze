@@ -1,5 +1,6 @@
 package io.github.iamqwert.hypergreeze.ui
 
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -48,10 +49,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.UpdateChecker
+import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
 import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalIsExpressive
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
@@ -636,3 +639,29 @@ private fun InfoRow(
 // `deviceName()` / `osVersion()` / `androidVersion()` / `systemProperty()` now
 // live in DeviceInfo.kt: the diagnostics export states the same three rows, and
 // two copies would drift the moment a prop fallback changes.
+
+@Preview(name = "ModuleStatus — light", showBackground = true)
+@Preview(
+    name = "ModuleStatus — dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun ModuleStatusScreenPreview() {
+    HyperGreezeTheme {
+        Surface {
+            ModuleStatusScreen(
+                active = true,
+                apiVersion = 102,
+                managerVersion = "LSPosed 1.10.2",
+                versionName = "5.0.0",
+                versionCode = 70,
+                onDiagnostics = {},
+                onAbout = {},
+                onCheckUpdate = {},
+                onUpdateOpen = {},
+                onRecheck = {}
+            )
+        }
+    }
+}
