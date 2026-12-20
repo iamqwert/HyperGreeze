@@ -49,6 +49,8 @@ import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import io.github.iamqwert.hypergreeze.theme.ThemeEngine
+import io.github.iamqwert.hypergreeze.theme.emphasizedBodyLarge
+import io.github.iamqwert.hypergreeze.theme.emphasizedLabelLarge
 import kotlin.math.min
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -275,7 +277,7 @@ fun SettingsSwitchCard(
                 Text(
                     text = title,
                     color = titleColor,
-                    style = MaterialTheme.typography.bodyLarge
+                    style = emphasizedBodyLarge()
                 )
                 if (stateText != null) {
                     Text(
@@ -414,7 +416,7 @@ fun SettingsMenuCard(
                     Text(
                         text = title,
                         color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodyLarge
+                        style = emphasizedBodyLarge()
                     )
                     if (description.isNotEmpty()) {
                         Text(
@@ -446,7 +448,7 @@ fun SettingsMenuCard(
                         Text(
                             text = current,
                             color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = emphasizedLabelLarge()
                         )
                     }
                 } else {
@@ -454,7 +456,7 @@ fun SettingsMenuCard(
                         modifier = Modifier.padding(start = 12.dp),
                         text = current,
                         color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = emphasizedLabelLarge()
                     )
                 }
             }
@@ -543,7 +545,7 @@ fun NavCard(
                 Text(
                     text = title,
                     color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodyLarge
+                    style = emphasizedBodyLarge()
                 )
                 if (subtitle.isNotEmpty()) {
                     Text(

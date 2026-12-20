@@ -59,6 +59,9 @@ import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalIsExpressive
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import io.github.iamqwert.hypergreeze.theme.UiStyle
+import io.github.iamqwert.hypergreeze.theme.emphasizedBodyLarge
+import io.github.iamqwert.hypergreeze.theme.emphasizedLabelLarge
+import io.github.iamqwert.hypergreeze.theme.emphasizedTitleLarge
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -440,11 +443,7 @@ private fun StatusHero(
                         if (active) R.string.status_activated else R.string.status_not_activated
                     ),
                     color = ink,
-                    style = if (expressive) {
-                        MaterialTheme.typography.titleLargeEmphasized
-                    } else {
-                        MaterialTheme.typography.titleLarge
-                    }
+                    style = emphasizedTitleLarge()
                 )
                 Text(
                     text = stringResource(
@@ -475,7 +474,7 @@ private fun StatusHero(
                     Text(
                         text = "API $apiVersion",
                         color = ink,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = emphasizedLabelLarge(),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -620,7 +619,7 @@ private fun InfoRow(
                     Text(
                         text = stringResource(titleRes),
                         color = MaterialTheme.colorScheme.onSurface,
-                        style = pageBodyStyle()
+                        style = emphasizedBodyLarge()
                     )
                     Text(
                         // Two-line item with no gap: pageSecondaryStyle is the

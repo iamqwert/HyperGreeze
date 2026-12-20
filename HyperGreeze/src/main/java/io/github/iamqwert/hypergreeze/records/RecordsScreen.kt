@@ -90,6 +90,8 @@ import io.github.iamqwert.hypergreeze.FcmAppScan
 import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
+import io.github.iamqwert.hypergreeze.theme.emphasizedBodyLarge
+import io.github.iamqwert.hypergreeze.theme.emphasizedBodyMedium
 import io.github.iamqwert.hypergreeze.ui.AppDialog
 import io.github.iamqwert.hypergreeze.ui.GroupRow
 import io.github.iamqwert.hypergreeze.ui.MiuixMetrics
@@ -882,7 +884,7 @@ private fun RecordsRow(label: String, value: String, first: Boolean, last: Boole
                 Text(
                     text = label,
                     color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodyLarge
+                    style = emphasizedBodyLarge()
                 )
                 // Same pairing as [PlainInfoRow]: the list token's supporting
                 // size, and no extra gap — the two line heights alone make the
@@ -951,7 +953,7 @@ private fun RecordsStatusLine(
         style = if (miuix) {
             TextStyle(fontSize = MiuixTheme.textStyles.footnote1.fontSize)
         } else {
-            MaterialTheme.typography.bodyMedium
+            emphasizedBodyMedium()
         }
     )
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
+import io.github.iamqwert.hypergreeze.theme.emphasizedLabelLarge
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -148,7 +149,7 @@ fun MaterialSliderCard(
                     text = settled.toString(),
                     modifier = Modifier.padding(start = 12.dp),
                     color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = emphasizedLabelLarge(),
                 )
             }
             MaterialSlider(

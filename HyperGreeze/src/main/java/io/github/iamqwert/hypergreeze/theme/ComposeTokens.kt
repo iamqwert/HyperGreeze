@@ -29,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -286,6 +287,32 @@ val LocalAppShapes = staticCompositionLocalOf { AppShapes.Baseline }
 
 /** Whether the active colour spec is Expressive (2025+) rather than Material You (2021). */
 val LocalIsExpressive = staticCompositionLocalOf { false }
+
+/** Expressive emphasis: picks the emphasized slot on 2025+, the standard slot on 2021. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun expressiveStyle(base: TextStyle, emphasized: TextStyle): TextStyle =
+    if (LocalIsExpressive.current) emphasized else base
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun emphasizedTitleLarge(): TextStyle =
+    expressiveStyle(HyperGreezeTypography.titleLarge, HyperGreezeTypography.titleLargeEmphasized)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun emphasizedBodyLarge(): TextStyle =
+    expressiveStyle(HyperGreezeTypography.bodyLarge, HyperGreezeTypography.bodyLargeEmphasized)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun emphasizedBodyMedium(): TextStyle =
+    expressiveStyle(HyperGreezeTypography.bodyMedium, HyperGreezeTypography.bodyMediumEmphasized)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun emphasizedLabelLarge(): TextStyle =
+    expressiveStyle(HyperGreezeTypography.labelLarge, HyperGreezeTypography.labelLargeEmphasized)
 
 /** App container colours: raised card fill and popup fill (page's level, no border). */
 @Immutable
