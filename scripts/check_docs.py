@@ -62,7 +62,7 @@ def tracked_files() -> set[str]:
 
 
 def markdown_files(index: set[str]) -> list[str]:
-    return sorted(p for p in index if p.lower().endswith(".md"))
+    return sorted(p for p in index if p.lower().endswith(".md") and (ROOT / p).exists())
 
 
 def link_target(raw: str) -> str | None:
