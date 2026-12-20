@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +45,7 @@ import io.github.iamqwert.hypergreeze.ui.AboutActions
 import io.github.iamqwert.hypergreeze.ui.AboutScreen
 import io.github.iamqwert.hypergreeze.ui.AboutTabScreen
 import io.github.iamqwert.hypergreeze.ui.AppListSelection
+import io.github.iamqwert.hypergreeze.ui.AppListStateHolder
 import io.github.iamqwert.hypergreeze.ui.AppListStore
 import io.github.iamqwert.hypergreeze.ui.DefaultTopAppBarTitleAlpha
 import io.github.iamqwert.hypergreeze.ui.ThemeSettingsScreen
@@ -62,9 +62,7 @@ import io.github.iamqwert.hypergreeze.ui.LocalUseGlassNavigationRail
 import io.github.iamqwert.hypergreeze.ui.MiuixHomeShell
 import io.github.iamqwert.hypergreeze.ui.MainActions
 import io.github.iamqwert.hypergreeze.ui.MainScreen
-import io.github.iamqwert.hypergreeze.ui.MainTopBarState
 import io.github.iamqwert.hypergreeze.ui.ModuleStatusScreen
-import io.github.iamqwert.hypergreeze.ui.OverflowState
 import io.github.iamqwert.hypergreeze.ui.PageBackdropBox
 import io.github.iamqwert.hypergreeze.ui.TopLayerHost
 import io.github.iamqwert.hypergreeze.ui.TopLayerState
@@ -120,8 +118,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 class MainActivity : ComponentActivity() {
 
     private val allApps = ArrayList<AppListStore.AppEntry>()
-    /** Snapshot list the rows compose from; mutate here to recompose. */
-    private val filteredApps = mutableStateListOf<AppListStore.AppEntry>()
+
+    /** Apps-page UI state; the Activity keeps the data, allowlist and lifecycle half. */
+    private val appListState = AppListStateHolder(
+        settingsTitle = { getString(R.string.settings_title) },
+        batchOpsTitle = { getString(R.string.batch_ops) },
+        selectedCountTitle = { count ->
+            resources.getQuantityString(R.plurals.selected_count, count, count)
+        }
+    )
 
     /** Per-package row icons loaded off-thread; each landing recomposes only its row. */
     private val iconsByPkg = androidx.compose.runtime.mutableStateMapOf<String, android.graphics.drawable.Drawable?>()
@@ -138,14 +143,6 @@ class MainActivity : ComponentActivity() {
     /** Row icons: the only piece of the old adapter that survived. */
     private var store: AppListStore? = null
 
-    /** Multi-select staging set. Applied to the allowlist only by a batch action. */
-    private val selectedPkgs = LinkedHashSet<String>()
-
-    /** Compose reads these; every UI change goes through [pushUiState]. */
-    private var topBarState by mutableStateOf(MainTopBarState(title = ""))
-    private var multiSelectUi by mutableStateOf(false)
-    private var selectedUi by mutableStateOf<Set<String>>(emptySet())
-
     /** M3 feedback line; owned here since every message originates here. */
     private val snackbarHostState = SnackbarHostState()
 
@@ -155,40 +152,22 @@ class MainActivity : ComponentActivity() {
     /** Coroutine scope for queued messages, cancelled with the Activity. */
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** Pull-to-refresh is showing its indicator; the scan owns when it stops. */
-    private var refreshing by mutableStateOf(false)
-
-    /** Live search text; Compose state so it survives the field leaving composition. */
-    private var currentQuery by mutableStateOf("")
     /** The Compose host; TalkBack announcements need a real View. */
     private var appListHost: View? = null
     private var backInvokedCallback: OnBackInvokedCallback? = null
-    private var searching = false
-    private var multiSelectMode = false
-
-    /** Once multi-select is shown or used, the tip never nags again. */
-    private var multiSelectKnown = false
-
-    /** Start of the current burst of adds, and how many it holds (see RAPID_CHECK_*). */
-    private var rapidCheckStartMs: Long = 0
-    private var rapidCheckCount = 0
 
     /** True only after the first full package scan — blocks empty-list toasts while loading. */
     private var packagesReady = false
-    private var showSystemApps = false
 
     /** Empty-list message is delayed and cancelled if a rescan fills the list. */
     private val emptyListMessageRunnable = Runnable {
         emptyListMessagePosted = false
-        if (!packagesReady || currentQuery.isNotEmpty()) return@Runnable
-        if (filteredApps.isNotEmpty() || allApps.isEmpty()) return@Runnable
-        if (!excludeMiPushApps) return@Runnable
+        if (!packagesReady || appListState.currentQuery.isNotEmpty()) return@Runnable
+        if (appListState.filteredApps.isNotEmpty() || allApps.isEmpty()) return@Runnable
+        if (!appListState.excludeMiPushApps) return@Runnable
         showMessage(getString(R.string.no_apps_found))
     }
     private var emptyListMessagePosted = false
-
-    /** Overflow: when true, apps that carry MiPush are left out of the list. */
-    private var excludeMiPushApps = false
 
     private val xposedService: XposedService?
         get() = boundService
@@ -331,15 +310,19 @@ class MainActivity : ComponentActivity() {
         // would push the user toward work the module does not need to do. The
         // MiPush badge is still shown on a row the user deliberately surfaces by
         // unchecking the filter, so the tag stays discoverable.
-        excludeMiPushApps = getSharedPreferences(Prefs.LOCAL_PREFS, MODE_PRIVATE)
-            .getBoolean(Prefs.KEY_EXCLUDE_MIPUSH, true)
+        appListState.setExcludeMiPushApps(
+            getSharedPreferences(Prefs.LOCAL_PREFS, MODE_PRIVATE)
+                .getBoolean(Prefs.KEY_EXCLUDE_MIPUSH, true)
+        )
         // Off by default. Must come from SharedPreferences, not only from
         // onSaveInstanceState: that bundle survives a config change or a
         // system-initiated process death, but **not** a swipe-away from
         // Recents, so the checkbox used to reset on every relaunch — and took
         // the GMS row with it, which is the one row the screen exists for.
-        showSystemApps = getSharedPreferences(Prefs.LOCAL_PREFS, MODE_PRIVATE)
-            .getBoolean(Prefs.KEY_SHOW_SYSTEM, false)
+        appListState.setShowSystemApps(
+            getSharedPreferences(Prefs.LOCAL_PREFS, MODE_PRIVATE)
+                .getBoolean(Prefs.KEY_SHOW_SYSTEM, false)
+        )
         // The page stack's own gesture, read before the first composition: the
         // entries are stamped with it as they are built (see [AppPages]).
         predictiveBack = Prefs.readPredictiveBack(this)
@@ -355,7 +338,7 @@ class MainActivity : ComponentActivity() {
         installContent()
         // The bar used to get its title from the layout; nothing paints it until
         // the first state push, so do that before anything can be drawn empty.
-        pushUiState()
+        appListState.pushUiState()
 
         // Idle at startup, so this is a no-op; kept for symmetry with the state
         // changes below (enterSearch / enterMultiSelect ...).
@@ -565,8 +548,8 @@ class MainActivity : ComponentActivity() {
             isBackEnabled = !predictiveBack,
             onBackCompleted = {
                 when {
-                    multiSelectMode -> exitMultiSelect()
-                    searching -> exitSearch()
+                    appListState.multiSelectMode -> exitMultiSelect()
+                    appListState.searching -> exitSearch()
                     backStack.size > 1 -> pages.pop()
                     else -> finish()
                 }
@@ -629,16 +612,18 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun AppListTab() {
         MainScreen(
-            topBarState = topBarState,
+            topBarState = appListState.topBarState,
             actions = MainActions(
-                onBack = { if (multiSelectMode) exitMultiSelect() else exitSearch() },
+                onBack = {
+                    if (appListState.multiSelectMode) exitMultiSelect() else exitSearch()
+                },
                 onSearch = { enterSearch() },
                 onStartMultiSelect = { enterMultiSelect(null) },
                 onExitMultiSelect = { exitMultiSelect() },
                 // Staging actions: apply only the selected rows, leave the rest alone.
                 onBatchAdd = { applyBatchAllowlist(add = true) },
                 onBatchRemove = { applyBatchAllowlist(add = false) },
-                onSelectAll = { toggleSelectAllVisible() },
+                onSelectAll = { appListState.toggleSelectAllVisible() },
                 onToggleShowSystemApps = { toggleOverflowShowSystemApps() },
                 onToggleExcludeMiPush = { toggleOverflowExcludeMiPush() }
             ),
@@ -646,18 +631,18 @@ class MainActivity : ComponentActivity() {
             // hand-off is needed: whatever currentQuery holds when the
             // bar composes (including a restore across a rotation) is
             // what it shows.
-            query = currentQuery,
+            query = appListState.currentQuery,
             onQueryChange = { onQueryTextChange(it) },
-            apps = filteredApps,
-            multiSelect = multiSelectUi,
-            selected = selectedUi,
+            apps = appListState.filteredApps,
+            multiSelect = appListState.multiSelectUi,
+            selected = appListState.selectedUi,
             onRowClick = { handleRowTap(it) },
             onRowLongClick = { handleRowLongPress(it) },
-            onRowDragSelect = { selectPackage(it) },
+            onRowDragSelect = { appListState.selectPackage(it) },
             loadIcon = { store?.loadIcon(it) },
             icons = iconsByPkg,
-            refreshing = refreshing,
-            onRefresh = { refreshing = true; loadApps() },
+            refreshing = appListState.refreshing,
+            onRefresh = { appListState.beginRefresh(); loadApps() },
             snackbarHostState = snackbarHostState
         )
     }
@@ -739,54 +724,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Push UI flags into the one bar state object the Compose half reads. */
-    private fun pushUiState() {
-        multiSelectUi = multiSelectMode
-        selectedUi = HashSet(selectedPkgs)
-        topBarState = MainTopBarState(
-            title = if (multiSelectMode) {
-                if (selectedPkgs.isEmpty()) {
-                    getString(R.string.batch_ops)
-                } else {
-                    resources.getQuantityString(
-                        R.plurals.selected_count, selectedPkgs.size, selectedPkgs.size
-                    )
-                }
-            } else {
-                getString(R.string.settings_title)
-            },
-            searching = searching,
-            multiSelect = multiSelectMode,
-            allVisibleSelected = isAllVisibleSelected(),
-            overflow = OverflowState(
-                showSystemApps, excludeMiPushApps
-            )
-        )
-    }
-
-    /** Re-emit visible rows so they recompose with a changed allowlist state. */
-    private fun refreshVisibleRows() {
-        if (filteredApps.isEmpty()) {
-            return
-        }
-        val snapshot = filteredApps.toList()
-        filteredApps.clear()
-        filteredApps.addAll(snapshot)
-    }
-
     /** Normal-mode tap toggles the allowlist; a multi-select tap only stages. */
     private fun handleRowTap(app: AppListStore.AppEntry) {
         // Exempt rows are always acted for, so taps are swallowed here too.
         if (app.exempt) {
             return
         }
-        if (multiSelectMode) {
-            toggleSelected(app.packageName)
+        if (appListState.multiSelectMode) {
+            appListState.toggleSelected(app.packageName)
             return
         }
         val next = !app.checked
         app.checked = next
-        refreshVisibleRows()
+        appListState.refreshVisibleRows()
         A11yUtils.announce(
             appListHost,
             getText(if (next) R.string.status_yes else R.string.status_no)
@@ -834,47 +784,32 @@ class MainActivity : ComponentActivity() {
         if (app.exempt) {
             return
         }
-        if (multiSelectMode) {
-            selectPackage(app.packageName)
+        if (appListState.multiSelectMode) {
+            appListState.selectPackage(app.packageName)
         } else {
             enterMultiSelect(app.packageName)
         }
     }
 
-    private fun toggleSelected(packageName: String) {
-        if (!selectedPkgs.add(packageName)) {
-            selectedPkgs.remove(packageName)
-        }
-        pushUiState()
-    }
-
-    /** Long-press drag selection only adds rows passed over; toggling is tap's job. */
-    private fun selectPackage(packageName: String) {
-        if (selectedPkgs.add(packageName)) {
-            pushUiState()
-        }
-    }
-
     private fun toggleOverflowShowSystemApps() {
-        showSystemApps = !showSystemApps
+        appListState.toggleShowSystemApps()
         getSharedPreferences(Prefs.LOCAL_PREFS, MODE_PRIVATE)
             .edit()
-            .putBoolean(Prefs.KEY_SHOW_SYSTEM, showSystemApps)
+            .putBoolean(Prefs.KEY_SHOW_SYSTEM, appListState.showSystemApps)
             .apply()
-        pushUiState()
         loadApps()
     }
 
     private fun toggleOverflowExcludeMiPush() {
-        excludeMiPushApps = !excludeMiPushApps
+        appListState.toggleExcludeMiPush()
         getSharedPreferences(Prefs.LOCAL_PREFS, MODE_PRIVATE)
             .edit()
-            .putBoolean(Prefs.KEY_EXCLUDE_MIPUSH, excludeMiPushApps)
+            .putBoolean(Prefs.KEY_EXCLUDE_MIPUSH, appListState.excludeMiPushApps)
             .apply()
         // Filter only — the package scan stands, and so does every allowlist
         // entry: this toggle decides what is offered, not what the module
         // already does for an app.
-        filterApps(currentQuery)
+        filterApps(appListState.currentQuery)
     }
 
     /** Launch-time update check: a line of feedback only (About keeps its badge). */
@@ -898,7 +833,7 @@ class MainActivity : ComponentActivity() {
     /** Register the predictive-back callback only while an internal state is open. */
     private fun updateBackCallback() {
         // Idle: no callback registered, so the system shows its own back-to-home preview.
-        val intercept = multiSelectMode || searching
+        val intercept = appListState.multiSelectMode || appListState.searching
         try {
             if (intercept && backInvokedCallback == null) {
                 val cb = OnBackInvokedCallback { handleBack() }
@@ -918,8 +853,8 @@ class MainActivity : ComponentActivity() {
     /** Back in search: first close IME (system), then exit search. */
     private fun handleBack() {
         when {
-            multiSelectMode -> exitMultiSelect()
-            searching -> exitSearch()
+            appListState.multiSelectMode -> exitMultiSelect()
+            appListState.searching -> exitSearch()
             else -> finish()
         }
     }
@@ -940,12 +875,15 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_STATE_TAB, homeTab.name)
-        outState.putString(KEY_STATE_QUERY, currentQuery)
-        outState.putBoolean(KEY_STATE_SEARCHING, searching)
-        outState.putBoolean(KEY_STATE_MULTI_SELECT, multiSelectMode)
-        outState.putBoolean(KEY_STATE_SHOW_SYSTEM, showSystemApps)
-        if (multiSelectMode) {
-            outState.putStringArrayList(KEY_STATE_SELECTION, ArrayList(selectedPkgs))
+        outState.putString(KEY_STATE_QUERY, appListState.currentQuery)
+        outState.putBoolean(KEY_STATE_SEARCHING, appListState.searching)
+        outState.putBoolean(KEY_STATE_MULTI_SELECT, appListState.multiSelectMode)
+        outState.putBoolean(KEY_STATE_SHOW_SYSTEM, appListState.showSystemApps)
+        if (appListState.multiSelectMode) {
+            outState.putStringArrayList(
+                KEY_STATE_SELECTION,
+                ArrayList(appListState.selectionSnapshot())
+            )
         }
     }
 
@@ -954,30 +892,31 @@ class MainActivity : ComponentActivity() {
         if (saved == null) {
             return
         }
-        showSystemApps = saved.getBoolean(KEY_STATE_SHOW_SYSTEM, showSystemApps)
-        currentQuery = saved.getString(KEY_STATE_QUERY) ?: ""
+        appListState.setShowSystemApps(
+            saved.getBoolean(KEY_STATE_SHOW_SYSTEM, appListState.showSystemApps)
+        )
+        appListState.updateQuery(saved.getString(KEY_STATE_QUERY))
         if (saved.getBoolean(KEY_STATE_MULTI_SELECT, false)) {
             enterMultiSelect(null)
             saved.getStringArrayList(KEY_STATE_SELECTION)?.let { selection ->
                 // Restored whole, as before: the list has not been scanned yet at
                 // this point, so filtering by "is it loaded" would drop the
                 // selection outright.
-                selectedPkgs.clear()
-                selectedPkgs.addAll(selection)
+                appListState.restoreSelection(selection)
             }
-            pushUiState()
+            appListState.pushUiState()
             return
         }
         if (saved.getBoolean(KEY_STATE_SEARCHING, false)) {
             enterSearch()
         }
-        filterApps(currentQuery)
+        filterApps(appListState.currentQuery)
     }
 
     /** Reuse the previous scan cache after a config change; false means rescan. */
     private fun restoreAppListFromCache(): Boolean {
         val cached = sAppScanCache ?: return false
-        if (sAppScanCacheShowSystemApps != showSystemApps) {
+        if (sAppScanCacheShowSystemApps != appListState.showSystemApps) {
             return false
         }
         applyAppSnapshot(ArrayList(cached), true)
@@ -1019,101 +958,61 @@ class MainActivity : ComponentActivity() {
 
     /** Title becomes an inline search field; everything else is state-driven. */
     private fun enterSearch() {
-        if (multiSelectMode) {
-            exitMultiSelect()
-        }
-        searching = true
+        appListState.enterSearch()
         updateBackCallback()
         // Keep list height stable so the scrollbar does not jump when IME opens.
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
-        pushUiState()
     }
 
     private fun exitSearch() {
-        searching = false
+        appListState.exitSearch()
         updateBackCallback()
         // Leaving search disposes the field, which drops focus and lowers the
         // IME on its own; clearing the state is all that is left to do.
-        currentQuery = ""
         filterApps("")
     }
 
     /** After several quick manual checks, advertise multi-select once. */
     private fun perhapsAdvertiseMultiSelect() {
-        if (multiSelectKnown) {
+        if (!appListState.recordManualCheck(SystemClock.uptimeMillis())) {
             return
         }
-        val now = SystemClock.uptimeMillis()
-        if (now - rapidCheckStartMs > RAPID_CHECK_WINDOW_MS) {
-            rapidCheckStartMs = now
-            rapidCheckCount = 0
+        // Where batch mode is entered differs by look: long-press under
+        // Material, the top-bar 批量操作 icon under Miuix, so the hint names
+        // the door that actually exists.
+        val tipRes = if (UiStyle.of(ThemePrefs.uiStyle(this)).isMiuixBased) {
+            R.string.multi_select_tip_miuix
+        } else {
+            R.string.multi_select_tip
         }
-        rapidCheckCount++
-        if (rapidCheckCount >= RAPID_CHECK_HINT_AT) {
-            multiSelectKnown = true
-            // Where batch mode is entered differs by look: long-press under
-            // Material, the top-bar 批量操作 icon under Miuix, so the hint names
-            // the door that actually exists.
-            val tipRes = if (UiStyle.of(ThemePrefs.uiStyle(this)).isMiuixBased) {
-                R.string.multi_select_tip_miuix
-            } else {
-                R.string.multi_select_tip
-            }
-            showMessage(getString(tipRes))
-        }
+        showMessage(getString(tipRes))
     }
 
     private fun enterMultiSelect(firstPackage: String?) {
-        // The gesture is known from here on: stop advertising it.
-        multiSelectKnown = true
-        if (searching) {
-            searching = false
-            currentQuery = ""
+        val clearedSearch = appListState.enterMultiSelect(firstPackage)
+        updateBackCallback()
+        if (clearedSearch) {
             filterApps("")
         }
-        multiSelectMode = true
-        updateBackCallback()
-        selectedPkgs.clear()
-        // Selection is staging only: empty from the top bar, the pressed row
-        // alone from a long-press. Existing allowlist state stays a separate
-        // readout (checked flag), never folded into the selection.
-        selectedPkgs.addAll(AppListSelection.initialSelection(firstPackage))
-        pushUiState()
     }
 
     private fun exitMultiSelect() {
-        multiSelectMode = false
+        appListState.exitMultiSelect()
         updateBackCallback()
-        selectedPkgs.clear()
-        pushUiState()
-    }
-
-    /** All currently visible (filtered) rows are selected → show deselect-all icon. */
-    private fun isAllVisibleSelected(): Boolean {
-        return AppListSelection.allVisibleSelected(filteredApps, selectedPkgs)
-    }
-
-    /** Select-all / deselect-all toggle for visible rows. */
-    private fun toggleSelectAllVisible() {
-        if (!multiSelectMode) {
-            return
-        }
-        val next = AppListSelection.toggleAllVisible(filteredApps, selectedPkgs)
-        selectedPkgs.clear()
-        selectedPkgs.addAll(next)
-        pushUiState()
     }
 
     /** Apply a batch action to the staged selection; unselected rows are untouched. */
     private fun applyBatchAllowlist(add: Boolean) {
-        if (!multiSelectMode) {
+        if (!appListState.multiSelectMode) {
             return
         }
-        if (selectedPkgs.isEmpty()) {
+        if (!appListState.hasSelection()) {
             showMessage(getString(R.string.batch_nothing_selected))
             return
         }
-        val result = AppListSelection.batchApply(allApps, selectedPkgs, allowlist, add)
+        val result = AppListSelection.batchApply(
+            allApps, appListState.selectionSnapshot(), allowlist, add
+        )
         if (result.changed) {
             for (app in allApps) {
                 if (app.packageName in result.changedPackages) {
@@ -1124,18 +1023,18 @@ class MainActivity : ComponentActivity() {
             updateAllowlist()
             showMessage(getString(R.string.batch_added))
         }
-        refreshVisibleRows()
+        appListState.refreshVisibleRows()
         exitMultiSelect()
     }
 
     /** Search text callback; coalesces keystrokes into one filter pass. */
     private fun onQueryTextChange(newText: String?) {
-        currentQuery = newText ?: ""
+        appListState.updateQuery(newText)
         // Coalesce: one pass walks every app twice, and the list cannot usefully
         // change faster than the user reads it, so a burst of keystrokes costs
         // one filter instead of one per character.
         pendingFilter?.let { uiHandler.removeCallbacks(it) }
-        val query = currentQuery
+        val query = appListState.currentQuery
         val filter = Runnable {
             pendingFilter = null
             filterApps(query)
@@ -1145,11 +1044,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun filterApps(query: String?) {
-        filteredApps.clear()
-        filteredApps.addAll(AppListSelection.visible(allApps, query, excludeMiPushApps))
+        appListState.replaceVisible(allApps, query)
         // filteredApps is a snapshot list: this is what recomposes the rows.
         maybeShowNoFcmApps()
-        pushUiState()
+        appListState.pushUiState()
     }
 
     /** Empty list after a full scan with the MiPush filter on; delayed so a rescan can cancel. */
@@ -1158,15 +1056,15 @@ class MainActivity : ComponentActivity() {
         if (!packagesReady) {
             return
         }
-        if (currentQuery.isNotEmpty()) {
+        if (appListState.currentQuery.isNotEmpty()) {
             return
         }
-        if (filteredApps.isNotEmpty() || allApps.isEmpty()) {
+        if (appListState.filteredApps.isNotEmpty() || allApps.isEmpty()) {
             return
         }
         // With the filter off an empty list means the scan found nothing, and
         // blaming the filter for that would be wrong.
-        if (!excludeMiPushApps) {
+        if (!appListState.excludeMiPushApps) {
             return
         }
         emptyListMessagePosted = true
@@ -1309,7 +1207,7 @@ class MainActivity : ComponentActivity() {
             app.checked = AppListSelection.isChecked(app.packageName, allowlist, autoCheckedVirtual)
         }
         sortApps()
-        filterApps(currentQuery)
+        filterApps(appListState.currentQuery)
         // Reconcile the auto-check pair with the remote group first: the hook only
         // reads the remote copy, so the checkbox must draw what the hook sees, not
         // what a possibly stale local mirror remembers.
@@ -1356,7 +1254,7 @@ class MainActivity : ComponentActivity() {
                     app.checked = false
                 }
             }
-            refreshVisibleRows()
+            appListState.refreshVisibleRows()
         }
     }
 
@@ -1416,7 +1314,7 @@ class MainActivity : ComponentActivity() {
                             app.checked = effectiveChecked(app.packageName)
                         }
                         sortApps()
-                        filterApps(currentQuery)
+                        filterApps(appListState.currentQuery)
                     }
                 }
             } catch (t: Throwable) {
@@ -1433,7 +1331,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadApps() {
-        val showSys = showSystemApps
+        val showSys = appListState.showSystemApps
         val allow = HashSet(allowlist)
         val emptyUi = allApps.isEmpty()
         val generation = appScanGeneration.incrementAndGet()
@@ -1540,7 +1438,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThreadSafe {
                     // A newer scan is still running and owns the indicator.
                     if (isLatestScan(generation)) {
-                        refreshing = false
+                        appListState.endRefresh()
                     }
                 }
             }
@@ -1578,13 +1476,13 @@ class MainActivity : ComponentActivity() {
         if (changed) {
             allApps.clear()
             allApps.addAll(ordered)
-            filterApps(currentQuery)
+            filterApps(appListState.currentQuery)
         } else if (stopRefresh) {
             maybeShowNoFcmApps()
         }
 
         if (stopRefresh) {
-            refreshing = false
+            appListState.endRefresh()
             // TalkBack: the pull-to-refresh indicator is visual-only.
             A11yUtils.announce(appListHost, getString(R.string.app_list_refreshed))
         }
@@ -1646,9 +1544,6 @@ class MainActivity : ComponentActivity() {
 
         /** The settings shortcut's action: open the home on the 设置 tab. */
         const val ACTION_OPEN_SETTINGS = "io.github.iamqwert.hypergreeze.OPEN_SETTINGS"
-
-        private const val RAPID_CHECK_WINDOW_MS = 12000L
-        private const val RAPID_CHECK_HINT_AT = 4
 
         private const val KEY_STATE_TAB = "state_tab"
         private const val KEY_STATE_QUERY = "state_query"
