@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -24,7 +25,10 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -504,20 +508,43 @@ fun SettingsMenuCard(
                 containerColor = LocalAppSurfaces.current.popup,
                 offset = DpOffset(x = -MENU_EDGE_INSET, y = MENU_ANCHOR_GAP)
             ) {
-                entries.forEachIndexed { index, label ->
-                    if (index > 0) {
-                        Spacer(modifier = Modifier.height(MENU_ITEM_GAP))
-                    }
-                    MenuItemRow(
-                        label = label,
-                        modifier = Modifier.fillMaxWidth(),
-                        minWidth = menuMinWidth,
-                        selected = index == currentIndex,
-                        onClick = {
-                            expanded = false
-                            onPick(index)
+                val itemShapes = MenuDefaults.itemShapes(
+                    shape = shapes.menuItem,
+                    selectedShape = shapes.menuItem
+                )
+                val itemColors = MenuDefaults.selectableItemColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTrailingContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                DropdownMenuGroup(
+                    shapes = MenuDefaults.groupShapes(
+                        shape = shapes.menu,
+                        inactiveShape = shapes.menu
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = LocalAppSurfaces.current.popup,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    contentPadding = PaddingValues(vertical = 0.dp)
+                ) {
+                    entries.forEachIndexed { index, label ->
+                        if (index > 0) {
+                            Spacer(modifier = Modifier.height(MENU_ITEM_GAP))
                         }
-                    )
+                        SelectableDropdownMenuItem(
+                            selected = index == currentIndex,
+                            onClick = {
+                                expanded = false
+                                onPick(index)
+                            },
+                            text = { Text(label) },
+                            shapes = itemShapes,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = itemColors
+                        )
+                    }
                 }
             }
         }

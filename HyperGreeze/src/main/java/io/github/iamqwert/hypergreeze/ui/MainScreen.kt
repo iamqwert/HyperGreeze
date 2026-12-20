@@ -2,6 +2,11 @@ package io.github.iamqwert.hypergreeze.ui
 
 import android.content.res.Configuration
 import android.graphics.drawable.Drawable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -36,6 +41,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +87,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
+import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh as MiuixPullToRefresh
@@ -336,6 +344,7 @@ fun MainScreen(
     }
     // M3 frame: collapsing large bar (search is the list's first item), opaque background.
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val motion = MaterialTheme.motionScheme
     Scaffold(
         modifier = modifier
             // The bar reads the list's scroll through this connection; the
@@ -362,63 +371,118 @@ fun MainScreen(
             )
         }
     ) { innerPadding ->
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = onRefresh,
-            state = pullState,
-            modifier = Modifier
-                .fillMaxSize(),
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = pullState,
-                    isRefreshing = refreshing,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        // The spinner anchors at the box's top — behind the
-                        // bar, where a pull only swells it in place. Dropped
-                        // below the bar (the Miuix branch anchors its refresh
-                        // header the same way), a pull shows it at once.
-                        .offset(y = innerPadding.calculateTopPadding())
-                    // Stock indicator dress: the neutral container colour
-                    // LoadingIndicator ships with. Every indicator in the
-                    // toolkit is neutral; this one needs no skinned variant.
-                )
-            },
-            content = {
-                AppListPane(
-                    apps = apps,
-                    multiSelect = multiSelect,
-                    selected = selected,
-                    lazyListState = lazyListState,
-                    onRowClick = onRowClick,
-                    onRowLongClick = onRowLongClick,
-                    onRowDragSelect = onRowDragSelect,
-                    loadIcon = loadIcon,
-                    icons = icons,
-                    topPadding = innerPadding.calculateTopPadding(),
-                    // The bar's row is spent by the frame above, so this is the
-                    // clearance alone: the air the list keeps at its foot —
-                    // without it the last row landed flush against the bar and
-                    // read crowded.
-                    bottomPadding = innerPadding.calculateBottomPadding() +
-                        LocalFloatingBarClearance.current,
-                    // The search card, as the list's first item: it scrolls off
-                    // with the rows. The list already insets its items, so the
-                    // card drops the horizontal padding it wore in the bar.
-                    header = {
-                        InlineSearchCard(
-                            query = query,
-                            onQueryChange = onQueryChange,
-                            modifier = Modifier
-                                .background(MaterialTheme.colorScheme.background)
-                                // The list's 8dp item spacing makes the rest of
-                                // the 12dp gap below the card.
-                                .padding(bottom = 4.dp)
-                        )
-                    }
-                )
+        val toolbarBottom = innerPadding.calculateBottomPadding() +
+            LocalFloatingBarClearance.current
+        val listBottom = toolbarBottom + if (multiSelect) {
+            FloatingToolbarDefaults.ContainerSize + 8.dp
+        } else {
+            0.dp
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = onRefresh,
+                state = pullState,
+                modifier = Modifier
+                    .fillMaxSize(),
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = pullState,
+                        isRefreshing = refreshing,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            // The spinner anchors at the box's top — behind the
+                            // bar, where a pull only swells it in place. Dropped
+                            // below the bar (the Miuix branch anchors its refresh
+                            // header the same way), a pull shows it at once.
+                            .offset(y = innerPadding.calculateTopPadding())
+                        // Stock indicator dress: the neutral container colour
+                        // LoadingIndicator ships with. Every indicator in the
+                        // toolkit is neutral; this one needs no skinned variant.
+                    )
+                },
+                content = {
+                    AppListPane(
+                        apps = apps,
+                        multiSelect = multiSelect,
+                        selected = selected,
+                        lazyListState = lazyListState,
+                        onRowClick = onRowClick,
+                        onRowLongClick = onRowLongClick,
+                        onRowDragSelect = onRowDragSelect,
+                        loadIcon = loadIcon,
+                        icons = icons,
+                        topPadding = innerPadding.calculateTopPadding(),
+                        // The bar's row is spent by the frame above, so this is the
+                        // clearance alone: the air the list keeps at its foot —
+                        // without it the last row landed flush against the bar and
+                        // read crowded. Batch mode adds the floating toolbar's height
+                        // so the last row can rest above it.
+                        bottomPadding = listBottom,
+                        // The search card, as the list's first item: it scrolls off
+                        // with the rows. The list already insets its items, so the
+                        // card drops the horizontal padding it wore in the bar.
+                        header = {
+                            InlineSearchCard(
+                                query = query,
+                                onQueryChange = onQueryChange,
+                                modifier = Modifier
+                                    .background(MaterialTheme.colorScheme.background)
+                                    // The list's 8dp item spacing makes the rest of
+                                    // the 12dp gap below the card.
+                                    .padding(bottom = 4.dp)
+                            )
+                        }
+                    )
+                }
+            )
+            AnimatedVisibility(
+                visible = multiSelect,
+                enter = slideInVertically(animationSpec = motion.defaultSpatialSpec()) { it } +
+                    fadeIn(animationSpec = motion.defaultEffectsSpec()),
+                exit = slideOutVertically(animationSpec = motion.defaultSpatialSpec()) { it } +
+                    fadeOut(animationSpec = motion.defaultEffectsSpec()),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = toolbarBottom)
+            ) {
+                HorizontalFloatingToolbar(
+                    expanded = true,
+                    colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+                        toolbarContainerColor = LocalAppSurfaces.current.card,
+                        toolbarContentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    TopBarIconButton(
+                        painter = painterResource(
+                            if (topBarState.allVisibleSelected) {
+                                R.drawable.ic_select
+                            } else {
+                                R.drawable.ic_select_all
+                            }
+                        ),
+                        description = stringResource(
+                            if (topBarState.allVisibleSelected) {
+                                R.string.deselect_all
+                            } else {
+                                R.string.select_all
+                            }
+                        ),
+                        onClick = { actions.onSelectAll() }
+                    )
+                    TopBarIconButton(
+                        painter = painterResource(R.drawable.ic_playlist_remove),
+                        description = stringResource(R.string.batch_remove_allowlist),
+                        onClick = { actions.onBatchRemove() }
+                    )
+                    TopBarIconButton(
+                        painter = painterResource(R.drawable.ic_playlist_add_check),
+                        description = stringResource(R.string.batch_add_allowlist),
+                        onClick = { actions.onBatchAdd() }
+                    )
+                }
             }
-        )
+        }
     }
 }
 

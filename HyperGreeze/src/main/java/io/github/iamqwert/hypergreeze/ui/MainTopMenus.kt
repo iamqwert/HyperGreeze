@@ -1,9 +1,9 @@
 package io.github.iamqwert.hypergreeze.ui
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,14 +12,18 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
@@ -218,25 +222,18 @@ internal fun BatchActionMenu(
 
 
 /**
- * Overflow menu: the 16dp panel, 12dp rows and aligned check boxes, laid out
- * in a toolkit window instead of clamped into place by hand.
+ * Overflow menu: the grouped panel and aligned check boxes, laid out in a
+ * toolkit window instead of clamped into place by hand.
  *
- * Two things the stock [DropdownMenuItem] got wrong here, which is why the rows
- * are [MenuItemRow] instead:
+ * Under Material it is a [DropdownMenuGroup] of [CheckableDropdownMenuItem]s:
+ * the panel keeps the popup fill and [LocalAppShapes] `menu` radius, and the
+ * checked row wears the app's paired `primaryContainer` / `onPrimaryContainer`
+ * rather than the library's default selected tint. Under Miuix it stays the
+ * library's overlay dropdown.
  *
- * - its ripple is a rectangle. [MenuItemRow] clips before `clickable`, so the
- *   press stays inside the row's rounded plate;
- * - its container colour and corner are the library's, not the page's. Passing
- *   [LocalAppShapes] `menu`/`menuItem` puts the panel back on the same shape
- *   language as the settings menus.
- *
- * The width is intrinsic so the three check boxes land on one vertical line the
- * way `popup_overflow.xml` aligned them, but the popup is still measured from
- * its widest row — never from the window, which is what made the settings menus
- * open at the card's left edge.
- *
- * There is deliberately no divider above "设置": the XML had none, and the three
- * toggles plus a navigation row are one list, not two.
+ * The width is intrinsic so the two check boxes land on one vertical line, but
+ * the popup is still measured from its widest row — never from the window,
+ * which is what made the settings menus open at the card's left edge.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -354,25 +351,47 @@ internal fun OverflowMenu(state: OverflowState, actions: MainActions) {
             containerColor = LocalAppSurfaces.current.popup,
             offset = DpOffset(x = -MENU_EDGE_INSET, y = 0.dp)
         ) {
-            MenuItemRow(
-                label = stringResource(R.string.exclude_mipush_apps),
-                modifier = Modifier.fillMaxWidth(),
-                minWidth = MENU_OVERFLOW_MIN_WIDTH,
-                arrangement = Arrangement.SpaceBetween,
-                checkable = state.excludeMiPushApps,
-                trailing = { OverflowCheckbox(state.excludeMiPushApps) },
-                onClick = { expanded = false; actions.onToggleExcludeMiPush() }
+            val itemShapes = MenuDefaults.itemShapes(
+                shape = shapes.menuItem,
+                selectedShape = shapes.menuItem
             )
-            Spacer(modifier = Modifier.height(MENU_ITEM_GAP))
-            MenuItemRow(
-                label = stringResource(R.string.show_system_apps),
-                modifier = Modifier.fillMaxWidth(),
-                minWidth = MENU_OVERFLOW_MIN_WIDTH,
-                arrangement = Arrangement.SpaceBetween,
-                checkable = state.showSystemApps,
-                trailing = { OverflowCheckbox(state.showSystemApps) },
-                onClick = { expanded = false; actions.onToggleShowSystemApps() }
+            val itemColors = MenuDefaults.selectableItemColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedTrailingContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+            DropdownMenuGroup(
+                shapes = MenuDefaults.groupShapes(
+                    shape = shapes.menu,
+                    inactiveShape = shapes.menu
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = LocalAppSurfaces.current.popup,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                contentPadding = PaddingValues(vertical = 0.dp)
+            ) {
+                CheckableDropdownMenuItem(
+                    checked = state.excludeMiPushApps,
+                    onCheckedChange = { expanded = false; actions.onToggleExcludeMiPush() },
+                    text = { Text(stringResource(R.string.exclude_mipush_apps)) },
+                    shapes = itemShapes,
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingContent = { OverflowCheckbox(state.excludeMiPushApps) },
+                    colors = itemColors
+                )
+                Spacer(modifier = Modifier.height(MENU_ITEM_GAP))
+                CheckableDropdownMenuItem(
+                    checked = state.showSystemApps,
+                    onCheckedChange = { expanded = false; actions.onToggleShowSystemApps() },
+                    text = { Text(stringResource(R.string.show_system_apps)) },
+                    shapes = itemShapes,
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingContent = { OverflowCheckbox(state.showSystemApps) },
+                    colors = itemColors
+                )
+            }
             // No "设置" row here: the bottom navigation carries settings on
             // this look, and a second entry would be two doors to one room.
             // (The Miuix branch above keeps it — that look has no bar.)
@@ -383,7 +402,7 @@ internal fun OverflowMenu(state: OverflowState, actions: MainActions) {
 /**
  * The overflow row's box: the shape of a checkbox, none of its semantics.
  *
- * The row itself is the toggle ([MenuItemRow] `checkable`), so it already
+ * The row itself is the toggle (`CheckableDropdownMenuItem`), so it already
  * carries `Role.Checkbox` and the checked state. Left alone, this box would be
  * a second, unreachable stop in the a11y tree — it has no callback behind it,
  * so it would announce itself as a disabled checkbox with no label. Clearing
@@ -402,6 +421,15 @@ private fun OverflowCheckbox(checked: Boolean) {
     Checkbox(
         checked = checked,
         onCheckedChange = null,
+        colors = if (checked) {
+            CheckboxDefaults.colors(
+                checkedColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                checkmarkColor = MaterialTheme.colorScheme.primaryContainer,
+                uncheckedColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        } else {
+            CheckboxDefaults.colors()
+        },
         modifier = Modifier.clearAndSetSemantics {}
     )
 }

@@ -183,35 +183,6 @@ fun MainTopBar(
                     onBack = { actions.onExitMultiSelect() },
                     navIconRes = R.drawable.ic_close,
                     navDescRes = R.string.batch_exit,
-                    actions = {
-                        TopBarIconButton(
-                            painter = painterResource(
-                                if (state.allVisibleSelected) {
-                                    R.drawable.ic_select
-                                } else {
-                                    R.drawable.ic_select_all
-                                }
-                            ),
-                            description = stringResource(
-                                if (state.allVisibleSelected) {
-                                    R.string.deselect_all
-                                } else {
-                                    R.string.select_all
-                                }
-                            ),
-                            onClick = { actions.onSelectAll() }
-                        )
-                        TopBarIconButton(
-                            painter = painterResource(R.drawable.ic_playlist_remove),
-                            description = stringResource(R.string.batch_remove_allowlist),
-                            onClick = { actions.onBatchRemove() }
-                        )
-                        TopBarIconButton(
-                            painter = painterResource(R.drawable.ic_playlist_add_check),
-                            description = stringResource(R.string.batch_add_allowlist),
-                            onClick = { actions.onBatchAdd() }
-                        )
-                    },
                     scrollBehavior = m3ScrollBehavior
                 )
             }
