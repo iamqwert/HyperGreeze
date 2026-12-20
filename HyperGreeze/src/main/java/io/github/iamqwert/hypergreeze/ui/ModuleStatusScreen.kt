@@ -3,6 +3,7 @@ package io.github.iamqwert.hypergreeze.ui
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
+import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -50,8 +56,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.Morph
 import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.UpdateChecker
 import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
@@ -375,13 +384,20 @@ private fun StatusHero(
     } else {
         MaterialTheme.colorScheme.onError
     }
-    val badgeShape = when {
-        !expressive -> CircleShape
-        // 同族饼干形：激活是九瓣 Cookie9，未激活取瓣数更少的 Cookie6。
-        // 状态由容器色（primary/error）与图标承载，形状只负责两态同一种
-        // M3E 气质。
-        active -> MaterialShapes.Cookie9Sided.toShape()
-        else -> MaterialShapes.Cookie6Sided.toShape()
+    val badgeMorph = remember {
+        Morph(start = MaterialShapes.Cookie6Sided, end = MaterialShapes.Cookie9Sided)
+    }
+    val badgeMorphProgress by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = motion.defaultSpatialSpec(),
+        label = "statusHeroBadgeMorph"
+    )
+    val badgeShape = if (!expressive) {
+        CircleShape
+    } else {
+        // 同族饼干形：未激活是 Cookie6，激活形变为 Cookie9；形状只负责
+        // 两态同一种 M3E 气质，状态仍由容器色与图标承载。
+        MorphShape(badgeMorph, badgeMorphProgress)
     }
     val ink = if (active) {
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -638,6 +654,28 @@ private fun InfoRow(
 // `deviceName()` / `osVersion()` / `androidVersion()` / `systemProperty()` now
 // live in DeviceInfo.kt: the diagnostics export states the same three rows, and
 // two copies would drift the moment a prop fallback changes.
+
+/** M3E badge morph, scaled and centred into the badge box like `toShape`. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private class MorphShape(
+    private val morph: Morph,
+    private val progress: Float
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val path = morph.toPath(progress = progress, startAngle = 0)
+        val matrix = Matrix()
+        matrix.scale(size.width, size.height)
+        path.transform(matrix)
+        val bounds = path.getBounds()
+        path.translate(
+            Offset(
+                size.width / 2f - bounds.center.x,
+                size.height / 2f - bounds.center.y
+            )
+        )
+        return Outline.Generic(path)
+    }
+}
 
 @Preview(name = "ModuleStatus — light", showBackground = true)
 @Preview(

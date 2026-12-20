@@ -1,8 +1,11 @@
 package io.github.iamqwert.hypergreeze.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -137,7 +140,9 @@ fun GroupRow(
     haptic: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val shape = connectedGroupShape(first, last)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = connectedGroupShape(first, last, pressed = pressed)
     // 56dp single-line / 72dp two-line row heights (M3 list spec).
     val miuixRow = LocalUiStyle.current.isMiuixBased
     MiuixCardSurface(shape = shape, modifier = modifier) {
@@ -146,13 +151,17 @@ fun GroupRow(
             Modifier
                 // See [MenuItemRow]: the clip has to come before `clickable`.
                 .clip(shape)
-                .clickable(onClick = {
-                    // Subtle list-item tick; suppressed for haptic = false.
-                    if (haptic) {
-                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = {
+                        // Subtle list-item tick; suppressed for haptic = false.
+                        if (haptic) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        }
+                        onClick()
                     }
-                    onClick()
-                })
+                )
         } else {
             Modifier
         }
@@ -215,7 +224,9 @@ fun SettingsSwitchCard(
         )
         return
     }
-    val shape = connectedGroupShape(first, last)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = connectedGroupShape(first, last, pressed = pressed)
     val view = LocalView.current
     // One toggle path for both hit areas — the row and the switch itself — so
     // the haptic fires exactly once per flip, whichever way it was flipped.
@@ -262,6 +273,8 @@ fun SettingsSwitchCard(
                 .clip(shape)
                 .toggleable(
                     value = checked,
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
                     enabled = enabled,
                     role = Role.Switch,
                     onValueChange = { toggle() }
@@ -381,7 +394,9 @@ fun SettingsMenuCard(
     }
     var expanded by remember { mutableStateOf(false) }
     val shapes = LocalAppShapes.current
-    val shape = connectedGroupShape(first, last)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = connectedGroupShape(first, last, pressed = pressed)
     val view = LocalView.current
     val current = entries.getOrNull(currentIndex) ?: ""
 
@@ -396,13 +411,18 @@ fun SettingsMenuCard(
                     .clip(shape)
                     .then(
                         if (enabled) {
-                            Modifier.clickable(role = Role.Button) {
-                                // The opening tap of a value menu — the same light
-                                // confirm the overflow buttons fire (KEYBOARD_TAP),
-                                // so every menu in the app opens with one tick.
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                expanded = true
-                            }
+                            Modifier.clickable(
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current,
+                                role = Role.Button,
+                                onClick = {
+                                    // The opening tap of a value menu — the same light
+                                    // confirm the overflow buttons fire (KEYBOARD_TAP),
+                                    // so every menu in the app opens with one tick.
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    expanded = true
+                                }
+                            )
                         } else {
                             Modifier.semantics { disabled() }
                         }

@@ -2,8 +2,11 @@ package io.github.iamqwert.hypergreeze.ui
 
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -470,7 +473,9 @@ private fun GlobalScaleCard(
         onDensityScaleChange(normalized)
     }
 
-    val shape = connectedGroupShape(first, last)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = connectedGroupShape(first, last, pressed = pressed)
     val label = "${draftPercent.roundToInt()}%"
 
     if (LocalUiStyle.current.isMiuixBased) {
@@ -514,10 +519,14 @@ private fun GlobalScaleCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .clickable {
-                        inputText = draftPercent.roundToInt().toString()
-                        showDialog = true
-                    }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = {
+                            inputText = draftPercent.roundToInt().toString()
+                            showDialog = true
+                        }
+                    )
                     .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 10.dp),
             ) {
                 Row(

@@ -242,7 +242,7 @@ fun pageHorizontalInset(): Dp {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun connectedGroupShape(first: Boolean, last: Boolean): Shape {
+fun connectedGroupShape(first: Boolean, last: Boolean, pressed: Boolean = false): Shape {
     if (LocalUiStyle.current.isMiuixBased) {
         // Radius from CardDefaults.CornerRadius; follow the library's squircle fallback.
         val radius = MiuixMetrics.CardRadius
@@ -266,8 +266,17 @@ fun connectedGroupShape(first: Boolean, last: Boolean): Shape {
         last -> shapes.groupOuter.bottomStart
         else -> shapes.groupInner.bottomStart
     }
-    val topTarget = with(density) { topCornerSize.toPx(Size.Unspecified, this).toDp() }
-    val bottomTarget = with(density) { bottomCornerSize.toPx(Size.Unspecified, this).toDp() }
+    val pressedCorner = 12.dp
+    val topTarget = if (LocalIsExpressive.current && pressed) {
+        pressedCorner
+    } else {
+        with(density) { topCornerSize.toPx(Size.Unspecified, this).toDp() }
+    }
+    val bottomTarget = if (LocalIsExpressive.current && pressed) {
+        pressedCorner
+    } else {
+        with(density) { bottomCornerSize.toPx(Size.Unspecified, this).toDp() }
+    }
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     val topRadius by animateDpAsState(
         targetValue = topTarget,
