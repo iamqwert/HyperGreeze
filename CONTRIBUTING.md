@@ -9,6 +9,7 @@
 - 先阅读 [使用帮助](HELP.md)（英文：[HELP_EN.md](HELP_EN.md)），确认现象是否属于已知边界。
 - 通过 [Issues](https://github.com/iamqwert/HyperGreeze/issues) 按模板反馈，并附上应用「记录」页导出的诊断文本。
 - 不要在公开 Issue 中粘贴账号、设备序列号等敏感信息。
+- 安全问题请按 [安全策略](SECURITY.md) 私下报告，不要开公开 Issue。
 
 ## 开发环境
 
