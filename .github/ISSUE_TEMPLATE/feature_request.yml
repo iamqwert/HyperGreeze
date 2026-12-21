@@ -1,5 +1,5 @@
-name: 功能建议
-description: 新的放行点、新的开关，或对现有行为的调整
+name: 功能建议 / Feature Request
+description: 新的放行点、新的开关，或对现有行为的调整 / A new allowlist point, a new switch, or an adjustment to existing behavior
 title: "[Feature] "
 body:
   - type: markdown
@@ -8,35 +8,37 @@ body:
         本模块的取舍是「宁可少改，也不要猜」：没有被运行时确认过的行为改动不会合入。
         所以一条建议能不能落地，多半取决于它有没有可指认的系统门控与可复现的观测方式。
 
+        This module's rule of thumb is "rather change less than guess": behavior changes without runtime confirmation will not be merged. Whether a suggestion can land usually depends on whether it points to an identifiable system gate and a reproducible way to observe it.
+
   - type: textarea
     id: problem
     attributes:
-      label: 现在的问题
-      description: 具体现象，不是「希望能更好用」
-      placeholder: 锁屏 1 小时后，某应用的消息要等到下次亮屏才到达
+      label: 现在的问题 / Current problem
+      description: 具体现象，不是「希望能更好用」 / The concrete symptom, not "it could be nicer"
+      placeholder: 锁屏 1 小时后，某应用的消息要等到下次亮屏才到达 / After 1 hour with the screen locked, messages for an app only arrive the next time the screen is turned on
     validations:
       required: true
 
   - type: textarea
     id: gate
     attributes:
-      label: 想改的系统行为
-      description: 如果知道是哪层门控（比如某个 `is*` 判定方法），写在这里；不知道就写清现象
+      label: 想改的系统行为 / System behavior to change
+      description: 如果知道是哪层门控（比如某个 `is*` 判定方法），写在这里；不知道就写清现象 / If you know which gate is involved (e.g. an `is*` check method), write it here; otherwise describe the symptom
     validations:
       required: false
 
   - type: textarea
     id: why_not_now
     attributes:
-      label: 现有开关为什么解决不了
-      description: 说明已经试过哪些开关、结果如何
+      label: 现有开关为什么解决不了 / Why existing switches cannot solve it
+      description: 说明已经试过哪些开关、结果如何 / Which switches you already tried and what happened
     validations:
       required: true
 
   - type: textarea
     id: evidence
     attributes:
-      label: 可提供的证据
-      description: 诊断文本、`dumpsys greezer` 片段、日志或反编译结果。没有证据也可以提，但会一直停在讨论阶段
+      label: 可提供的证据 / Available evidence
+      description: 诊断文本、`dumpsys greezer` 片段、日志或反编译结果。没有证据也可以提，但会一直停在讨论阶段 / Diagnostics text, `dumpsys greezer` snippets, logs or decompilation output. Filing without evidence is fine, but it will stay in discussion
     validations:
       required: false
