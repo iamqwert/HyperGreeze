@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        反馈前请先看一遍 [常见问题](https://github.com/iamqwert/HyperGreeze/blob/main/HELP.md#八常见问题) 与 [已知边界](https://github.com/iamqwert/HyperGreeze/blob/main/HELP.md#九已知边界)。
+        反馈前请先看一遍 [常见问题与排查](https://github.com/iamqwert/HyperGreeze/blob/main/HELP.md#5-常见问题与排查) 与 [已知边界与隐私](https://github.com/iamqwert/HyperGreeze/blob/main/HELP.md#6-已知边界与隐私)。
 
         本模块不保活应用、不阻止系统回收，也不修改 GMS 的处理逻辑；这些行为不属缺陷。描述现象时请分清「收不到推送」和「收到得晚」。
 
@@ -32,7 +32,7 @@ body:
     attributes:
       label: 模块版本
       description: 应用「关于」页里的版本号
-      placeholder: 4.3.0 (55)
+      placeholder: 5.0.0 (70)
     validations:
       required: true
 
