@@ -1,14 +1,14 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 使用帮助与常见问题
+  - name: 使用帮助与常见问题 / Help & FAQ
     url: https://github.com/iamqwert/HyperGreeze/blob/main/HELP.md
-    about: 安装、配置、记录页与排查步骤，提问前请先阅读
-  - name: 技术文档（钩点与原理）
+    about: 安装、配置、记录页与排查步骤，提问前请先阅读。Install, settings, Records and troubleshooting.
+  - name: 技术文档（钩点与原理）/ Technical Docs
     url: https://github.com/iamqwert/HyperGreeze/blob/main/FCM_HOOK_TECH_DOC.md
-    about: 系统钩点清单、诊断方法与兼容性说明
-  - name: 安全漏洞报告
+    about: 系统钩点清单、诊断方法与兼容性说明（中文）。Hook inventory, diagnostics and compatibility notes (Chinese).
+  - name: 安全漏洞报告 / Report a Vulnerability
     url: https://github.com/iamqwert/HyperGreeze/security/advisories/new
-    about: 请勿在公开 Issue 中报告安全问题
-  - name: 下载最新版本
+    about: 请勿在公开 Issue 中报告安全问题。Do not report security issues in public.
+  - name: 下载最新版本 / Download Latest Release
     url: https://github.com/iamqwert/HyperGreeze/releases
-    about: 仅从 Releases 获取正式安装包
+    about: 仅从 Releases 获取正式安装包。Official builds are distributed only through Releases.
