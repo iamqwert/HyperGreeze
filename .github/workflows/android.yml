@@ -1,66 +1,21 @@
-# 发版流程（2026-10-03 实测）：main 是保护分支，直接 `git push origin main` 会被拒
-# （GH006 … Required status check "build" is expected），必须走「分支 → PR → 等 check → 合并 → dispatch」：
-#   ① 本地 commit → `git branch release/<ver>`
-#   ② 推到远端 —— 见下面「agent 沙箱怎么推」；推完 `git rev-parse origin/main` 核对
-#   ③ 开 PR：`gh pr create --repo iamqwert/HyperGreeze --base main --head release/<ver>`
-#   ④ 轮询 `gh api repos/<o>/<r>/commits/<sha>/check-runs`，等 name == "build" 的 conclusion == success
-#   ⑤ `gh pr merge <n> --merge`
-#   ⑥ `gh workflow run android.yml --ref main -f publish_release=true`
+# Android CI
 #
-# ## ⚠️ 同一版本号不要重复 dispatch（2026-10-11 实测事故）
-# release job 用 softprops/action-gh-release 上传，遇到已存在的同名 release 会**先删同名旧资产
-# 再重传**。所以对同一个 tag 重复触发本工作流、又在传包途中取消，就会留下「有发行说明、
-# 没安装包」的空壳 release。判别方法：`gh run list --workflow android.yml` 里找本次
-# `workflow_dispatch` 的 run，确认它不是已完成（completed/success 已发过同 tag）再触发；
-# 一旦误删资产，**不要用本地包顶上**（本地通常是 debug 签名，CI 包是 key.jks 正式签名，
-# 混传会破坏升级签名链），从出包 run 的 artifact（gh run download <run-id> --name
-# hyperos-fcm-live-release）取回 APK 再 `gh release upload <tag> <apk> --clobber`。
+# 触发：
+#   - push 到 main / 任意 pull_request：文档与钩点校验、单测、Lint、Release 构建并上传 artifact
+#   - workflow_dispatch：勾选 publish_release 时发布 GitHub Release；
+#     同时勾选 sync_lsposed_repo 且配置了 LSPOSED_REPO_TOKEN 时同步到 LSPosed 官方仓库
 #
-# ## agent 沙箱怎么推（2026-10-04 两次实测，与人工终端不同）
-# **`gh` 是有的**（`gh auth status` 已登录 iamqwert，scopes 含 repo/workflow），不要再自己
-# 取 token + curl。**`github.com:443` 的 git 通道是间歇故障，不是永久不通**——同一天内
-# 19:41 push 成功、20:03~20:05 连败三次（`CONNECT tunnel failed, response 502` /
-# `schannel: server closed abruptly`）、20:12 又恢复。`api.github.com` 一直通。
-# ⇒ **先试 `git push` 1~2 次，失败再换 REST API 造提交**，不要一上来就只在 API 上想办法：
-#   1. 用 Git Data API 把改动做成一个远端提交：
-#      `POST /git/blobs`(base64) 逐文件 → `POST /git/trees`{base_tree, tree[]} →
-#      `POST /git/commits`{message, tree, parents} → `POST /git/refs`（改写已存在的分支用 PATCH）
-#   1b.**造 commit 必须显式传 `author` 与 `committer` 的 name+email**，否则落到 token 持有者的
-#      真实邮箱；泄漏后即便 force push 挤掉该提交，它作为 dangling 对象仍可凭 sha 公开读到
-#      （HTTP 200），只能联系 GitHub Support 删。
-#   2. **文件内容取 `git cat-file blob HEAD:<path>` 的字节，不要读工作树文件**：
-#      `core.autocrlf=true`，工作树是 CRLF、仓库里存的是 LF，直传会让整批文件变成 CRLF。
-#   3. 删除的文件在 tree 条目里写 `"sha": null`（同一个 tree 调用即可表达增改删）。
-#   4. **验收：比对造出来的 tree sha 与 `git rev-parse HEAD^{tree}`**，相等才说明内容逐字节一致。
-#      （提交 sha 本来就不会相等 —— API 建的 commit 除非显式传了 author，否则作者身份不同；
-#      tree 相等就够了。）
-#   5. 沙箱内每个联网命令都要包 `( unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; … )`；
-#      用 Python `urllib` 时同样要先 pop 掉这四个变量，否则会被塞进 `127.0.0.1:64989` 而 502。
-#   6. 走 API 造出来的提交与本地同内容的提交 **tree 相同但 sha 不同** ⇒ 本地落后/超前都属正常，
-#      等通道恢复后 `git fetch && git reset --soft <远端 head>` 对齐即可。
-#      **reset 前务必 `git status`**：`--hard` 会连带抹掉工作树里未提交的改动，它们不在任何
-#      commit 里，一旦抹掉只能靠 `git fsck --unreachable` 翻之前 stash 留下的 commit 找回。
+# 相关 Secrets（仅正式签名与发版需要）：
+#   SIGNING_KEY / KEY_STORE_PASSWORD / ALIAS / KEY_PASSWORD —— 正式签名 keystore（base64）
+#   HYBRID_SIGNING_KEY / HYBRID_LINEAGE_CLASSICAL / HYBRID_LINEAGE_PQC —— 可选，APK Signature Scheme v3.2 混合后量子签名
+#   LSPOSED_REPO_TOKEN —— 可选，同步 LSPosed 官方仓库
+# 未配置 SIGNING_KEY 时构建自动退回 debug 签名（仅适合内部测试）。
 #
-# origin 指向 fork（iamqwert），不是上游。未经用户点头不提交、不推送。
-#
-# tag / release name 由 APK 文件名推出（见 release job，tag = v<versionName.versionCode>）；
-# 发行说明 = CHANGELOG.md 的 `## <versionName>` 小节 + .github/release-notes.md
-# ⇒ 改 CHANGELOG 就等于改发行说明。双语条目在小节内按以下模板分块写
-# （由 scripts/compose_release_notes.py 抽取并自动规范化：若漏写分割线会在
-# `### 简体中文` / `### English` 下自动补齐 `---`；`* ` / `•` / `·` 与漏写前缀的
-# 普通条目行会自动规范为 `- ` 分点，同时保留缩进子列表与有序列表）：
-#   ### 简体中文
-#
-#   ---
-#
-#   <中文内容>
-#
-#   ### English
-#
-#   ---
-#
-#   <English content>
-# 无 SIGNING_KEY secret 时自动 -PallowDebugSignedRelease（warning 级）。
+# 发版：在 HyperGreeze/build.gradle.kts 更新版本号并维护 CHANGELOG.md 的当前版本小节，
+# 再手动触发 workflow_dispatch 并勾选 publish_release。
+# tag = v<versionName.versionCode>，发行说明 = CHANGELOG.md 当前小节 + .github/release-notes.md
+# （由 scripts/compose_release_notes.py 抽取，双语条目按 `### 简体中文` / `### English` 分块）。
+# 同一版本号不要重复触发：已存在的同名 Release 资产会被覆盖重传。
 name: Android CI
 
 on:
@@ -145,11 +100,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
-      # A unit test that does not compile must fail the check, not the release.
-      # 3.5.3 once shipped with a test source set that silently stopped
-      # compiling; assembleRelease alone cannot see that. The doc check is in
-      # the same job because a stale hook name in README/HELP is a release-note
-      # defect too, and it needs no Android SDK.
+      # 文档检查、单元测试与 Lint 都要在构建前失败退出：失效链接、退役钩点或
+      # 编译不过的测试必须在 CI 暴露，而不是等到发版。
       - name: Validate docs
         run: |
           python3 scripts/check_docs.py
@@ -197,21 +149,9 @@ jobs:
           unzip -p "$apk" META-INF/xposed/java_init.list | grep -qx "io.github.iamqwert.hypergreeze.Hooker"
 
       - name: Stage release artifacts
-        # `upload-artifact` stores what it is given relative to the *least common
-        # ancestor* of the paths, not flattened. Listing the APK (under
-        # `build/outputs/apk/release/`) and the mapping (under
-        # `build/outputs/mapping/release/`) side by side therefore buried them
-        # inside the artifact as `apk/release/…` and `mapping/release/…`, and the
-        # release job's `release/*.apk` matched nothing — the build went green and
-        # only the publish step failed, which is why 3.6.1's first release run
-        # died after the APK had already been built. One flat `dist/` root keeps
-        # both files at the top level, next to each other.
-        #
-        # mapping.txt rides along because R8 renames Compose and the Kotlin stdlib
-        # (the two package-wide keeps were removed from proguard-rules.pro). Only
-        # this module's own classes stay readable, so without the mapping a crash
-        # reported from inside Compose is a wall of a/b/c frames. Same directory,
-        # so the two cannot drift apart.
+        # artifact 以给定路径的最近公共祖先为根，统一放进 dist/ 才能让 APK 与
+        # mapping.txt 落在顶层，供 release job 直接匹配 release/*.apk。
+        # mapping.txt 用于还原 R8 混淆后的堆栈。
         run: |
           mkdir -p dist
           cp HyperGreeze/build/outputs/apk/release/*.apk dist/

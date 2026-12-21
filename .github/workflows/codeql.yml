@@ -1,22 +1,15 @@
-# CodeQL —— 高级设置（advanced setup）。java-kotlin 原本用显式手动构建（见下方 workaround）。
+# CodeQL 高级设置（advanced setup）。
 #
-# 为什么不能用默认设置（default setup）：
-#   仓库含 Kotlin 代码（HyperGreeze/...）。CodeQL 对 Kotlin 只支持
-#   `autobuild` / `manual`，**没有 `none`**；因此默认设置必然选 autobuild，由它自己跑
-#   `./gradlew build`。而 release 打包任务在缺少 local.properties:storeFile 时会按设计抛出
-#   GradleException（防止用公开 debug 密钥签出「正式包」，见 HyperGreeze/build.gradle 的
-#   签名守护），干净 runner 上没有 local.properties —— autobuild 必然失败。
-#   这里改为手动构建，只编 debug 变体：不触碰签名守护，也不需要任何密钥。
+# 为什么不用默认设置：CodeQL 对 Kotlin 只支持 autobuild / manual，默认设置的 autobuild 会
+# 执行 `./gradlew build`；而 release 打包在缺少 local.properties:storeFile 时会触发签名守卫
+# （防止用公开 debug 密钥签出正式包，见 HyperGreeze/build.gradle.kts），干净 runner 上必然失败。
+# 因此改为手动构建，只编 debug 变体，不触碰签名守卫也不需要密钥。
 #
-# ⚠ 当前仅分析 actions 语言（临时 workaround，见 issue #86）：
-#   CodeQL 2.27.x 拒绝 Kotlin 2.5.0 ——
-#   "Kotlin version 2.5.0 is too recent. CodeQL currently supports versions below 2.4.30"。
-#   因此 java-kotlin 矩阵条目及其 JDK / Gradle / 手动构建步骤被暂时移除；
-#   CodeQL 支持 Kotlin 2.5.0 后，按 issue #86 的步骤恢复（含上面「手动构建 debug 变体」的约定）。
+# 当前仅分析 actions：CodeQL 暂不支持 Kotlin 2.5.0（见 issue #86），
+# 待其支持后按 issue #86 恢复 java-kotlin 矩阵及手动构建步骤。
 #
-# 注意：本仓库当前启用的是「默认设置」，它会禁用仓库中的 CodeQL 工作流文件并阻止其结果上传。
-#   启用本工作流前，请先到 Settings → Advanced Security → CodeQL analysis → ⋯ →
-#   Switch to advanced → 弹窗点 Disable CodeQL；若本工作流显示为 disabled，再点 Enable workflow。
+# 若仓库启用了 CodeQL「默认设置」，会禁用本工作流，需先在
+# Settings → Advanced Security → CodeQL analysis 中切换到 advanced setup。
 name: CodeQL
 
 on:
