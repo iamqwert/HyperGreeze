@@ -120,16 +120,15 @@ GMS 与推送重连**始终受保护**，与白名单勾选无关，因此列表
 
 ## 7. 反馈问题
 
-提交 Issue 前请先获取 **诊断文本**：
+提交 Issue 前请准备两份诊断材料：
 
-- **首选**：打开 **「记录」** 页 → 点击右上角上传图标导出诊断文本（已含钩子装载摘要 `HyperGreeze active in ...` 与事件历史）。
+- **记录页导出文本**：打开 **「记录」** 页 → 点击右上角上传图标导出诊断文本（已含钩子装载摘要 `HyperGreeze active in ...` 与事件历史）。
+- **框架管理器模块日志**：在 LSPosed 的「日志」页导出（文件名形如 `modules_*.log`），Vector 等管理器同样导出对应模块日志。
 
-- **备选（模块未响应时）**：在「设置 → 实验与调试」中开启 **显示调试日志**，等待开机完成后执行：
+若记录页显示「模块未响应查询」，请在「设置 → 实验与调试」中开启 **显示调试日志**，等待开机完成后执行：
 
-  ```bash
-  adb logcat -d | grep "HyperGreeze active in"
-  ```
+```bash
+adb logcat -d | grep "HyperGreeze active in"
+```
 
-  或直接附带框架管理器导出的模块日志（如 LSPosed 的 `modules_*.log`）。
-
-在 [GitHub Issues](https://github.com/iamqwert/HyperGreeze/issues) 按模板提交并附上诊断文本即可。
+在 [GitHub Issues](https://github.com/iamqwert/HyperGreeze/issues) 按模板提交并附上上述材料即可。

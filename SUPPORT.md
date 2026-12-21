@@ -14,7 +14,7 @@
 ## 提问前请准备
 
 1. 模块版本（应用「关于」页）、HyperOS / Android 版本与机型。
-2. 「记录」页导出的诊断文本；若记录页显示「模块未响应查询」，请附 `adb logcat -d | grep "HyperGreeze active in"` 的输出。
+2. 「记录」页导出的诊断文本，以及框架管理器（如 LSPosed、Vector）导出的模块日志（如 `modules_*.log`）；若记录页显示「模块未响应查询」，请附 `adb logcat -d | grep "HyperGreeze active in"` 的输出。
 3. 复现步骤，并注明当时是锁屏、飞行模式、睡眠模式还是刚划掉过应用。
 
 ## 不在支持范围

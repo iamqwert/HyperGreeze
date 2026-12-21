@@ -120,13 +120,15 @@ The module requests **no sensitive permissions**, collects or uploads no persona
 
 ## 7. Reporting Issues
 
-Grab a **diagnostic report** before opening an issue:
+Prepare two pieces of diagnostic material before opening an issue:
 
-- **Preferred**: open the **Records** tab → tap the top-right upload icon to export the diagnostic text (includes the `HyperGreeze active in ...` hook summary and event history).
-- **Fallback (if the module is not responding)**: enable **Show debug logs** under Settings → Experiments & Debugging, wait for boot to finish, and run:
-  ```bash
-  adb logcat -d | grep "HyperGreeze active in"
-  ```
-  Or attach the module log exported from the framework manager (e.g. `modules_*.log` on LSPosed).
+- **Diagnostics text from Records**: open the **Records** tab → tap the top-right upload icon to export the diagnostics text (includes the `HyperGreeze active in ...` hook summary and event history).
+- **Module log from the framework manager**: export it from the Logs page on LSPosed (usually `modules_*.log`); Vector and other managers provide the equivalent export.
 
-Open an issue using the template on [GitHub Issues](https://github.com/iamqwert/HyperGreeze/issues) and attach the exported report.
+If the Records tab shows "module not responding", enable **Show debug logs** under Settings → Experiments & Debugging, wait for boot to finish, and run:
+
+```bash
+adb logcat -d | grep "HyperGreeze active in"
+```
+
+Open an issue using the template on [GitHub Issues](https://github.com/iamqwert/HyperGreeze/issues) and attach the material above.
