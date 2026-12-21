@@ -1,6 +1,7 @@
 name: 功能建议 / Feature Request
 description: 新的放行点、新的开关，或对现有行为的调整 / A new allowlist point, a new switch, or an adjustment to existing behavior
 title: "[Feature] "
+labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
@@ -9,6 +10,18 @@ body:
         所以一条建议能不能落地，多半取决于它有没有可指认的系统门控与可复现的观测方式。
 
         This module's rule of thumb is "rather change less than guess": behavior changes without runtime confirmation will not be merged. Whether a suggestion can land usually depends on whether it points to an identifiable system gate and a reproducible way to observe it.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认 / Pre-submission checklist
+      options:
+        - label: 已搜索现有 Issue，确认没有重复的功能建议 / I have searched existing issues to avoid duplicate requests
+          required: true
+        - label: 已了解本模块不保活应用、不注入 GMS，且行为改动需要可验证的系统门控依据 / I understand this module does not keep apps alive or inject into GMS, and behavior changes require verifiable system gates
+          required: true
+        - label: 我同意遵守本项目的行为准则（CODE_OF_CONDUCT.md） / I agree to follow this project's Code of Conduct
+          required: true
 
   - type: textarea
     id: problem

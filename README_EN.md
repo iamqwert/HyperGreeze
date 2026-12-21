@@ -75,6 +75,12 @@ For hook details and ROM internals, see [Technical Docs (FCM_HOOK_TECH_DOC.md)](
 
 ---
 
+## Community & Contributing
+
+- [Support](.github/SUPPORT.md) · [Contributing](CONTRIBUTING.md) · [Security Policy](.github/SECURITY.md) · [Accessibility](.github/ACCESSIBILITY.md) · [Code of Conduct](.github/CODE_OF_CONDUCT.md)
+
+---
+
 ## Acknowledgements
 
 This fork builds on and references the work of:

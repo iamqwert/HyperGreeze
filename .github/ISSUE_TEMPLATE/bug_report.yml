@@ -1,6 +1,7 @@
 name: 问题反馈 / Bug Report
 description: 推送收不到、模块不生效、界面异常等 / Pushes not arriving, module not working, UI issues, etc.
 title: "[Bug] "
+labels: ["bug", "triage"]
 body:
   - type: markdown
     attributes:
@@ -10,6 +11,18 @@ body:
         本模块不保活应用、不阻止系统回收，也不修改 GMS 的处理逻辑；这些行为不属缺陷。描述现象时请分清「收不到推送」和「收到得晚」。
 
         Before filing, please read Troubleshooting & FAQ and Known Boundaries & Privacy in the help pages linked above. This module does not keep apps alive, does not prevent the system from reclaiming them, and does not change how GMS processes messages; those behaviors are not bugs. Please distinguish "no push at all" from "push arrives late".
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认 / Pre-submission checklist
+      options:
+        - label: 已阅读使用帮助（HELP.md / HELP_EN.md）的常见问题与已知边界，确认非「不保活 / 系统回收 / 代理未直连」问题 / I have read Troubleshooting & Known Boundaries and confirmed this is not about keep-alive, system reclamation, or proxy routing
+          required: true
+        - label: 已搜索现有 Issue，确认未重复提交 / I have searched existing issues to avoid duplicates
+          required: true
+        - label: 已检查诊断文本与日志不含敏感隐私信息，并同意遵守行为准则（CODE_OF_CONDUCT.md） / I have checked that my diagnostics/logs contain no sensitive personal data and I agree to follow the Code of Conduct
+          required: true
 
   - type: input
     id: device
@@ -47,23 +60,44 @@ body:
     validations:
       required: false
 
+  - type: dropdown
+    id: category
+    attributes:
+      label: 问题类型 / Issue category
+      description: 选择最接近当前现象的分类 / Select the category that best matches the symptom
+      options:
+        - 收不到推送 / No push arrives
+        - 推送到达较晚 / Push arrives late
+        - 模块未激活或未响应 / Module inactive or not responding
+        - 界面或设置异常 / UI or settings issue
+        - 其他 / Other
+    validations:
+      required: true
+
   - type: textarea
     id: diagnostics
     attributes:
       label: 诊断文本 / Diagnostics text
       description: |
-        需要同时提供两项材料：
-        ① 应用「记录」页 → 右上角上传图标 → 导出诊断文本，把文件内容整段粘贴到这里（已含机型、系统版本、模块版本、钩子装载摘要和最近的事件）。
-        ② 框架管理器导出的模块日志（如 LSPosed 的「日志」页 → 导出，文件名形如 `modules_*.log`；Vector 等管理器同样导出对应日志）。
+        应用「记录」页 → 右上角上传图标 → 导出诊断文本，把文件内容整段粘贴到这里（已含机型、系统版本、模块版本、钩子装载摘要和最近的事件）。
         如果记录页显示「模块未响应查询」，请直接说明，并附上 `adb logcat -d | grep "HyperGreeze active in"` 的输出。
 
-        Please provide both:
-        (1) the diagnostics text exported from the Records tab (tap the upload icon in the top-right corner) — paste its full contents here;
-        (2) the module log exported from your framework manager (e.g. LSPosed: Logs page → Export, usually `modules_*.log`).
-        If the Records tab shows "module not responding", say so and attach the output of `adb logcat -d | grep "HyperGreeze active in"`.
+        Export the diagnostics text from the Records tab (tap the upload icon in the top-right corner) and paste its full contents here.
+        If the Records tab shows "module not responding", say so and paste the output of `adb logcat -d | grep "HyperGreeze active in"`.
       render: text
     validations:
       required: true
+
+  - type: upload
+    id: module_log
+    attributes:
+      label: 框架模块日志与截图 / Framework module log and screenshots
+      description: |
+        请上传框架管理器导出的模块日志（如 LSPosed 的「日志」页 → 导出，文件名形如 `modules_*.log`；Vector 等管理器同样导出对应日志），也可附带界面截图。
+
+        Please upload the module log exported from your framework manager (e.g. LSPosed: Logs page → Export, usually `modules_*.log`), plus any relevant screenshots.
+    validations:
+      required: false
 
   - type: textarea
     id: steps

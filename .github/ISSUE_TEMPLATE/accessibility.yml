@@ -1,0 +1,91 @@
+name: 无障碍反馈 / Accessibility Report
+description: 读屏（TalkBack）、大字号、对比度、焦点导航等无障碍问题 / TalkBack, large text, contrast, focus navigation, or other accessibility barriers
+title: "[A11y] "
+labels: ["accessibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前可先查看 `.github/ACCESSIBILITY.md` 了解当前已做支持与已知限制。
+        此模板无需附带系统 Hook 诊断文本或框架日志。
+
+        Before filing, you can check `.github/ACCESSIBILITY.md` for current support and known limitations. System hook diagnostics and framework logs are not required here.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认 / Pre-submission checklist
+      options:
+        - label: 已查看无障碍说明（ACCESSIBILITY.md）并搜索现有 Issue，确认未重复提交 / I have checked ACCESSIBILITY.md and searched existing issues to avoid duplicates
+          required: true
+        - label: 我同意遵守本项目的行为准则（CODE_OF_CONDUCT.md） / I agree to follow this project's Code of Conduct
+          required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 机型 / Device
+      description: 设置「我的设备」里显示的完整名称 / Full model name shown under Settings → About device
+      placeholder: REDMI K90 Pro Max
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: 系统版本 / OS version
+      description: HyperOS 版本与 Android 版本 / HyperOS version and Android version
+      placeholder: HyperOS 4.0.6.0 / Android 17
+    validations:
+      required: true
+
+  - type: input
+    id: module
+    attributes:
+      label: 模块版本 / Module version
+      description: 应用「关于」页里的版本号 / Version number shown on the About page
+      placeholder: 5.0.0 (70)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ui_style
+    attributes:
+      label: 界面风格 / UI style
+      description: 出现问题时应用正在使用的界面风格 / The UI style active when the barrier occurred
+      options:
+        - Material 3 Expressive
+        - Miuix
+        - 两者均有 / Both
+        - 不确定 / Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: assistive_tech
+    attributes:
+      label: 辅助功能与设置 / Assistive technology and settings
+      description: 例如 TalkBack 及版本、系统字体缩放比例、高对比度文字等 / e.g. TalkBack version, system font scale, high-contrast text
+      placeholder: TalkBack 15.x / 字体缩放 130%
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作路径与现象 / Steps and barrier description
+      description: 请写明页面与操作路径、预期结果，以及实际遇到的障碍 / Describe the screen and navigation steps, expected behavior, and actual barrier
+      placeholder: |
+        1. 打开应用「记录」页
+        2. 使用 TalkBack 逐项滑动
+        3. 预期：简洁播报每条事件摘要；实际：单条事件朗读过长且难以跳过
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息 / Additional information
+      description: "可选：截图、录屏或改进建议 / Optional: screenshots, screen recordings, or suggested improvements"
+    validations:
+      required: false

@@ -75,6 +75,12 @@
 
 ---
 
+## 社区与参与
+
+- [获取支持](.github/SUPPORT.md) · [参与贡献](CONTRIBUTING.md) · [安全策略](.github/SECURITY.md) · [无障碍说明](.github/ACCESSIBILITY.md) · [行为准则](.github/CODE_OF_CONDUCT.md)
+
+---
+
 ## 致谢
 
 本项目最初基于以下开源项目与贡献者：

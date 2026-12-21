@@ -2,14 +2,15 @@
 
 感谢愿意改进 HyperGreeze。本项目面向 HyperOS 3 / 4，直接 Hook 系统框架，改动面小但影响面大，因此合入标准偏向「有依据、可验证、不越界」。
 
-参与本项目即表示同意遵守 [行为准则](CODE_OF_CONDUCT.md)。
+参与本项目即表示同意遵守 [行为准则](.github/CODE_OF_CONDUCT.md)。
 
 ## 反馈问题
 
 - 先阅读 [使用帮助](HELP.md)（英文：[HELP_EN.md](HELP_EN.md)），确认现象是否属于已知边界。
 - 通过 [Issues](https://github.com/iamqwert/HyperGreeze/issues) 按模板反馈，并附上应用「记录」页导出的诊断文本。
 - 不要在公开 Issue 中粘贴账号、设备序列号等敏感信息。
-- 安全问题请按 [安全策略](SECURITY.md) 私下报告，不要开公开 Issue。
+- 安全问题请按 [安全策略](.github/SECURITY.md) 私下报告，不要开公开 Issue。
+- 首次参与代码或文档贡献时，可在 [Issues](https://github.com/iamqwert/HyperGreeze/issues) 筛选 `good first issue` 或 `help wanted` 标签（常见低门槛方向包括双语文档校对、界面细节、单元测试及 [无障碍说明](.github/ACCESSIBILITY.md) 中的待完善项）。
 
 ## 开发环境
 

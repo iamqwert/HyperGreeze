@@ -21,7 +21,7 @@
 
 ## 报告无障碍障碍
 
-- 通过 [Issues](https://github.com/iamqwert/HyperGreeze/issues) 按模板提交，并在标题注明「无障碍 / Accessibility」。
+- 通过 [Issues](https://github.com/iamqwert/HyperGreeze/issues) 选择 **「无障碍反馈 / Accessibility Report」** 模板提交。
 - 请说明机型、HyperOS / Android 版本、模块版本、使用的辅助功能（如 TalkBack 及版本）、操作路径，以及预期结果与实际结果。
 - 涉及安全或隐私问题请按 [安全策略](SECURITY.md) 私下报告。
 
@@ -29,5 +29,5 @@
 
 - 新增或修改控件时补充语义标签与状态描述，装饰性元素标记 `contentDescription = null`。
 - 保证可点击区域足够大、文字对比度达标。
-- 修改播报逻辑时参考 [A11yUtils.kt](HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/A11yUtils.kt)，确保无障碍服务关闭或抛出异常时不崩溃。
-- 界面改动的风格边界与验证要求见 [参与贡献](CONTRIBUTING.md)。
+- 修改播报逻辑时参考 [A11yUtils.kt](../HyperGreeze/src/main/java/io/github/iamqwert/hypergreeze/A11yUtils.kt)，确保无障碍服务关闭或抛出异常时不崩溃。
+- 界面改动的风格边界与验证要求见 [参与贡献](../CONTRIBUTING.md)。

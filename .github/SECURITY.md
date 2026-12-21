@@ -11,7 +11,7 @@
 1. 打开本仓库的 **Security** 标签页。
 2. 点击 **Report a vulnerability**，填写报告内容后提交。
 
-若该入口不可用，请通过 GitHub 的 [Report abuse](https://github.com/contact/report-abuse) 渠道联系维护者，并注明仓库 `iamqwert/HyperGreeze`。
+若该入口不可用，请发送邮件至 [4041610@gmail.com](mailto:4041610@gmail.com) 私下联系维护者，并在主题中注明仓库 `iamqwert/HyperGreeze`。
 
 一份有用的报告通常包含：
 
@@ -30,7 +30,7 @@
 - 更新检查、发布流程或签名校验环节的缺陷；
 - 其他可能导致用户设备安全性下降的模块缺陷。
 
-以下内容不属于安全问题，请按 [参与贡献](CONTRIBUTING.md) 中的方式反馈：
+以下内容不属于安全问题，请按 [参与贡献](../CONTRIBUTING.md) 中的方式反馈：
 
 - 推送延迟或收不到、耗电增加、应用被系统回收等使用问题；
 - 与特定机型、系统版本或第三方模块的兼容性问题；
@@ -42,4 +42,4 @@
 
 ## 下载与校验
 
-正式安装包只从 [GitHub Releases](https://github.com/iamqwert/HyperGreeze/releases) 下载，由 CI 使用正式签名密钥构建。请不要安装来源不明的包；本地验证用的 debug 签名包仅限自测，不可用于分发（详见 [参与贡献](CONTRIBUTING.md)）。
+正式安装包只从 [GitHub Releases](https://github.com/iamqwert/HyperGreeze/releases) 下载，由 CI 使用正式签名密钥构建。请不要安装来源不明的包；本地验证用的 debug 签名包仅限自测，不可用于分发（详见 [参与贡献](../CONTRIBUTING.md)）。
