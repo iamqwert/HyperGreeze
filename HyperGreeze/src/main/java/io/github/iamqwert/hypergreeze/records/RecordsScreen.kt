@@ -2,9 +2,8 @@
     androidx.compose.foundation.ExperimentalFoundationApi::class,
     // The tooltip wrapper's default position is an experimental M3 type.
     androidx.compose.material3.ExperimentalMaterial3Api::class,
-    // The Material look's pull indicator is the M3 Expressive contained one
-    // (ContainedLoadingIndicator) — the same spinner the apps page pulls, only
-    // seated so it pushes the content down instead of floating over it.
+    // The Material look's pull indicator is the official M3 Expressive
+    // LoadingIndicator.
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
 )
 
@@ -51,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -459,10 +459,11 @@ fun RecordsScreen(
                     .fillMaxWidth()
                     .clipToBounds(),
                 indicator = {
-                    M3PullIndicator(
+                    PullToRefreshDefaults.LoadingIndicator(
                         state = pullState,
                         isRefreshing = refreshing,
-                        modifier = Modifier.align(Alignment.TopCenter)
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        maxDistance = PULL_INDICATOR_MAX_DISTANCE
                     )
                 }
             ) {

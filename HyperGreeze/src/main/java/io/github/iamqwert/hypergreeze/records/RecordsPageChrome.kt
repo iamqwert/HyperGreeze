@@ -2,9 +2,7 @@
     androidx.compose.foundation.ExperimentalFoundationApi::class,
     // The tooltip wrapper's default position is an experimental M3 type.
     androidx.compose.material3.ExperimentalMaterial3Api::class,
-    // The Material look's pull indicator is the M3 Expressive contained one
-    // (ContainedLoadingIndicator) — the same spinner the apps page pulls, only
-    // seated so it pushes the content down instead of floating over it.
+    // The Material look's tabs use the M3 Expressive toggle button shapes.
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
 )
 
@@ -26,7 +24,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalToggleButton
@@ -39,17 +36,14 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,41 +101,14 @@ private val PageTab.symbolRes: Int
  * hoisted ScrollState); Material keeps the plain `when` switch.
  */
 
-/** Official contained-indicator container size (48dp). */
-private val PULL_INDICATOR_SIZE = 48.dp
-
 /** Deeper than the official 80dp: the strips sit right on the content here. */
 internal val PULL_INDICATOR_THRESHOLD = 120.dp
 
-/** Gap under the strips so the indicator clears the category strip (48dp). */
-private val PULL_INDICATOR_GAP = 48.dp
-
-/** M3E contained pull indicator, matching the apps page, but resting at [PULL_INDICATOR_GAP]. */
-@Composable
-internal fun M3PullIndicator(
-    state: PullToRefreshState,
-    isRefreshing: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val gapPx = with(LocalDensity.current) { PULL_INDICATOR_GAP.toPx() }
-    Box(
-        modifier = modifier
-            .size(PULL_INDICATOR_SIZE)
-            .graphicsLayer {
-                val fraction = state.distanceFraction
-                // Hidden above the box at f=0; rests at the gap at f=1, then spins.
-                translationY = fraction.coerceIn(0f, 1f) * (size.height + gapPx) - size.height
-                rotationZ = if (fraction > 1f) -(fraction - 1f) * 180f else 0f
-            }
-    ) {
-        // Both states start at SoftBurst, so no Crossfade between them.
-        if (isRefreshing) {
-            ContainedLoadingIndicator()
-        } else {
-            ContainedLoadingIndicator(progress = { state.distanceFraction })
-        }
-    }
-}
+/**
+ * Max travel that leaves the official 48dp LoadingIndicator resting 48dp below
+ * the box top, clearing the Events category strip (48dp).
+ */
+internal val PULL_INDICATOR_MAX_DISTANCE = 96.dp
 
 /** `hypergreeze-diagnostics-20261024-2230.txt` — sorts by time in any picker. */
 internal fun exportFileName(): String {

@@ -43,6 +43,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -72,10 +73,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick as semanticsOnClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
@@ -356,6 +359,9 @@ internal fun LazyItemScope.AppRow(
             .heightIn(min = 72.dp)
             .semantics {
                 contentDescription = description
+                if (!multiSelect && !exempt) {
+                    role = Role.Switch
+                }
                 if (multiSelect && !exempt) {
                     selected = rowSelected
                 }
@@ -544,61 +550,49 @@ internal fun LazyItemScope.AppRow(
                 )
             } else {
                 val m3Effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                val animatedTint by animateColorAsState(
-                    targetValue = statusTint,
-                    animationSpec = m3ColorEffects,
-                    label = "AppRowStatusTint"
-                )
-                Box(
-                    modifier = Modifier.size(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AnimatedContent(
-                        targetState = multiSelect,
-                        transitionSpec = {
-                            (fadeIn(m3Effects) + scaleIn(initialScale = 0.82f, animationSpec = m3Effects)) togetherWith
-                                (fadeOut(m3Effects) + scaleOut(targetScale = 0.82f, animationSpec = m3Effects))
-                        },
-                        contentAlignment = Alignment.Center,
-                        label = "AppRowTrailingControl"
-                    ) { inMultiSelect ->
-                        if (inMultiSelect) {
-                            // The Material look's batch rows answer with their own checkbox, the
-                            // M3 multi-select language, mirroring the Miuix branch above: the
-                            // staged state lives at the trailing edge instead of the saved
-                            // allowlist glyph, which under batch semantics would be a readout
-                            // that never moves while the tap rewrites something else. Silent in
-                            // the a11y tree for the same reason — the row carries the state.
-                            //
-                            // When selectedWash is true the card wears primaryContainer, so the
-                            // box pairs with onPrimaryContainer / primaryContainer (>=4.54:1
-                            // across all 144 palette combos) instead of default primary (which
-                            // drops below 2:1 on MONOCHROME light).
-                            val scheme = MaterialTheme.colorScheme
-                            Checkbox(
-                                checked = rowSelected,
-                                onCheckedChange = null,
-                                colors = if (selectedWash) {
-                                    CheckboxDefaults.colors(
-                                        checkedColor = scheme.onPrimaryContainer,
-                                        checkmarkColor = scheme.primaryContainer,
-                                        uncheckedColor = scheme.onPrimaryContainer
-                                    )
-                                } else {
-                                    CheckboxDefaults.colors()
-                                },
-                                modifier = Modifier.clearAndSetSemantics {}
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(
-                                    if (checked) R.drawable.ic_status_enabled else R.drawable.ic_status_disabled
-                                ),
-                                contentDescription = null,
-                                tint = animatedTint,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
+                val m3Spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                AnimatedContent(
+                    targetState = multiSelect,
+                    transitionSpec = {
+                        (fadeIn(m3Effects) + scaleIn(initialScale = 0.82f, animationSpec = m3Spatial)) togetherWith
+                            (fadeOut(m3Effects) + scaleOut(targetScale = 0.82f, animationSpec = m3Spatial))
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "AppRowTrailingControl"
+                ) { inMultiSelect ->
+                    if (inMultiSelect) {
+                        // The Material look's batch rows answer with their own checkbox, the
+                        // M3 multi-select language, mirroring the Miuix branch above: the
+                        // staged state lives at the trailing edge instead of the saved
+                        // allowlist glyph, which under batch semantics would be a readout
+                        // that never moves while the tap rewrites something else. Silent in
+                        // the a11y tree for the same reason — the row carries the state.
+                        //
+                        // When selectedWash is true the card wears primaryContainer, so the
+                        // box pairs with onPrimaryContainer / primaryContainer (>=4.54:1
+                        // across all 144 palette combos) instead of default primary (which
+                        // drops below 2:1 on MONOCHROME light).
+                        val scheme = MaterialTheme.colorScheme
+                        Checkbox(
+                            checked = rowSelected,
+                            onCheckedChange = null,
+                            colors = if (selectedWash) {
+                                CheckboxDefaults.colors(
+                                    checkedColor = scheme.onPrimaryContainer,
+                                    checkmarkColor = scheme.primaryContainer,
+                                    uncheckedColor = scheme.onPrimaryContainer
+                                )
+                            } else {
+                                CheckboxDefaults.colors()
+                            },
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
+                    } else {
+                        Switch(
+                            checked = checked,
+                            onCheckedChange = { _ -> onClick() },
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
                     }
                 }
             }
@@ -647,17 +641,35 @@ private fun RowBadge(
     content: Color,
     modifier: Modifier = Modifier
 ) {
-    val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
+    val style = if (LocalUiStyle.current.isMiuixBased) {
+        TextStyle(
+            fontSize = MiuixTheme.textStyles.footnote2.fontSize,
+            fontWeight = FontWeight.Medium
+        )
+    } else {
+        MaterialTheme.typography.labelSmall
+    }
+    if (!LocalUiStyle.current.isMiuixBased) {
+        Surface(
+            modifier = modifier.padding(start = 6.dp),
+            shape = MaterialTheme.shapes.small,
+            color = container,
+            contentColor = content
+        ) {
+            AppText(
+                text = text,
+                style = style,
+                color = content,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 6.dp, top = 2.dp, end = 6.dp, bottom = 2.dp)
+            )
+        }
+        return
+    }
+    val radius = with(LocalDensity.current) { 8.dp.toPx() }
     AppText(
         text = text,
-        style = if (LocalUiStyle.current.isMiuixBased) {
-            TextStyle(
-                fontSize = MiuixTheme.textStyles.footnote2.fontSize,
-                fontWeight = FontWeight.Medium
-            )
-        } else {
-            MaterialTheme.typography.labelSmall
-        },
+        style = style,
         color = content,
         maxLines = 1,
         modifier = modifier

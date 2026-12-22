@@ -2,7 +2,6 @@ package io.github.iamqwert.hypergreeze.ui
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -20,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge as M3Badge
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
@@ -55,7 +54,7 @@ import io.github.iamqwert.hypergreeze.theme.ThemeEngine
 import io.github.iamqwert.hypergreeze.theme.emphasizedBodyLarge
 import io.github.iamqwert.hypergreeze.theme.emphasizedValueStyle
 import kotlin.math.min
-import top.yukonga.miuix.kmp.basic.Badge
+import top.yukonga.miuix.kmp.basic.Badge as MiuixBadge
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
@@ -574,29 +573,17 @@ fun NavCard(
 
 /**
  * The "a newer release exists" mark on an update row, in each look's own
- * language.
- *
- * Material keeps the 8dp dot this app has always drawn: M3 has no badge in a
- * list row, and a dot is the quietest thing that can carry the meaning.
- *
- * Miuix hands the same meaning to [Badge] — the library's own mark, the one the
- * system settings put on a row that has something new. Its 6dp circle and its
- * `error` fill are the library's tokens, so the dot stops being a shape this
- * app invented and starts matching every other badge on the device. Colour
- * alone says nothing to a screen reader in either look, hence the label.
+ * language: the official [M3Badge] under Material, the library's [MiuixBadge]
+ * under Miuix. Colour alone says nothing to a screen reader, hence the label.
  */
 @Composable
 fun UpdateBadgeDot(description: String, modifier: Modifier = Modifier) {
+    val badgeModifier = modifier.semantics { contentDescription = description }
     if (LocalUiStyle.current.isMiuixBased) {
-        Badge(modifier = modifier.semantics { contentDescription = description })
-        return
+        MiuixBadge(modifier = badgeModifier)
+    } else {
+        M3Badge(modifier = badgeModifier)
     }
-    Box(
-        modifier = modifier
-            .size(8.dp)
-            .semantics { contentDescription = description }
-            .background(MaterialTheme.colorScheme.error, CircleShape)
-    )
 }
 
 /**
