@@ -354,7 +354,7 @@
     <string name="records_event_broadcast_no_response">Broadcast no response</string>
     <string name="records_event_other">Other</string>
     <string name="records_event_restart">GMS restarted</string>
-    <string name="records_event_sampling_gap">About %1$s of events were lost between samples</string>
+    <string name="records_event_sampling_gap">About %3$s of events were lost between %1$s and %2$s</string>
     <string name="records_event_sampling_gap_plain">Events were lost between samples</string>
     <string name="records_doze_entering">Entering Doze</string>
     <string name="records_doze_exiting">Exiting Doze</string>

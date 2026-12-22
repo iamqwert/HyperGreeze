@@ -122,7 +122,10 @@ object RecordsStore {
      * Dedupe cursor: the parsed event list is the same ring re-read on every
      * poll, so accept only events newer than the stored cursor. When the pid
      * moves, the ring is empty again — take the whole list and insert one
-     * [GcmEvent.EventKind.GmsRestart] marker so the gap is visible.
+     * [GcmEvent.EventKind.GmsRestart] marker plus one [GcmEvent.EventKind.SamplingGap]
+     * marker covering the unobserved window (last capture to the first line of
+     * the new ring, or to now when that ring is empty). The restart marker is
+     * stamped at capture time, not the real restart time, which is unknown.
      *
      * The ring is append-only, so it always holds a continuous run of lines
      * ending at its newest one. If its OLDEST line is newer than the cursor,
@@ -166,29 +169,51 @@ object RecordsStore {
                     event.ts > cursor.ts || (event.ts == cursor.ts && event.text != cursor.text)
                 }
             }
+            val ringOldest = dump.events.minByOrNull { it.ts }
             val marker = if (restarted) {
                 listOf(GcmEvent(now, -1, GcmEvent.EventKind.GmsRestart, ""))
             } else {
                 emptyList()
             }
-            // Overflow is only readable while the pid is unchanged: after a
-            // restart the ring starts empty by design and the cursor is
-            // meaningless, which [marker] already reports.
-            val ringOldest = dump.events.minByOrNull { it.ts }
-            val lostMs = if (!restarted && cursor.pid == dump.snapshot.pid &&
-                cursor.ts > 0 && ringOldest != null &&
-                ringOldest.ts - cursor.ts >= GAP_FLOOR_MS
-            ) {
-                ringOldest.ts - cursor.ts
+            // Two ways the archive can miss time between two samples:
+            //  - same pid: the ring overwrote its oldest lines before this poll
+            //    read them (cursor was the newest line last time, ringOldest is
+            //    the oldest line now);
+            //  - pid changed: the old ring is gone with the process. The last
+            //    observed moment is the previous capture's `fetchedAt` (or its
+            //    newest event when no timestamp exists), and new data resumes at
+            //    the new ring's oldest line — or at `now` when the new ring is
+            //    still empty. The real restart time is unknown, so the gap spans
+            //    the whole unobserved window instead.
+            val gapEnd: Long
+            val lostMs: Long
+            if (restarted) {
+                val lastObserved = stored.fetchedAt.takeIf { it > 0 }
+                    ?: cursor.ts.takeIf { it > 0 }
+                    ?: 0L
+                gapEnd = ringOldest?.ts ?: now
+                lostMs = if (lastObserved > 0 && gapEnd > lastObserved) {
+                    gapEnd - lastObserved
+                } else {
+                    0L
+                }
             } else {
-                0L
+                gapEnd = ringOldest?.ts ?: 0L
+                lostMs = if (cursor.pid == dump.snapshot.pid &&
+                    cursor.ts > 0 && ringOldest != null &&
+                    ringOldest.ts - cursor.ts >= GAP_FLOOR_MS
+                ) {
+                    ringOldest.ts - cursor.ts
+                } else {
+                    0L
+                }
             }
-            val gapMarker = if (lostMs > 0 && ringOldest != null) {
+            val gapMarker = if (lostMs >= GAP_FLOOR_MS && gapEnd > 0) {
                 listOf(
                     GcmEvent(
                         // Sits at the boundary where the loss happened, not at
                         // `now`: the rows around it are the evidence.
-                        ts = ringOldest.ts,
+                        ts = gapEnd,
                         net = -1,
                         kind = GcmEvent.EventKind.SamplingGap,
                         text = "${GcmEvent.EventKind.SamplingGap.name} ${lostMs / 1000}s"

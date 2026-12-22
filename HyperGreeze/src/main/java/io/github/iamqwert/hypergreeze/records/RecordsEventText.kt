@@ -427,12 +427,23 @@ internal fun eventTitle(
         }
         else -> stringResource(eventTitleRes(kind))
     }
-    // The store's overflow marker. The seconds it covers are the only useful
-    // part: "the page is missing this much of the timeline" is the reading.
+    // The store's overflow/restart marker. The marker's own timestamp is the
+    // end of the gap and `SamplingGap Ns` carries its length, so both clock
+    // bounds are recoverable; "missing from A to B (about X)" is the reading.
     GcmEvent.EventKind.SamplingGap -> {
         val seconds = GcmDumpParser.parseSamplingGapSeconds(event.text)
-        if (seconds != null && seconds > 0) {
-            stringResource(R.string.records_event_sampling_gap, secondsText(seconds.toInt(), strings))
+        val start = if (seconds != null && seconds > 0) {
+            event.ts - seconds * 1000L
+        } else {
+            0L
+        }
+        if (seconds != null && seconds > 0 && start > 0) {
+            stringResource(
+                R.string.records_event_sampling_gap,
+                timeOf(start),
+                timeOf(event.ts),
+                secondsText(seconds.toInt(), strings)
+            )
         } else {
             stringResource(R.string.records_event_sampling_gap_plain)
         }

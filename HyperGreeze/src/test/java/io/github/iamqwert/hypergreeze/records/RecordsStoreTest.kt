@@ -100,6 +100,47 @@ class RecordsStoreTest {
     }
 
     @Test
+    fun restartInsertsGapMarkerCoveringUnobservedWindow() {
+        RecordsStore.captureTo(
+            file = file,
+            dump = dump(1, event(1_000, "a")),
+            maxRows = 100,
+            now = 2_000
+        )
+        val second = RecordsStore.captureTo(
+            file = file,
+            dump = dump(2, event(9_000, "c")),
+            maxRows = 100,
+            now = 20_000
+        )
+        val gap = second.archive.events.firstOrNull { it.kind == GcmEvent.EventKind.SamplingGap }
+        assertTrue("expected a SamplingGap marker on restart", gap != null)
+        // The new ring's oldest line is where captured history resumes.
+        assertEquals(9_000L, gap?.ts)
+        assertEquals("SamplingGap 7s", gap?.text)
+    }
+
+    @Test
+    fun restartWithEmptyRingEndsGapAtCaptureTime() {
+        RecordsStore.captureTo(
+            file = file,
+            dump = dump(1, event(1_000, "a")),
+            maxRows = 100,
+            now = 2_000
+        )
+        val second = RecordsStore.captureTo(
+            file = file,
+            dump = dump(2),
+            maxRows = 100,
+            now = 20_000
+        )
+        val gap = second.archive.events.firstOrNull { it.kind == GcmEvent.EventKind.SamplingGap }
+        assertTrue("expected a SamplingGap marker on restart", gap != null)
+        assertEquals(20_000L, gap?.ts)
+        assertEquals("SamplingGap 18s", gap?.text)
+    }
+
+    @Test
     fun overflowInsertsSamplingGapMarker() {
         RecordsStore.captureTo(
             file = file,

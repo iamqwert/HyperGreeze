@@ -348,7 +348,7 @@
     <string name="records_event_broadcast_no_response">广播无响应</string>
     <string name="records_event_other">其他</string>
     <string name="records_event_restart">GMS 已重启</string>
-    <string name="records_event_sampling_gap">两次采样之间约 %1$s的事件已丢失</string>
+    <string name="records_event_sampling_gap">%1$s 至 %2$s 之间约 %3$s的事件已丢失</string>
     <string name="records_event_sampling_gap_plain">两次采样之间的事件已丢失</string>
     <string name="records_doze_entering">进入 Doze</string>
     <string name="records_doze_exiting">退出 Doze</string>

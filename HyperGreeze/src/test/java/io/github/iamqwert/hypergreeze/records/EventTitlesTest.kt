@@ -142,8 +142,9 @@ class EventTitlesTest {
 
     @Test
     fun samplingGapFoldsHowMuchIsMissing() {
+        val ts = 1_700_000_000_000L
         val event = GcmEvent(
-            ts = 1_000,
+            ts = ts,
             net = -1,
             kind = GcmEvent.EventKind.SamplingGap,
             text = "SamplingGap 42s"
@@ -153,11 +154,16 @@ class EventTitlesTest {
 
         assertEquals(
             listOf(
-                // The inner duration is formatted first, then wrapped.
+                // The inner duration is formatted first, then wrapped with the
+                // clock bounds recovered from the marker's timestamp and length.
                 RecordingText.Call(R.string.records_seconds, listOf("42")),
                 RecordingText.Call(
                     R.string.records_event_sampling_gap,
-                    listOf("<${R.string.records_seconds}>")
+                    listOf(
+                        timeOf(ts - 42_000L),
+                        timeOf(ts),
+                        "<${R.string.records_seconds}>"
+                    )
                 )
             ),
             text.calls
