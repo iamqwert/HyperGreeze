@@ -141,9 +141,6 @@ private fun MaterialStyleTheme(content: @Composable () -> Unit) {
             popup = palette?.let { Color(it.popupBg) } ?: colorScheme.surfaceContainerHigh
         )
     }
-    // The Material look is Material 3 Expressive unconditionally — colour spec
-    // only changes colours, never the shape/motion generation.
-    val appShapes = AppShapes.Expressive
     // The edge effect: the platform `EdgeEffect` — stretch on API 31 and up, a
     // glow below that. Built as a factory rather than through the
     // (now deprecated) `LocalOverscrollConfiguration`, so the effect does not
@@ -159,8 +156,10 @@ private fun MaterialStyleTheme(content: @Composable () -> Unit) {
             glowColor = colorScheme.primary
         )
     }
-    // MotionScheme, Shapes and Typography are the official M3E set.
+    // MotionScheme, Shapes and Typography are the official M3E set; the app's
+    // own shape roles are derived from the same theme instead of a fixed table.
     MaterialExpressiveTheme(colorScheme = colorScheme) {
+        val appShapes = expressiveAppShapes()
         CompositionLocalProvider(
             LocalAppShapes provides appShapes,
             LocalIsExpressive provides true,

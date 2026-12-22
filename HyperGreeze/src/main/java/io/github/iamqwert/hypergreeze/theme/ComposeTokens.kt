@@ -24,6 +24,7 @@ package io.github.iamqwert.hypergreeze.theme
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -280,6 +281,22 @@ class AppShapes(
 
 internal fun appShapesFor(expressive: Boolean): AppShapes =
     if (expressive) AppShapes.Expressive else AppShapes.Baseline
+
+/** Derives the app's shape roles from the active [MaterialTheme.shapes] (M3E set). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun expressiveAppShapes(): AppShapes {
+    val shapes = MaterialTheme.shapes
+    return AppShapes(
+        card = shapes.largeIncreased,
+        menu = shapes.largeIncreased,
+        menuItem = shapes.small,
+        tooltip = shapes.extraSmall,
+        fab = shapes.largeIncreased,
+        groupOuter = shapes.largeIncreased,
+        groupInner = shapes.extraSmall
+    )
+}
 
 val LocalAppShapes = staticCompositionLocalOf { AppShapes.Baseline }
 
