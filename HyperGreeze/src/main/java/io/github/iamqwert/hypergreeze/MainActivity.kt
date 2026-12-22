@@ -639,6 +639,7 @@ class MainActivity : ComponentActivity() {
             onRowClick = { handleRowTap(it) },
             onRowLongClick = { handleRowLongPress(it) },
             onRowDragSelect = { appListState.selectPackage(it) },
+            onRowDragSelectionChange = { appListState.setSelection(it) },
             loadIcon = { store?.loadIcon(it) },
             icons = iconsByPkg,
             refreshing = appListState.refreshing,
@@ -785,7 +786,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (appListState.multiSelectMode) {
-            appListState.selectPackage(app.packageName)
+            appListState.toggleSelected(app.packageName)
         } else {
             enterMultiSelect(app.packageName)
         }

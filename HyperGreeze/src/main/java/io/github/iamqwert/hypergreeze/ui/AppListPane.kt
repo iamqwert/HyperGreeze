@@ -14,7 +14,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,12 +47,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -64,11 +67,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -92,6 +97,7 @@ import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.theme.LocalAppShapes
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeout
 import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
@@ -130,6 +136,7 @@ fun AppListPane(
     onRowClick: (AppListStore.AppEntry) -> Unit,
     onRowLongClick: (AppListStore.AppEntry) -> Unit,
     onRowDragSelect: (String) -> Unit,
+    onRowDragSelectionChange: (Set<String>) -> Unit = { pkgs -> pkgs.forEach(onRowDragSelect) },
     loadIcon: (AppListStore.AppEntry) -> Unit,
     modifier: Modifier = Modifier,
     icons: Map<String, Drawable?> = emptyMap(),
@@ -139,22 +146,215 @@ fun AppListPane(
     header: (@Composable () -> Unit)? = null
 ) {
     val isMiuix = LocalUiStyle.current.isMiuixBased
+    val density = LocalDensity.current
+    val view = LocalView.current
     val m3ItemFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val m3ItemPlacementSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    val rowBounds = remember { HashMap<String, Pair<Float, Float>>() }
-    val currentOnDragSelect by rememberUpdatedState(onRowDragSelect)
-    // Resolve the row under a pointer reported in root coordinates, so a
-    // long-press drag that leaves the starting row can keep selecting rows.
-    val selectRowAtRootY: (Float) -> Unit = { rootY ->
-        val pkg = rowBounds.entries.firstOrNull { (_, bounds) ->
-            rootY >= bounds.first && rootY < bounds.second
-        }?.key
-        if (pkg != null) currentOnDragSelect(pkg)
+
+    val currentApps by rememberUpdatedState(apps)
+    val currentMultiSelect by rememberUpdatedState(multiSelect)
+    val currentSelected by rememberUpdatedState(selected)
+    val appIndexByPkg = remember(apps) {
+        apps.withIndex().associate { it.value.packageName to it.index }
     }
+    val currentAppIndexByPkg by rememberUpdatedState(appIndexByPkg)
+    val currentOnRowLongClick by rememberUpdatedState(onRowLongClick)
+    val currentOnDragSelectionChange by rememberUpdatedState(onRowDragSelectionChange)
+    val topContentPaddingPx by rememberUpdatedState(
+        with(density) { (appListOpeningAir() + topPadding).toPx() }
+    )
+    val bottomContentPaddingPx by rememberUpdatedState(
+        with(density) { bottomPadding.toPx() }
+    )
+    val hotZonePx = with(density) { 72.dp.toPx() }
+    val minAutoScrollPxPerSec = with(density) { 160.dp.toPx() }
+    val maxAutoScrollPxPerSec = with(density) { 1050.dp.toPx() }
+
+    var autoScrollSpeedPxPerSec by remember { mutableFloatStateOf(0f) }
+    var activeDragY by remember { mutableStateOf<Float?>(null) }
+    var anchorPackage by remember { mutableStateOf<String?>(null) }
+    var baseSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var dragSelectTarget by remember { mutableStateOf(true) }
+    var lastAppliedIndex by remember { mutableStateOf<Int?>(null) }
+    val nestedScrollDispatcher = remember { NestedScrollDispatcher() }
+    val noOpNestedScrollConnection = remember { object : NestedScrollConnection {} }
+
+    fun hitAppIndexAtY(pointerY: Float, clampToVisible: Boolean): Int? {
+        val layoutInfo = lazyListState.layoutInfo
+        val contentY = pointerY - layoutInfo.beforeContentPadding
+        val indexMap = currentAppIndexByPkg
+        var firstVisibleAppIdx: Int? = null
+        var firstVisibleOffset = Int.MAX_VALUE
+        var lastVisibleAppIdx: Int? = null
+        var lastVisibleEnd = Int.MIN_VALUE
+        var nearestIdx: Int? = null
+        var nearestDist = Float.MAX_VALUE
+
+        for (item in layoutInfo.visibleItemsInfo) {
+            val pkg = item.key as? String ?: continue
+            val appIdx = indexMap[pkg] ?: continue
+            val top = item.offset
+            val bottom = top + item.size
+            if (contentY >= top && contentY < bottom) {
+                return appIdx
+            }
+            if (clampToVisible) {
+                if (top < firstVisibleOffset) {
+                    firstVisibleOffset = top
+                    firstVisibleAppIdx = appIdx
+                }
+                if (bottom > lastVisibleEnd) {
+                    lastVisibleEnd = bottom
+                    lastVisibleAppIdx = appIdx
+                }
+                val dist = when {
+                    contentY < top -> top - contentY
+                    contentY >= bottom -> contentY - bottom
+                    else -> 0f
+                }
+                if (dist < nearestDist) {
+                    nearestDist = dist
+                    nearestIdx = appIdx
+                }
+            }
+        }
+        if (!clampToVisible) return null
+        return when {
+            firstVisibleAppIdx != null && contentY < firstVisibleOffset -> firstVisibleAppIdx
+            lastVisibleAppIdx != null && contentY >= lastVisibleEnd -> lastVisibleAppIdx
+            else -> nearestIdx
+        }
+    }
+
+    fun applyAnchorRange(targetIdx: Int) {
+        val list = currentApps
+        val anchorPkg = anchorPackage ?: return
+        val anchorIdx = currentAppIndexByPkg[anchorPkg] ?: return
+        if (targetIdx !in list.indices || lastAppliedIndex == targetIdx) return
+        lastAppliedIndex = targetIdx
+        val start = minOf(anchorIdx, targetIdx)
+        val end = maxOf(anchorIdx, targetIdx)
+        val next = LinkedHashSet(baseSelection)
+        for (i in start..end) {
+            val app = list[i]
+            if (app.exempt) continue
+            if (dragSelectTarget) {
+                next.add(app.packageName)
+            } else {
+                next.remove(app.packageName)
+            }
+        }
+        currentOnDragSelectionChange(next)
+    }
+
+    fun computeAutoScrollSpeed(pointerY: Float, viewportHeight: Float): Float {
+        if (viewportHeight <= 0f) return 0f
+        val half = viewportHeight * 0.5f
+        val topTrigger = (topContentPaddingPx + hotZonePx).coerceAtMost(half)
+        val bottomTrigger = (viewportHeight - bottomContentPaddingPx - hotZonePx).coerceAtLeast(half)
+        return when {
+            pointerY > bottomTrigger -> {
+                val fraction = ((pointerY - bottomTrigger) / hotZonePx).coerceIn(0f, 1f)
+                minAutoScrollPxPerSec + (maxAutoScrollPxPerSec - minAutoScrollPxPerSec) * fraction * fraction
+            }
+            pointerY < topTrigger -> {
+                val fraction = ((topTrigger - pointerY) / hotZonePx).coerceIn(0f, 1f)
+                -(minAutoScrollPxPerSec + (maxAutoScrollPxPerSec - minAutoScrollPxPerSec) * fraction * fraction)
+            }
+            else -> 0f
+        }
+    }
+
+    LaunchedEffect(autoScrollSpeedPxPerSec.compareTo(0f)) {
+        if (autoScrollSpeedPxPerSec == 0f) return@LaunchedEffect
+        var lastFrameNanos = withFrameNanos { it }
+        while (isActive && autoScrollSpeedPxPerSec != 0f) {
+            val now = withFrameNanos { it }
+            val dtSec = ((now - lastFrameNanos) / 1_000_000_000f).coerceAtMost(0.05f)
+            lastFrameNanos = now
+            val deltaPx = autoScrollSpeedPxPerSec * dtSec
+            // Route programmatic auto-scroll through NestedScrollDispatcher so
+            // parent top-bar scroll behaviors (Miuix GlassTopAppBar collapse +
+            // progressive blur, and M3 collapsing bar) stay in sync. SideEffect
+            // keeps pull-to-refresh from firing when auto-scrolling back to top.
+            val available = Offset(0f, -deltaPx)
+            val preConsumed = nestedScrollDispatcher.dispatchPreScroll(
+                available,
+                NestedScrollSource.SideEffect
+            )
+            val remainingAfterPre = available - preConsumed
+            val listConsumed = if (remainingAfterPre.y != 0f) {
+                lazyListState.scrollBy(-remainingAfterPre.y)
+            } else {
+                0f
+            }
+            val consumedByList = Offset(0f, -listConsumed)
+            val postConsumed = nestedScrollDispatcher.dispatchPostScroll(
+                consumed = consumedByList,
+                available = remainingAfterPre - consumedByList,
+                source = NestedScrollSource.SideEffect
+            )
+            activeDragY?.let { y ->
+                hitAppIndexAtY(y, clampToVisible = true)?.let { applyAnchorRange(it) }
+            }
+            if (preConsumed.y + consumedByList.y + postConsumed.y == 0f) break
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .nestedScroll(noOpNestedScrollConnection, nestedScrollDispatcher)
+                // Long-press drag selection lives on the LazyColumn container so
+                // auto-scrolling the starting row off-screen never disposes the
+                // active gesture coroutine.
+                .pointerInput(Unit) {
+                    var dragActive = false
+                    fun clearDrag() {
+                        dragActive = false
+                        autoScrollSpeedPxPerSec = 0f
+                        activeDragY = null
+                        anchorPackage = null
+                        baseSelection = emptySet()
+                        lastAppliedIndex = null
+                    }
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset ->
+                            val hitIdx = hitAppIndexAtY(offset.y, clampToVisible = false)
+                            val app = hitIdx?.let { currentApps.getOrNull(it) }
+                            if (hitIdx == null || app == null || app.exempt) {
+                                clearDrag()
+                                return@detectDragGesturesAfterLongPress
+                            }
+                            dragActive = true
+                            anchorPackage = app.packageName
+                            activeDragY = offset.y
+                            val inMultiSelect = currentMultiSelect
+                            baseSelection = if (inMultiSelect) currentSelected.toSet() else emptySet()
+                            dragSelectTarget = !(inMultiSelect && app.packageName in baseSelection)
+                            lastAppliedIndex = null
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            if (inMultiSelect) {
+                                applyAnchorRange(hitIdx)
+                            } else {
+                                currentOnRowLongClick(app)
+                                lastAppliedIndex = hitIdx
+                            }
+                            autoScrollSpeedPxPerSec = computeAutoScrollSpeed(offset.y, size.height.toFloat())
+                        },
+                        onDrag = { change, _ ->
+                            if (!dragActive) return@detectDragGesturesAfterLongPress
+                            change.consume()
+                            val y = change.position.y
+                            activeDragY = y
+                            hitAppIndexAtY(y, clampToVisible = true)?.let { applyAnchorRange(it) }
+                            autoScrollSpeedPxPerSec = computeAutoScrollSpeed(y, size.height.toFloat())
+                        },
+                        onDragEnd = { clearDrag() },
+                        onDragCancel = { clearDrag() },
+                    )
+                }
                 .listScrollEndHaptic(),
             state = lazyListState,
             // The bottom room comes from the caller's `innerPadding` (navigation
@@ -187,11 +387,6 @@ fun AppListPane(
                     rowSelected = selected.contains(app.packageName),
                     onClick = { onRowClick(app) },
                     onLongClick = { onRowLongClick(app) },
-                    onDragSelect = selectRowAtRootY,
-                    onBoundsChanged = { top, bottom ->
-                        rowBounds[app.packageName] = top to bottom
-                    },
-                    onDisposed = { rowBounds.remove(app.packageName) },
                     onIconMissing = { loadIcon(app) },
                     modifier = if (isMiuix) {
                         Modifier
@@ -246,11 +441,9 @@ internal fun LazyItemScope.AppRow(
     rowSelected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onDragSelect: (Float) -> Unit,
-    onBoundsChanged: (Float, Float) -> Unit,
-    onDisposed: () -> Unit,
     onIconMissing: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    handleLongClickInRow: Boolean = false
 ) {
     val cardSelected = multiSelect && rowSelected
     // Miuix marks selection with a trailing checkbox and keeps the card fill;
@@ -322,9 +515,6 @@ internal fun LazyItemScope.AppRow(
         // coalesced refresh in AppListStore recompose when the icon lands.
         LaunchedEffect(packageName) { onIconMissing() }
     }
-    DisposableEffect(packageName) {
-        onDispose { onDisposed() }
-    }
 
     // Sizing wrapper around the card. `modifier` sits here (on the LazyItemScope's
     // direct child) so Modifier.animateItem() animates placement and fade cleanly.
@@ -344,10 +534,9 @@ internal fun LazyItemScope.AppRow(
             label = "AppRowContainerColor"
         ).value
     }
-    val rowCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
-    val currentOnDragSelect by rememberUpdatedState(onDragSelect)
+    val currentHandleLongClickInRow by rememberUpdatedState(handleLongClickInRow)
     // Under Miuix the row press is the library's own feedback, not an M3
     // ripple: LocalIndication carries Miuix's indication from the theme, so
     // reading it here keeps one press language per look.
@@ -384,14 +573,6 @@ internal fun LazyItemScope.AppRow(
                     Modifier
                 } else {
                     Modifier
-                        .onGloballyPositioned { coords ->
-                            rowCoords[0] = coords
-                            val top = coords.localToRoot(Offset.Zero).y
-                            val bottom = coords.localToRoot(
-                                Offset(0f, coords.size.height.toFloat())
-                            ).y
-                            onBoundsChanged(top, bottom)
-                        }
                         .indication(interactionSource, rowIndication)
                         .semantics {
                             semanticsOnClick {
@@ -401,10 +582,11 @@ internal fun LazyItemScope.AppRow(
                         }
                         .pointerInput(packageName) {
                             awaitEachGesture {
-                                // An unconsumed down: taps on the trailing
-                                // switch/checkbox belong to that control alone.
+                                // Leave the initial down unconsumed so the parent
+                                // LazyColumn's long-press drag selector and scroll
+                                // detector can observe it; taps on the trailing
+                                // switch/checkbox are already consumed by that control.
                                 val down = awaitFirstDown()
-                                down.consume()
                                 val press = PressInteraction.Press(down.position)
                                 interactionSource.tryEmit(press)
                                 var upOrCancel: PointerInputChange? = null
@@ -418,16 +600,9 @@ internal fun LazyItemScope.AppRow(
                                 }
                                 if (longPress) {
                                     interactionSource.tryEmit(PressInteraction.Release(press))
-                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                    currentOnLongClick()
-                                    // Keep tracking the same pointer after the
-                                    // long press so dragging across rows keeps
-                                    // selecting instead of scrolling the list.
-                                    drag(down.id) { change ->
-                                        change.consume()
-                                        rowCoords[0]
-                                            ?.localToRoot(change.position)
-                                            ?.let { currentOnDragSelect(it.y) }
+                                    if (currentHandleLongClickInRow) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        currentOnLongClick()
                                     }
                                 } else if (upOrCancel != null) {
                                     upOrCancel!!.consume()

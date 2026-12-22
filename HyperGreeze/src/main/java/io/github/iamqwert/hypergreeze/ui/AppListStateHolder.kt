@@ -169,6 +169,27 @@ internal class AppListStateHolder(
         }
     }
 
+    /** Batch variant used during fast drag / auto-scroll selection to emit one UI update. */
+    fun selectPackages(packages: Collection<String>) {
+        var changed = false
+        for (pkg in packages) {
+            if (selectedPkgs.add(pkg)) changed = true
+        }
+        if (changed) {
+            pushUiState()
+        }
+    }
+
+    /** Replaces the staged selection wholesale (used by anchor-range drag select/deselect). */
+    fun setSelection(packages: Collection<String>) {
+        val next = LinkedHashSet(packages)
+        if (next != selectedPkgs) {
+            selectedPkgs.clear()
+            selectedPkgs.addAll(next)
+            pushUiState()
+        }
+    }
+
     /** Select-all / deselect-all toggle for visible rows. */
     fun toggleSelectAllVisible() {
         if (!multiSelectMode) {
