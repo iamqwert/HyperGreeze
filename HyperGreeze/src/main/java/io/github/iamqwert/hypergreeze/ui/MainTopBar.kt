@@ -1,10 +1,6 @@
 package io.github.iamqwert.hypergreeze.ui
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +23,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -157,57 +154,30 @@ fun MainTopBar(
         )
         return
     }
-    val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    AnimatedContent(
-        targetState = state.multiSelect,
-        transitionSpec = { fadeIn(effectsSpec) togetherWith fadeOut(effectsSpec) },
-        modifier = modifier.fillMaxWidth(),
-        label = "MainTopBarMode",
-    ) { inMultiSelect ->
-        if (inMultiSelect) {
-            // Batch mode keeps the resting bar's own shape — the same collapsing
-            // large title. 「应用」 becomes 「已选择 N 项」 in the title slot, the
-            // leading ✕ leaves without applying, and the bar's right end carries
-            // the mode's controls: the select-all flip, then the two explicit
-            // staging actions 加入白名单 / 移出白名单. The select-all control is a
-            // single icon that states the action it offers: select_all at rest,
-            // select once everything is on.
-            //
-            // The search card lives in the list now, so it stays put across the
-            // mode's edges without a second copy here: batch is a tool over the
-            // list, not a different page.
-            Column(modifier = Modifier.fillMaxWidth()) {
-                AppTopBar(
-                    titleRes = R.string.settings_title,
-                    title = state.title,
-                    onBack = { actions.onExitMultiSelect() },
-                    navIconRes = R.drawable.ic_close,
-                    navDescRes = R.string.batch_exit,
-                    scrollBehavior = m3ScrollBehavior
-                )
-            }
-        } else {
-            // The resting M3 bar: the collapsing large title every secondary page
-            // wears, the batch entry one slot left of the overflow at its end — the
-            // same two-control bar the Miuix branch rests in. The search card is
-            // the list's first item (see MainScreen), not a bar slot.
-            Column(modifier = Modifier.fillMaxWidth()) {
-                AppTopBar(
-                    titleRes = R.string.settings_title,
-                    onBack = {},
-                    showBack = false,
-                    actions = {
-                        TopBarIconButton(
-                            painter = painterResource(R.drawable.ic_checklist),
-                            description = stringResource(R.string.batch_ops),
-                            onClick = { actions.onStartMultiSelect() }
-                        )
-                        OverflowMenu(state.overflow, actions)
-                    },
-                    scrollBehavior = m3ScrollBehavior
-                )
-            }
-        }
+    // Keep a single opaque AppTopBar across resting and batch modes instead of
+    // cross-fading two bars: cross-fading drops combined background alpha below 1
+    // (leaking scrolled rows behind the bar) and lets the exiting bar read the
+    // already-switched title for a frame.
+    Column(modifier = modifier.fillMaxWidth()) {
+        AppTopBar(
+            titleRes = R.string.settings_title,
+            title = if (state.multiSelect) state.title else null,
+            onBack = { actions.onExitMultiSelect() },
+            showBack = state.multiSelect,
+            navIconRes = R.drawable.ic_close,
+            navDescRes = R.string.batch_exit,
+            actions = {
+                if (!state.multiSelect) {
+                    TopBarIconButton(
+                        painter = painterResource(R.drawable.ic_checklist),
+                        description = stringResource(R.string.batch_ops),
+                        onClick = { actions.onStartMultiSelect() }
+                    )
+                    OverflowMenu(state.overflow, actions)
+                }
+            },
+            scrollBehavior = m3ScrollBehavior
+        )
     }
 }
 
@@ -230,7 +200,8 @@ fun TopBarIconButton(
     painter: Painter,
     description: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     // The bubble is Material's own; under Miuix [LongPressTooltip] renders the
     // button bare — HyperOS puts no long-press hint on its controls.
@@ -277,7 +248,7 @@ fun TopBarIconButton(
                 Icon(
                     painter = painter,
                     contentDescription = description,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = tint,
                     modifier = Modifier.size(24.dp)
                 )
             }

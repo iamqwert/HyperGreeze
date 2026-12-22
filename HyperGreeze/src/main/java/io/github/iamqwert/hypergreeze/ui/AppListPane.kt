@@ -3,6 +3,7 @@ package io.github.iamqwert.hypergreeze.ui
 import android.graphics.drawable.Drawable
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -465,15 +467,35 @@ internal fun LazyItemScope.AppRow(
     //
     // An exempt row is never cardSelected (it cannot be staged — see the tap
     // handlers), so its colours only have to work on the plain card.
-    val labelColor = when {
+    val isMiuix = LocalUiStyle.current.isMiuixBased
+    val m3ColorEffects = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val targetLabelColor = when {
         selectedWash -> MaterialTheme.colorScheme.onPrimaryContainer
         exempt -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val supportingColor = when {
+    val targetSupportingColor = when {
         selectedWash -> MaterialTheme.colorScheme.onPrimaryContainer
         exempt -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val labelColor = if (isMiuix) {
+        targetLabelColor
+    } else {
+        animateColorAsState(
+            targetValue = targetLabelColor,
+            animationSpec = m3ColorEffects,
+            label = "AppRowLabelColor"
+        ).value
+    }
+    val supportingColor = if (isMiuix) {
+        targetSupportingColor
+    } else {
+        animateColorAsState(
+            targetValue = targetSupportingColor,
+            animationSpec = m3ColorEffects,
+            label = "AppRowSupportingColor"
+        ).value
     }
     val statusTint = when {
         selectedWash -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -518,8 +540,6 @@ internal fun LazyItemScope.AppRow(
 
     // Sizing wrapper around the card. `modifier` sits here (on the LazyItemScope's
     // direct child) so Modifier.animateItem() animates placement and fade cleanly.
-    val isMiuix = LocalUiStyle.current.isMiuixBased
-    val m3ColorEffects = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
     val targetCardColor = if (selectedWash) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -728,9 +748,11 @@ internal fun LazyItemScope.AppRow(
                 val m3Spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
                 AnimatedContent(
                     targetState = multiSelect,
+                    modifier = Modifier.widthIn(min = 52.dp),
                     transitionSpec = {
-                        (fadeIn(m3Effects) + scaleIn(initialScale = 0.82f, animationSpec = m3Spatial)) togetherWith
-                            (fadeOut(m3Effects) + scaleOut(targetScale = 0.82f, animationSpec = m3Spatial))
+                        ((fadeIn(m3Effects) + scaleIn(initialScale = 0.82f, animationSpec = m3Spatial)) togetherWith
+                            (fadeOut(m3Effects) + scaleOut(targetScale = 0.82f, animationSpec = m3Spatial)))
+                            .using(SizeTransform(clip = false))
                     },
                     contentAlignment = Alignment.Center,
                     label = "AppRowTrailingControl"

@@ -44,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -87,7 +88,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.theme.HyperGreezeTheme
-import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh as MiuixPullToRefresh
@@ -445,15 +445,14 @@ fun MainScreen(
                     fadeOut(animationSpec = motion.defaultEffectsSpec()),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = toolbarBottom)
+                    .padding(bottom = (toolbarBottom - 8.dp).coerceAtLeast(0.dp))
             ) {
                 HorizontalFloatingToolbar(
                     expanded = true,
-                    colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                        toolbarContainerColor = LocalAppSurfaces.current.card,
-                        toolbarContentColor = MaterialTheme.colorScheme.onSurface
-                    )
+                    colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
+                    val contentTint = LocalContentColor.current
                     TopBarIconButton(
                         painter = painterResource(
                             if (topBarState.allVisibleSelected) {
@@ -469,17 +468,20 @@ fun MainScreen(
                                 R.string.select_all
                             }
                         ),
-                        onClick = { actions.onSelectAll() }
+                        onClick = { actions.onSelectAll() },
+                        tint = contentTint
                     )
                     TopBarIconButton(
                         painter = painterResource(R.drawable.ic_playlist_remove),
                         description = stringResource(R.string.batch_remove_allowlist),
-                        onClick = { actions.onBatchRemove() }
+                        onClick = { actions.onBatchRemove() },
+                        tint = contentTint
                     )
                     TopBarIconButton(
                         painter = painterResource(R.drawable.ic_playlist_add_check),
                         description = stringResource(R.string.batch_add_allowlist),
-                        onClick = { actions.onBatchAdd() }
+                        onClick = { actions.onBatchAdd() },
+                        tint = contentTint
                     )
                 }
             }
