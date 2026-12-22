@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberPlatformOverscrollFactory
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -132,29 +133,17 @@ private fun MaterialStyleTheme(content: @Composable () -> Unit) {
         }
     }
     val colorScheme = remember(palette) { palette?.toComposeColorScheme() ?: lightColorScheme() }
-    // The raised container. `AppPalette` owns the value; without a palette
-    // (preview, no usable Context) fall back to the stock scheme's `surface`,
-    // which is the same near-neutral tone the light palette would hand over.
+    // Without a palette (preview, no usable Context) fall back to the stock
+    // scheme's container steps: card one step below surface, popup two above.
     val appSurfaces = remember(palette, colorScheme) {
         AppSurfaces(
-            card = palette?.let { Color(it.cardBg) } ?: colorScheme.surface,
-            popup = palette?.let { Color(it.popupBg) } ?: colorScheme.surface
+            card = palette?.let { Color(it.cardBg) } ?: colorScheme.surfaceContainerLow,
+            popup = palette?.let { Color(it.popupBg) } ?: colorScheme.surfaceContainerHigh
         )
     }
-    // Which Material generation we are dressing as. Driven by the colour spec
-    // rather than a second preference: "Material You (2021)" and "Expressive
-    // (2025)" differ in motion and shape as much as in colour, and letting them
-    // disagree is what makes one generation feel like a skin over the other.
-    // The 2026 spec counts as Expressive too — it is the CMF colour layer ON
-    // TOP of the 2025 rules (ColorSpec2026 extends ColorSpec2025), so its
-    // shape and motion stay the Expressive set; equating it with 2021 is what
-    // made the card corners snap back from 20dp to 12dp on a Spec 2026 pick.
-    val expressive = remember(palette) {
-        val spec = palette?.scheme?.spec
-        spec == Scheme.Spec.SPEC_2025 || spec == Scheme.Spec.SPEC_2026
-    }
-    val motionScheme = remember(expressive) { motionSchemeFor(expressive) }
-    val appShapes = remember(expressive) { appShapesFor(expressive) }
+    // The Material look is Material 3 Expressive unconditionally — colour spec
+    // only changes colours, never the shape/motion generation.
+    val appShapes = AppShapes.Expressive
     // The edge effect: the platform `EdgeEffect` — stretch on API 31 and up, a
     // glow below that. Built as a factory rather than through the
     // (now deprecated) `LocalOverscrollConfiguration`, so the effect does not
@@ -170,17 +159,11 @@ private fun MaterialStyleTheme(content: @Composable () -> Unit) {
             glowColor = colorScheme.primary
         )
     }
-    // Typescale comes from ComposeTokens.kt, which is the single definition of
-    // the app's type scale — there is no second copy left for it to drift from.
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = HyperGreezeTypography,
-        shapes = HyperGreezeShapes,
-        motionScheme = motionScheme,
-    ) {
+    // MotionScheme, Shapes and Typography are the official M3E set.
+    MaterialExpressiveTheme(colorScheme = colorScheme) {
         CompositionLocalProvider(
             LocalAppShapes provides appShapes,
-            LocalIsExpressive provides expressive,
+            LocalIsExpressive provides true,
             LocalAppSurfaces provides appSurfaces,
             LocalOverscrollFactory provides overscrollFactory,
             LocalUiStyle provides UiStyle.Material
@@ -283,9 +266,8 @@ private fun MiuixStyleTheme(style: UiStyle, content: @Composable () -> Unit) {
     MiuixTheme(controller = controller) {
         val colors = MiuixTheme.colorScheme
         // Which ramp the surfaces are dressed in follows 颜色规格 as well — hidden,
-        // but read, for the reason argued above. Spec 2026 counts as expressive,
-        // exactly as it does in the Material branch: only its colour layer (CMF)
-        // is Material-only.
+        // but read, for the reason argued above. Spec 2026 counts as expressive
+        // here too: only its colour layer (CMF) is Material-only.
         val expressive = spec == ThemePrefs.SPEC_2025 || spec == ThemePrefs.SPEC_2026
         // Both Material bridges are rebuilt whenever this scope runs, and that is
         // deliberate. Miuix's `Colors` is a singleton whose roles mutate in place

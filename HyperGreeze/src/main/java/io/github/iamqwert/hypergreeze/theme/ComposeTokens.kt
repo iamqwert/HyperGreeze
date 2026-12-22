@@ -283,7 +283,11 @@ internal fun appShapesFor(expressive: Boolean): AppShapes =
 
 val LocalAppShapes = staticCompositionLocalOf { AppShapes.Baseline }
 
-/** Whether the active colour spec is Expressive (2025+) rather than Material You (2021). */
+/**
+ * Whether the active look uses M3 Expressive emphasis. The Material look is
+ * MaterialExpressiveTheme throughout and always provides `true`; the Miuix look
+ * keeps its own default (`false`).
+ */
 val LocalIsExpressive = staticCompositionLocalOf { false }
 
 /** Expressive emphasis: picks the emphasized slot on 2025+, the standard slot on 2021. */
