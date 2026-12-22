@@ -15,10 +15,8 @@
  *   everything reads that one property rather than judging pairs by hand.
  * - Surfaces: page = `surfaceContainer`, card = `surfaceBright`, popup =
  *   page's level (never the card) with no border — separation is by tone.
- * - The official token is the default, but measured consistency wins where it
- *   conflicts: menu selection uses `PrimaryContainer` (not the pink
- *   `ItemSelectedContainerColor`), and switch marks fall back via the 3:1
- *   contrast guard in `appSwitchColors`.
+ * - The official token is the default; the only measured exception is the
+ *   switch-mark contrast guard in `appSwitchColors`.
  */
 
 package io.github.iamqwert.hypergreeze.theme

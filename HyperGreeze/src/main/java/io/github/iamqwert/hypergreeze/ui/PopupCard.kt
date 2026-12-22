@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 
 /**
  * A row whose tap opens a menu: the current value sits on the right in the
- * accent, and the menu marks it with the primary container tone. The View
+ * accent, and the menu marks it with the stock selected-item tone. The View
  * version built the panel by hand inside the window; a [DropdownMenu] does the
  * positioning.
  *

@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,8 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SelectableDropdownMenuItem
@@ -48,8 +46,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
@@ -337,14 +333,10 @@ fun SettingsSwitchCard(
  * sit in the same section and a differently-shaped card reads as a different
  * kind of thing. Only the trailing control differs.
  *
- * The menu is not reinvented: the anchoring and measuring are the appearance
- * rows already proved on the About page, since both things that go wrong there
- * go wrong here. A row given `fillMaxWidth` inside the popup makes the panel
- * window-wide, and a window-wide panel cannot fit beside its anchor, so the
- * position provider abandons the anchor for the window margin and lands the
- * panel out beside the card. And material3 is pinned to a build with no
- * `menuAnchorPosition`, so bottom-end anchoring is done with
- * `matchParentSize().wrapContentSize(BottomEnd)` — see theme/ComposeTokens.kt.
+ * The menu uses the official grouped Material 3 components with their
+ * defaults: [DropdownMenuPopup] + [DropdownMenuGroup] +
+ * [SelectableDropdownMenuItem], shapes from `MenuDefaults.groupShape` /
+ * `MenuDefaults.itemShape`. Only the bottom-end anchor is app placement.
  *
  * The whole row opens the menu, matching the switch card whose whole row
  * toggles: one obvious target, no separate caret to aim at.
@@ -358,8 +350,6 @@ fun SettingsMenuCard(
     currentIndex: Int,
     onPick: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** Widest-label floor for the panel. */
-    menuMinWidth: Dp = MENU_MIN_WIDTH,
     /** Group slot, as in [SettingsSwitchCard]; the defaults are a lone row. */
     first: Boolean = true,
     last: Boolean = true,
@@ -395,7 +385,6 @@ fun SettingsMenuCard(
         return
     }
     var expanded by remember { mutableStateOf(false) }
-    val groupShapes = MenuDefaults.groupShape(index = 0, count = 1)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = connectedGroupShape(first, last, pressed = pressed)
@@ -488,36 +477,12 @@ fun SettingsMenuCard(
                 .matchParentSize()
                 .wrapContentSize(Alignment.BottomEnd)
         ) {
-            DropdownMenu(
+            DropdownMenuPopup(
                 expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier
-                    .width(IntrinsicSize.Max)
-                    .defaultMinSize(minWidth = menuMinWidth),
-                shape = groupShapes.shape,
-                // The popup level, not the card's. A dropdown comes to rest on
-                // the card it was launched from, so sharing that card's fill
-                // left the overlap with no edge at all — and the shadow that
-                // was meant to separate them is the one a dark appearance
-                // cannot show. Material's answer is tone, not an outline: the
-                // panel wears a different level of the same ramp, in both
-                // appearances. See [AppSurfaces] for the levels and the
-                // measured steps.
-                containerColor = LocalAppSurfaces.current.popup,
-                offset = DpOffset(x = -MENU_EDGE_INSET, y = MENU_ANCHOR_GAP)
+                onDismissRequest = { expanded = false }
             ) {
-                val itemColors = MenuDefaults.selectableItemColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedTrailingContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
                 DropdownMenuGroup(
-                    shapes = groupShapes,
-                    modifier = Modifier.fillMaxWidth(),
-                    containerColor = LocalAppSurfaces.current.popup,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
+                    shapes = MenuDefaults.groupShape(index = 0, count = 1)
                 ) {
                     entries.forEachIndexed { index, label ->
                         SelectableDropdownMenuItem(
@@ -530,9 +495,7 @@ fun SettingsMenuCard(
                             shapes = MenuDefaults.itemShape(
                                 index = index,
                                 count = entries.size
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = itemColors
+                            )
                         )
                     }
                 }

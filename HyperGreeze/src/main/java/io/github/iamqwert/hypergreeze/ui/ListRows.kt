@@ -37,17 +37,12 @@ import kotlin.math.min
 
 // Menu metrics: DropdownMenu already adds 8dp vertical padding, so rows carry none;
 // 48dp height meets the M3 touch-target floor and the ripple clips to the rounded plate.
-val MENU_ANCHOR_GAP = 4.dp
 val MENU_OUTER_PAD = 8.dp
 val MENU_ITEM_GAP = 8.dp
 val MENU_ITEM_PAD_H = 10.dp
 val MENU_ITEM_HEIGHT = 48.dp
-/** How far the panel sits back from the anchor's right edge. */
-val MENU_EDGE_INSET = 12.dp
 /** Floor so a two-character label still gets a menu, not a chip. */
 val MENU_MIN_WIDTH = 136.dp
-/** The overflow menu's own floor (`popup_overflow.xml` used 180dp). */
-val MENU_OVERFLOW_MIN_WIDTH = 156.dp
 
 /** Trailing slot width (switch track + gap) reserved by switch rows. */
 val SWITCH_TRACK_WIDTH = 52.dp

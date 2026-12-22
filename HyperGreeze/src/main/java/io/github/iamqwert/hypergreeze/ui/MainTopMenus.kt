@@ -1,21 +1,15 @@
 package io.github.iamqwert.hypergreeze.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -41,13 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.iamqwert.hypergreeze.R
-import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
 import io.github.iamqwert.hypergreeze.theme.LocalUiStyle
-import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
@@ -220,18 +210,10 @@ internal fun BatchActionMenu(
 
 
 /**
- * Overflow menu: the grouped panel and aligned check boxes, laid out in a
- * toolkit window instead of clamped into place by hand.
- *
- * Under Material it is a [DropdownMenuGroup] of [CheckableDropdownMenuItem]s:
- * the panel keeps the popup fill and [LocalAppShapes] `menu` radius, and the
- * checked row wears the app's paired `primaryContainer` / `onPrimaryContainer`
- * rather than the library's default selected tint. Under Miuix it stays the
- * library's overlay dropdown.
- *
- * The width is intrinsic so the two check boxes land on one vertical line, but
- * the popup is still measured from its widest row — never from the window,
- * which is what made the settings menus open at the card's left edge.
+ * Overflow menu: under Material it is the official grouped menu —
+ * [DropdownMenuPopup] + [DropdownMenuGroup] + [CheckableDropdownMenuItem]
+ * with every component token left at its Material 3 default. Under Miuix it
+ * stays the library's overlay dropdown.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -337,49 +319,34 @@ internal fun OverflowMenu(state: OverflowState, actions: MainActions) {
                 )
             }
         }
-        val groupShapes = MenuDefaults.groupShape(index = 0, count = 1)
-        DropdownMenu(
+        DropdownMenuPopup(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier
-                .width(IntrinsicSize.Max)
-                .defaultMinSize(minWidth = MENU_OVERFLOW_MIN_WIDTH),
-            shape = groupShapes.shape,
-            // Popup level, as every dropdown — see LocalAppSurfaces.
-            containerColor = LocalAppSurfaces.current.popup,
-            offset = DpOffset(x = -MENU_EDGE_INSET, y = 0.dp)
         ) {
-            val itemColors = MenuDefaults.selectableItemColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                selectedTrailingContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
             DropdownMenuGroup(
-                shapes = groupShapes,
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = LocalAppSurfaces.current.popup,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp
+                shapes = MenuDefaults.groupShape(index = 0, count = 1)
             ) {
-                CheckableDropdownMenuItem(
-                    checked = state.excludeMiPushApps,
-                    onCheckedChange = { expanded = false; actions.onToggleExcludeMiPush() },
-                    text = { Text(stringResource(R.string.exclude_mipush_apps)) },
-                    shapes = MenuDefaults.itemShape(index = 0, count = 2),
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingContent = { OverflowCheckbox(state.excludeMiPushApps) },
-                    colors = itemColors
-                )
-                CheckableDropdownMenuItem(
-                    checked = state.showSystemApps,
-                    onCheckedChange = { expanded = false; actions.onToggleShowSystemApps() },
-                    text = { Text(stringResource(R.string.show_system_apps)) },
-                    shapes = MenuDefaults.itemShape(index = 1, count = 2),
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingContent = { OverflowCheckbox(state.showSystemApps) },
-                    colors = itemColors
-                )
+                // Adjacent checked plates carry the same selected fill and touch
+                // with no vertical gutter in Menu 1.6.0-alpha03; the 2dp group gap
+                // keeps them reading as two separate pills.
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing)
+                ) {
+                    CheckableDropdownMenuItem(
+                        checked = state.excludeMiPushApps,
+                        onCheckedChange = { expanded = false; actions.onToggleExcludeMiPush() },
+                        text = { Text(stringResource(R.string.exclude_mipush_apps)) },
+                        shapes = MenuDefaults.itemShape(index = 0, count = 2),
+                        trailingContent = { OverflowCheckbox(state.excludeMiPushApps) }
+                    )
+                    CheckableDropdownMenuItem(
+                        checked = state.showSystemApps,
+                        onCheckedChange = { expanded = false; actions.onToggleShowSystemApps() },
+                        text = { Text(stringResource(R.string.show_system_apps)) },
+                        shapes = MenuDefaults.itemShape(index = 1, count = 2),
+                        trailingContent = { OverflowCheckbox(state.showSystemApps) }
+                    )
+                }
             }
             // No "设置" row here: the bottom navigation carries settings on
             // this look, and a second entry would be two doors to one room.
@@ -399,26 +366,9 @@ internal fun OverflowMenu(state: OverflowState, actions: MainActions) {
  */
 @Composable
 private fun OverflowCheckbox(checked: Boolean) {
-    if (LocalUiStyle.current.isMiuixBased) {
-        MiuixCheckbox(
-            state = androidx.compose.ui.state.ToggleableState(checked),
-            onClick = null,
-            modifier = Modifier.clearAndSetSemantics {}
-        )
-        return
-    }
     Checkbox(
         checked = checked,
         onCheckedChange = null,
-        colors = if (checked) {
-            CheckboxDefaults.colors(
-                checkedColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                checkmarkColor = MaterialTheme.colorScheme.primaryContainer,
-                uncheckedColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        } else {
-            CheckboxDefaults.colors()
-        },
         modifier = Modifier.clearAndSetSemantics {}
     )
 }
