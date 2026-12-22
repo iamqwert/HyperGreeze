@@ -328,20 +328,21 @@ internal fun OverflowMenu(state: OverflowState, actions: MainActions) {
             ) {
                 // Adjacent checked plates carry the same selected fill and touch
                 // with no vertical gutter in Menu 1.6.0-alpha03; the 2dp group gap
-                // keeps them reading as two separate pills.
+                // keeps them reading as two separate pills. Toggling leaves the
+                // menu open so both switches can be flipped in one visit.
                 Column(
                     verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing)
                 ) {
                     CheckableDropdownMenuItem(
                         checked = state.excludeMiPushApps,
-                        onCheckedChange = { expanded = false; actions.onToggleExcludeMiPush() },
+                        onCheckedChange = { actions.onToggleExcludeMiPush() },
                         text = { Text(stringResource(R.string.exclude_mipush_apps)) },
                         shapes = MenuDefaults.itemShape(index = 0, count = 2),
                         trailingContent = { OverflowCheckbox(state.excludeMiPushApps) }
                     )
                     CheckableDropdownMenuItem(
                         checked = state.showSystemApps,
-                        onCheckedChange = { expanded = false; actions.onToggleShowSystemApps() },
+                        onCheckedChange = { actions.onToggleShowSystemApps() },
                         text = { Text(stringResource(R.string.show_system_apps)) },
                         shapes = MenuDefaults.itemShape(index = 1, count = 2),
                         trailingContent = { OverflowCheckbox(state.showSystemApps) }
