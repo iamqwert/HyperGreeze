@@ -189,9 +189,17 @@ dependencies {
 // Lint toolchain resolves its own `androidLintTool` configuration independently
 // of root `buildscript.classpath` and still pulls guava 33.4.0-jre. Force the
 // patched release here too; guava never enters the app runtime classpath or APK.
+// Dependabot alert #22 (GHSA-cggx-vw4r-j93f / CVE-2026-12860): the lint
+// toolchain resolves its own classpath and also carries the vulnerable
+// BouncyCastle below 1.85. Force the patched set here as well.
 configurations.matching { it.name == "androidLintTool" }.configureEach {
     resolutionStrategy {
         force("com.google.guava:guava:${libs.versions.guava.get()}")
+        force(
+            "org.bouncycastle:bcprov-jdk18on:${libs.versions.bouncycastle.get()}",
+            "org.bouncycastle:bcpkix-jdk18on:${libs.versions.bouncycastle.get()}",
+            "org.bouncycastle:bcutil-jdk18on:${libs.versions.bouncycastle.get()}",
+        )
     }
 }
 

@@ -8,6 +8,17 @@ buildscript {
     configurations.classpath {
         resolutionStrategy {
             force("com.google.guava:guava:33.8.0-jre")
+            // Dependabot alert #22 (GHSA-cggx-vw4r-j93f / CVE-2026-12860): AGP's
+            // build tooling (sdk-common / apkzlib / builder) pulls BouncyCastle
+            // 1.80.2, whose RSA PKCS#1 verification has a high-severity flaw
+            // (< 1.85). Force the patched set on the build classpath only — it
+            // is not on the app runtime classpath and never ships in the APK.
+            // Keep bcpkix/bcutil aligned with bcprov.
+            force(
+                "org.bouncycastle:bcprov-jdk18on:${libs.versions.bouncycastle.get()}",
+                "org.bouncycastle:bcpkix-jdk18on:${libs.versions.bouncycastle.get()}",
+                "org.bouncycastle:bcutil-jdk18on:${libs.versions.bouncycastle.get()}",
+            )
             // AGP 9.x's built-in Kotlin pulls KGP 2.2.10 by default, which cannot
             // read Kotlin 2.5.x metadata (Miuix 0.9.5-rc04+). Force KGP to 2.5.0 so
             // built-in Kotlin + new DSL work cleanly and stay ready for AGP 10.
