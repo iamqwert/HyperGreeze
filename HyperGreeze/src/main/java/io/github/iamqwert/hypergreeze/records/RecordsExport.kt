@@ -102,6 +102,19 @@ internal fun diagnosticsReport(
             appendLine("wakelockReadsExceeded=${snapshot.wakelockReadsExceeded}")
         }
 
+        archive.guardStats?.let { stats ->
+            appendLine()
+            appendLine("[护航统计]")
+            appendLine("total=${stats.total}")
+            appendLine("freezeExempts=${stats.freezeExempts}")
+            appendLine("broadcastGuards=${stats.broadcastGuards}")
+            appendLine("alarmGuards=${stats.alarmGuards}")
+            appendLine("sleepWakelockGuards=${stats.sleepWakelockGuards}")
+            if (stats.sinceMs > 0L) {
+                appendLine("since=${stamp.format(Date(stats.sinceMs))}")
+            }
+        }
+
         appendLine()
         appendLine("[事件] 旧 → 新")
         // The archive holds newest first; a diagnosis is read chronologically.

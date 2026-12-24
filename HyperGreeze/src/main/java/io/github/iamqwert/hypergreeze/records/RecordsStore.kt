@@ -98,7 +98,13 @@ object RecordsStore {
          * the bucket read failed; the page then omits the row instead of
          * implying every app is unlimited.
          */
-        val standbyBuckets: Map<String, Int> = emptyMap()
+        val standbyBuckets: Map<String, Int> = emptyMap(),
+        /**
+         * Hook-side guard intervention counters since `system_server` boot.
+         * Null on archives written before this field existed or when the hook
+         * side did not report it.
+         */
+        val guardStats: GuardStatsSnapshot? = null
     ) {
         /** The snapshot is only "live" while the poll keeps refreshing it. */
         fun isStale(now: Long): Boolean =
@@ -139,6 +145,7 @@ object RecordsStore {
         dump: GcmDump,
         hookSummary: String? = null,
         standbyBuckets: Map<String, Int> = emptyMap(),
+        guardStats: GuardStatsSnapshot? = null,
         now: Long = System.currentTimeMillis()
     ): Capture = captureTo(
         file = file(context),
@@ -146,6 +153,7 @@ object RecordsStore {
         maxRows = Prefs.readRecordRows(context),
         hookSummary = hookSummary,
         standbyBuckets = standbyBuckets,
+        guardStats = guardStats,
         now = now
     )
 
@@ -155,6 +163,7 @@ object RecordsStore {
         maxRows: Int,
         hookSummary: String? = null,
         standbyBuckets: Map<String, Int> = emptyMap(),
+        guardStats: GuardStatsSnapshot? = null,
         now: Long = System.currentTimeMillis()
     ): Capture = synchronized(storeLock) {
         val persisted = read(file)
@@ -241,7 +250,8 @@ object RecordsStore {
                 // Same fallback for the buckets: an empty answer means "the
                 // hook could not read them", not "every app is unlimited", so
                 // the last good reading survives a transient failure.
-                standbyBuckets = standbyBuckets.ifEmpty { stored.standbyBuckets }
+                standbyBuckets = standbyBuckets.ifEmpty { stored.standbyBuckets },
+                guardStats = guardStats ?: stored.guardStats
             )
             // The cursor tracks the newest event GMS itself reported, never the
             // restart marker: the marker carries `now`, and a cursor at `now`
@@ -295,7 +305,8 @@ object RecordsStore {
                         val map = LinkedHashMap<String, Int>()
                         for (key in o.keys()) map[key] = o.optInt(key)
                         map
-                    } ?: emptyMap()
+                    } ?: emptyMap(),
+                    guardStats = GuardStatsSnapshot.decode(root.optString("guard_stats").takeIf { it.isNotEmpty() })
                 ),
                 cursor = Cursor(
                     pid = root.optInt("cursor_pid", -1),
@@ -323,6 +334,7 @@ object RecordsStore {
                 archive.standbyBuckets.forEach { (pkg, bucket) -> put(pkg, bucket) }
             })
         }
+        archive.guardStats?.let { root.put("guard_stats", it.encode()) }
         root.put("cursor_pid", cursor.pid)
         root.put("cursor_ts", cursor.ts)
         root.put("cursor_text", cursor.text)

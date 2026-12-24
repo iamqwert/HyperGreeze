@@ -448,6 +448,84 @@
     <string name="records_seconds">%1$s s</string>
     <string name="records_minutes">%1$d min %2$d s</string>
     <string name="records_hours">%1$d h %2$d min</string>
+
+    <!-- Refactored single-page records dashboard & secondary detail pages -->
+    <string name="records_hero_healthy">FCM link stable</string>
+    <string name="records_hero_flaky">Link unstable</string>
+    <string name="records_hero_flaky_sub">%1$d drops in the last hour</string>
+    <string name="records_hero_connecting">Connecting to FCM…</string>
+    <string name="records_hero_disconnected">FCM not connected</string>
+    <string name="records_hero_unknown">Waiting for link status</string>
+    <string name="records_hero_chip_network">%1$s</string>
+    <string name="records_hero_chip_uptime">Connected %1$s</string>
+    <string name="records_hero_chip_delay">Last push %1$d ms</string>
+    <string name="records_hero_chip_hb_ok">Heartbeat active</string>
+    <string name="records_hero_chip_hb_wait">Awaiting HB ack</string>
+
+    <string name="records_bento_guard_title">Module guards</string>
+    <string name="records_bento_guard_empty">Standing by</string>
+    <string name="records_bento_guard_sub_freeze">Freeze %1$d · Alarm %2$d</string>
+    <string name="records_bento_guard_sub_all">Since boot</string>
+    <string name="records_bento_push_title">Push deliveries</string>
+    <string name="records_bento_push_empty">No pushes yet</string>
+    <string name="records_bento_push_top">Top: %1$s</string>
+    <string name="records_bento_health_title">App push check</string>
+    <string name="records_bento_health_ok">All clear</string>
+    <string name="records_bento_health_ok_sub">Quotas and registrations healthy</string>
+    <string name="records_bento_health_issues">%1$d notices</string>
+    <string name="records_bento_health_capped">%1$d capped</string>
+    <string name="records_bento_health_unreg">%1$d unregistered</string>
+
+    <string name="records_pulse_title">24-hour stability</string>
+    <string name="records_pulse_legend_24h">24h ago</string>
+    <string name="records_pulse_legend_now">Now</string>
+    <string name="records_pulse_summary_ok">No drops recorded</string>
+    <string name="records_pulse_summary_warn">%1$d flaky · %2$d error hrs</string>
+
+    <string name="records_feed_section">Recent activity</string>
+    <string name="records_feed_curated">Highlights</string>
+    <string name="records_feed_push">Push</string>
+    <string name="records_feed_error">Issues</string>
+    <string name="records_feed_empty">No matching events yet</string>
+    <string name="records_feed_burst_recovered">Network switch &amp; reconnect (%1$d steps)</string>
+    <string name="records_feed_burst_active">Reconnect burst (%1$d events)</string>
+    <string name="records_feed_view_all">View all activity</string>
+    <string name="records_feed_view_all_sub">%1$d archived events</string>
+
+    <string name="records_expert_section">Diagnostics</string>
+    <string name="records_expert_entry">FCM detailed parameters</string>
+    <string name="records_expert_entry_sub">Raw connection, network, heartbeat &amp; transport parameters</string>
+
+    <string name="records_detail_push_title">Push profile &amp; health</string>
+    <string name="records_detail_push_ranking">Deliveries by app</string>
+    <string name="records_detail_push_avg_ms">avg %1$d ms</string>
+    <string name="records_detail_push_count">%1$d delivered</string>
+    <string name="records_detail_push_failed">%1$d failed</string>
+    <string name="records_detail_push_empty">No push deliveries recorded in the current archive.</string>
+    <string name="records_detail_health_capped_title">Daily high-priority cap</string>
+    <string name="records_detail_health_capped_desc">Restricted standby bucket limits daily high-priority FCM wakeups.</string>
+    <string name="records_detail_health_unreg_title">Declared but unregistered</string>
+    <string name="records_detail_health_unreg_desc">Manifest declares FCM, but GMS has no active client-queue record.</string>
+    <string name="records_detail_health_queue_title">Client queue &amp; affinity</string>
+
+    <string name="records_detail_events_title">All activity</string>
+    <string name="records_detail_events_grouped">Grouped</string>
+    <string name="records_detail_events_raw">Raw lines</string>
+
+    <string name="records_detail_params_title">FCM parameters</string>
+    <string name="records_section_guard">Module guards (since boot)</string>
+    <string name="records_guard_total">Total interventions</string>
+    <string name="records_guard_since">Counting since %1$s</string>
+    <string name="records_guard_empty_desc">Counters increment in real time whenever system_server intercepts freeze, broadcast, heartbeat alarm, or sleep restrictions.</string>
+    <string name="records_guard_breakdown_section">Interventions by category</string>
+    <string name="records_guard_freeze">Freeze &amp; net exemptions</string>
+    <string name="records_guard_freeze_desc">Exemptions for GMS and allowlisted apps from HyperOS freeze, net restrict, or unfreeze requests.</string>
+    <string name="records_guard_broadcast">FCM broadcast wakeups</string>
+    <string name="records_guard_broadcast_desc">FCM broadcast wakeups and job executions explicitly allowed past background restrictions.</string>
+    <string name="records_guard_alarm">Heartbeat alarm guards</string>
+    <string name="records_guard_alarm_desc">GMS heartbeat and keepalive alarms protected from deferral or denial.</string>
+    <string name="records_guard_sleep">Sleep &amp; wakelock guards</string>
+    <string name="records_guard_sleep_desc">Sleep-mode whitelist grants and partial wakelock exemptions for GMS.</string>
     <string name="records_heartbeat_value">%1$d ms, phase %2$d, good %3$d, bad %4$d</string>
 
     <!-- 模块状态页（「模块」tab，三种风格共用同一页面） -->

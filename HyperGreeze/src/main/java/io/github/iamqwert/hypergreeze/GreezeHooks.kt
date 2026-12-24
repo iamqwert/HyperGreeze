@@ -162,6 +162,7 @@ internal object GreezeHooks {
                             // The c2dm allow lives in isRestrictReceiver, which installs on
                             // both supported dexes; if it ever fails the ROM policy takes over.
                             if (calleeIsGms && HookerSupport.CN_DEFER_BROADCAST.contains(action)) {
+                                io.github.iamqwert.hypergreeze.records.GuardStats.recordBroadcastGuard()
                                 return@intercept true
                             }
                             if (HookerSupport.ACTION_REMOTE_INTENT == action &&
@@ -251,6 +252,7 @@ internal object GreezeHooks {
                                         "for uid=$uid (within ${HookerSupport.C2DM_FREEZE_DELAY_MS}ms window)"
                                 )
                             }
+                            io.github.iamqwert.hypergreeze.records.GuardStats.recordBroadcastGuard()
                             return@intercept false
                         }
                     }
@@ -307,6 +309,7 @@ internal object GreezeHooks {
                                 "DomesticPolicyManager#isRestrictNet: kept GMS (uid $uid) unrestricted"
                             )
                         }
+                        io.github.iamqwert.hypergreeze.records.GuardStats.recordFreezeExempt()
                         return@intercept false
                     }
                 } catch (t: Throwable) {
@@ -913,6 +916,7 @@ internal object GreezeHooks {
                                         "(freeze path consulted the module and skipped GMS)"
                                 )
                             }
+                            io.github.iamqwert.hypergreeze.records.GuardStats.recordFreezeExempt()
                             return@intercept true
                         }
                     } catch (t: Throwable) {
@@ -944,6 +948,7 @@ internal object GreezeHooks {
                                         "(the OS4 freezeable branch consulted the module)"
                                 )
                             }
+                            io.github.iamqwert.hypergreeze.records.GuardStats.recordFreezeExempt()
                             return@intercept false
                         }
                     } catch (t: Throwable) {

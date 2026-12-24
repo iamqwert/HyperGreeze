@@ -40,4 +40,20 @@ sealed interface Route : NavKey {
     /** Theme & appearance settings, opened from the settings page's 「主题设置」 row. */
     @Serializable
     data object ThemeSettings : Route
+
+    /** Module guard intervention breakdown since boot, opened from the records dashboard. */
+    @Serializable
+    data object RecordsGuardStats : Route
+
+    /** Push profile & per-app health check, opened from the records dashboard. */
+    @Serializable
+    data object RecordsPushHealth : Route
+
+    /** Full categorized event timeline, opened from the records dashboard. */
+    @Serializable
+    data object RecordsEvents : Route
+
+    /** Full GMS diagnostic parameters, opened from the records dashboard. */
+    @Serializable
+    data object RecordsDetails : Route
 }

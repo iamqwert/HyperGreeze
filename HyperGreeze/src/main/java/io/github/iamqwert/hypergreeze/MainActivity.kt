@@ -50,6 +50,10 @@ import io.github.iamqwert.hypergreeze.ui.AppListStore
 import io.github.iamqwert.hypergreeze.ui.DefaultTopAppBarTitleAlpha
 import io.github.iamqwert.hypergreeze.ui.ThemeSettingsScreen
 import io.github.iamqwert.hypergreeze.ui.HomeShell
+import io.github.iamqwert.hypergreeze.records.RecordsDetailsScreen
+import io.github.iamqwert.hypergreeze.records.RecordsGuardStatsScreen
+import io.github.iamqwert.hypergreeze.records.RecordsEventsScreen
+import io.github.iamqwert.hypergreeze.records.RecordsPushHealthScreen
 import io.github.iamqwert.hypergreeze.records.RecordsScreen
 import io.github.iamqwert.hypergreeze.ui.HomeTab
 import io.github.iamqwert.hypergreeze.ui.InstantNavTransition
@@ -507,6 +511,18 @@ class MainActivity : ComponentActivity() {
                                         onPredictiveBackChange = { enabled -> predictiveBack = enabled }
                                     )
                                 }
+                                entry<Route.RecordsGuardStats>(swipeDismiss = swipeBackDirection) {
+                                    RecordsGuardStatsScreen(onBack = { pages.pop() })
+                                }
+                                entry<Route.RecordsPushHealth>(swipeDismiss = swipeBackDirection) {
+                                    RecordsPushHealthScreen(onBack = { pages.pop() })
+                                }
+                                entry<Route.RecordsEvents>(swipeDismiss = swipeBackDirection) {
+                                    RecordsEventsScreen(onBack = { pages.pop() })
+                                }
+                                entry<Route.RecordsDetails>(swipeDismiss = swipeBackDirection) {
+                                    RecordsDetailsScreen(onBack = { pages.pop() })
+                                }
                             }
                         }
                         if (useGlassRail) {
@@ -588,7 +604,11 @@ class MainActivity : ComponentActivity() {
                     // Same string the status tab lists; the records export states
                     // it so a report can be matched to a framework API generation.
                     managerVersion = moduleManagerVersion,
-                    onOpenStatus = { selectTab(HomeTab.Modules) }
+                    onOpenStatus = { selectTab(HomeTab.Modules) },
+                    onOpenGuardStats = { pages.push(Route.RecordsGuardStats) },
+                    onOpenPushHealth = { pages.push(Route.RecordsPushHealth) },
+                    onOpenAllEvents = { pages.push(Route.RecordsEvents) },
+                    onOpenDetails = { pages.push(Route.RecordsDetails) }
                 )
                 HomeTab.Settings -> SettingsTab(pages)
             }

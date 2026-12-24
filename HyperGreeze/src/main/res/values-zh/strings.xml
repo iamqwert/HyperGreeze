@@ -443,6 +443,84 @@
     <string name="records_hours">%1$d 时 %2$d 分</string>
     <string name="records_heartbeat_value">间隔 %1$d ms，相位 %2$d，正常 %3$d，异常 %4$d</string>
 
+    <!-- 重构后的单页记录仪表盘与二级详情页 -->
+    <string name="records_hero_healthy">FCM 链路稳定</string>
+    <string name="records_hero_flaky">链路存在波动</string>
+    <string name="records_hero_flaky_sub">近 1 小时异常断连 %1$d 次</string>
+    <string name="records_hero_connecting">正在连接 FCM…</string>
+    <string name="records_hero_disconnected">当前未连接 FCM</string>
+    <string name="records_hero_unknown">等待读取链路状态</string>
+    <string name="records_hero_chip_network">%1$s</string>
+    <string name="records_hero_chip_uptime">已连接时长 %1$s</string>
+    <string name="records_hero_chip_delay">最近推送 %1$d ms</string>
+    <string name="records_hero_chip_hb_ok">心跳正常</string>
+    <string name="records_hero_chip_hb_wait">等待心跳确认</string>
+
+    <string name="records_bento_guard_title">本次开机护航</string>
+    <string name="records_bento_guard_empty">待命中</string>
+    <string name="records_bento_guard_sub_freeze">防冻 %1$d · 闹钟 %2$d</string>
+    <string name="records_bento_guard_sub_all">模块实时保活统计</string>
+    <string name="records_bento_push_title">推送直达</string>
+    <string name="records_bento_push_empty">暂无推送</string>
+    <string name="records_bento_push_top">最活跃：%1$s</string>
+    <string name="records_bento_health_title">应用推送体检</string>
+    <string name="records_bento_health_ok">全部正常</string>
+    <string name="records_bento_health_ok_sub">配额与登记均无异常</string>
+    <string name="records_bento_health_issues">%1$d 项需留意</string>
+    <string name="records_bento_health_capped">%1$d 个限流</string>
+    <string name="records_bento_health_unreg">%1$d 个未登记</string>
+
+    <string name="records_pulse_title">24 小时链路脉搏</string>
+    <string name="records_pulse_legend_24h">24 小时前</string>
+    <string name="records_pulse_legend_now">现在</string>
+    <string name="records_pulse_summary_ok">未记录到异常断连</string>
+    <string name="records_pulse_summary_warn">波动 %1$d 时段 · 异常 %2$d 时段</string>
+
+    <string name="records_feed_section">最近动态</string>
+    <string name="records_feed_curated">精选</string>
+    <string name="records_feed_push">推送</string>
+    <string name="records_feed_error">异常</string>
+    <string name="records_feed_empty">暂无相关动态</string>
+    <string name="records_feed_burst_recovered">网络切换并重连成功，合并 %1$d 条</string>
+    <string name="records_feed_burst_active">连续重连波动，合并 %1$d 条</string>
+    <string name="records_feed_view_all">查看全部动态</string>
+    <string name="records_feed_view_all_sub">共归档 %1$d 条事件</string>
+
+    <string name="records_expert_section">诊断详情</string>
+    <string name="records_expert_entry">FCM 详细参数</string>
+    <string name="records_expert_entry_sub">连接、网络、心跳算法与通道参数</string>
+
+    <string name="records_detail_push_title">推送画像与体检</string>
+    <string name="records_detail_push_ranking">按应用推送分布</string>
+    <string name="records_detail_push_avg_ms">均耗 %1$d ms</string>
+    <string name="records_detail_push_count">收到 %1$d 条</string>
+    <string name="records_detail_push_failed">失败 %1$d 条</string>
+    <string name="records_detail_push_empty">当前归档中暂无推送记录。</string>
+    <string name="records_detail_health_capped_title">每日高优额度受限</string>
+    <string name="records_detail_health_capped_desc">处于受限待机分组，每日高优先级推送次数存在上限。</string>
+    <string name="records_detail_health_unreg_title">已声明但未登记</string>
+    <string name="records_detail_health_unreg_desc">应用清单包含 FCM 入口，但 GMS 客户端队列中尚无登记记录。</string>
+    <string name="records_detail_health_queue_title">客户端队列与亲和评分</string>
+
+    <string name="records_detail_events_title">全部动态</string>
+    <string name="records_detail_events_grouped">聚合视图</string>
+    <string name="records_detail_events_raw">逐条日志</string>
+
+    <string name="records_detail_params_title">FCM 详细参数</string>
+    <string name="records_section_guard">本次开机模块护航</string>
+    <string name="records_guard_total">累计护航次数</string>
+    <string name="records_guard_since">统计始于 %1$s</string>
+    <string name="records_guard_empty_desc">当模块在 system_server 实际拦截冻结、广播、心跳闹钟或睡眠限制时，各项计数会实时递增。</string>
+    <string name="records_guard_breakdown_section">护航分项明细</string>
+    <string name="records_guard_freeze">防冻结与网络豁免</string>
+    <string name="records_guard_freeze_desc">豁免 GMS 与白名单应用被 HyperOS 冻结、断网，或触发主动解冻的次数。</string>
+    <string name="records_guard_broadcast">FCM 广播唤醒放行</string>
+    <string name="records_guard_broadcast_desc">放行 FCM 推送广播唤醒与相关后台任务的次数。</string>
+    <string name="records_guard_alarm">心跳闹钟守护</string>
+    <string name="records_guard_alarm_desc">保护 GMS 心跳与保活闹钟免被系统延迟或拦截的次数。</string>
+    <string name="records_guard_sleep">睡眠与唤醒锁守护</string>
+    <string name="records_guard_sleep_desc">为 GMS 放行睡眠模式白名单与部分唤醒锁的次数。</string>
+
     <!-- 模块状态页（「模块」tab，三种风格共用同一页面） -->
     <string name="status_activated">已激活</string>
     <string name="status_not_activated">未激活</string>

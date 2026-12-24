@@ -122,6 +122,7 @@ internal object WakeLockGate {
                                             "re-allowed GMS partial wakelock (owners=${owners?.joinToString()})"
                                     )
                                 }
+                                io.github.iamqwert.hypergreeze.records.GuardStats.recordSleepWakelockGuard()
                                 return@intercept false
                             }
                         }
@@ -180,6 +181,7 @@ internal object WakeLockGate {
                                 "ignored vendor disable request for GMS (uid=$uid, tag=$tag)"
                         )
                     }
+                    io.github.iamqwert.hypergreeze.records.GuardStats.recordSleepWakelockGuard()
                     return@intercept null
                 }
             } catch (t: Throwable) {

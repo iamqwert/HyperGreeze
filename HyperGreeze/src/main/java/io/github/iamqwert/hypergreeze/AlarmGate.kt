@@ -141,6 +141,7 @@ internal object AlarmGate {
                                                 " (creatorUid=$uid)"
                                         )
                                     }
+                                    io.github.iamqwert.hypergreeze.records.GuardStats.recordAlarmGuard()
                                     return@intercept true
                                 }
                             }

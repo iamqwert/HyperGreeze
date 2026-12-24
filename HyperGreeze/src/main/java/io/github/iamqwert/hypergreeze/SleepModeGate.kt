@@ -179,6 +179,7 @@ internal object SleepModeGate {
                     val entered = sSleepEntrySeen
                     sSleepEntrySeen = false
                     if (sGmsKeptOnSleepWhitelist) {
+                        io.github.iamqwert.hypergreeze.records.GuardStats.recordSleepWakelockGuard()
                         // GMS stayed in the whitelist: skip the P4 nudge, which would
                         // tear down its healthy MCS. The flag proves the uid rule was
                         // applied, not that the link stayed up (generation assumption).

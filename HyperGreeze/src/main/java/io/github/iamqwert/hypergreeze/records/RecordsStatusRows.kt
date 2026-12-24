@@ -280,18 +280,19 @@ internal fun heartbeatConfigRows(snapshot: GcmSnapshot): List<Pair<String, Strin
 @Composable
 internal fun pushConfigRows(
     snapshot: GcmSnapshot,
-    /** Package id to display name, resolved by the caller for both lists. */
     appLabels: Map<String, String>,
-    /**
-     * App Standby bucket per package, read by the hook side in the same query
-     * (see `StandbyQuota`). Empty when it could not be read.
-     */
     standbyBuckets: Map<String, Int> = emptyMap(),
-    /**
-     * Manifest scan versus GMS's own registration list (see `PushHealth`).
-     * Null when the comparison could not be made — the rows then stay absent
-     * instead of claiming agreement.
-     */
+    pushDiff: PushHealth.Diff? = null
+): List<Pair<String, String>> =
+    pushAppConfigRows(snapshot, appLabels, standbyBuckets, pushDiff) +
+        pushTransportConfigRows(snapshot)
+
+/** App-facing push rows: client queue, registration diff, affinity ranking, and daily cap. */
+@Composable
+internal fun pushAppConfigRows(
+    snapshot: GcmSnapshot,
+    appLabels: Map<String, String>,
+    standbyBuckets: Map<String, Int> = emptyMap(),
     pushDiff: PushHealth.Diff? = null
 ): List<Pair<String, String>> {
     return buildList {
@@ -304,15 +305,7 @@ internal fun pushConfigRows(
                     countList(queuedNames)
                 }
         )
-        // The two lists disagreeing is the finding, so each side gets its own
-        // row and an agreeing pair says nothing at all. "Declared, not
-        // registered" is the one that costs the user pushes: the app carries
-        // the SDK and GMS has no record of it. The reverse is usually residue
-        // from an uninstall — worth showing, not worth alarming about.
         pushDiff?.let { diff ->
-            // Every name, no cap ([countList], not [countWithNames]): these two
-            // rows exist so a reader can act on a specific app, and a list cut
-            // off at four hides exactly the apps they have not looked at yet.
             if (diff.declaredOnly.isNotEmpty()) {
                 add(
                     stringResource(R.string.records_push_declared_only) to
@@ -337,11 +330,6 @@ internal fun pushConfigRows(
                     countWithNames(affinity)
                 }
         )
-        // The apps GMS will cap today, from its own standby-bucket table. Only
-        // the ones that *have* a cap are listed: ACTIVE / WORKING_SET apps are
-        // unlimited, and printing "unlimited" for the other ten lines would
-        // bury the two that matter. Tightest first — 5/day is the state that
-        // makes a push disappear, 20/day is a warning.
         val capped = standbyBuckets.entries
             .filter { StandbyQuota.isLimited(it.value) }
             .sortedBy { StandbyQuota.quotaFor(it.value) }
@@ -352,13 +340,15 @@ internal fun pushConfigRows(
                 )
             }
         if (capped.isNotEmpty()) {
-            // Every capped app, no cap on the list itself: the row exists to
-            // name the apps GMS will throttle today, and "…等 N 个" would hide
-            // exactly the ones a reader has not thought about yet. Same rule as
-            // the client-queue row above ([countList]); only the affinity list
-            // stays truncated, because it is a ranking.
             add(stringResource(R.string.records_quota_limited) to countList(capped))
         }
+    }
+}
+
+/** GMS transport-level delivery rows: high-priority quota, pending queue, and last delay split. */
+@Composable
+internal fun pushTransportConfigRows(snapshot: GcmSnapshot): List<Pair<String, String>> {
+    return buildList {
         if (snapshot.highPriorityQuota.isNotEmpty()) {
             add(stringResource(R.string.records_high_priority) to snapshot.highPriorityQuota)
         }
@@ -372,9 +362,6 @@ internal fun pushConfigRows(
                     }
             )
         }
-        // One delivery's delay, split the way GMS measures it. This is the only
-        // first-hand answer to "why did the push arrive late" — the total alone
-        // never says which of the three stages spent the time.
         snapshot.totalDelay?.let {
             add(
                 stringResource(R.string.records_delivery_delay) to

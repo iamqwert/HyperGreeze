@@ -37,6 +37,12 @@ object RecordsProtocol {
      */
     const val EXTRA_BUCKETS = "buckets"
 
+    /**
+     * Result extra: hook-side guard intervention counters since `system_server`
+     * boot, encoded by `GuardStatsSnapshot.encode`. Absent on older module builds.
+     */
+    const val EXTRA_GUARD_STATS = "guard_stats"
+
     /** Result extra: why the read failed, for the app's log. */
     const val EXTRA_ERROR = "error"
 }

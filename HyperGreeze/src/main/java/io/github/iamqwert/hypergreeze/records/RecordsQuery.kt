@@ -39,7 +39,8 @@ object RecordsQuery {
         data class Success(
             val dump: String,
             val summary: String? = null,
-            val standbyBuckets: Map<String, Int> = emptyMap()
+            val standbyBuckets: Map<String, Int> = emptyMap(),
+            val guardStats: GuardStatsSnapshot? = null
         ) : Result
 
         /** The hook answered, but could not read the dump. */
@@ -75,6 +76,9 @@ object RecordsQuery {
                                                 ?.takeIf { line -> line.isNotBlank() },
                                             standbyBuckets = StandbyQuota.decode(
                                                 extras.getString(RecordsProtocol.EXTRA_BUCKETS)
+                                            ),
+                                            guardStats = GuardStatsSnapshot.decode(
+                                                extras.getString(RecordsProtocol.EXTRA_GUARD_STATS)
                                             )
                                         )
                                     }

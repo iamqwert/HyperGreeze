@@ -196,6 +196,14 @@ internal object RecordsBridge {
                                 } catch (t: Throwable) {
                                     module.logGated(Log.DEBUG, TAG, "summary unavailable: $t")
                                 }
+                                try {
+                                    extras.putString(
+                                        RecordsProtocol.EXTRA_GUARD_STATS,
+                                        io.github.iamqwert.hypergreeze.records.GuardStats.encodeCurrent()
+                                    )
+                                } catch (t: Throwable) {
+                                    module.logGated(Log.DEBUG, TAG, "guard stats unavailable: $t")
+                                }
                                 when (val result = readGcmDump(module)) {
                                     is DumpResult.Success -> {
                                         extras.putString(RecordsProtocol.EXTRA_DUMP, result.text)
