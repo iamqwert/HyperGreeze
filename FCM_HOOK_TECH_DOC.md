@@ -193,7 +193,7 @@ flowchart TD
 
 | 写点 | 目标 | 写入内容与触发 | 卸载回滚 |
 | --- | --- | --- | --- |
-| `ensureGmsInMilletSetting` | `Settings.System.MILLET_NO_RESTRICT_APP` | 缺项或 P16 后追加 GMS | 手动编辑或清空该 Settings 键 |
+| `ensureGmsInMilletSetting` | `Settings.System.MILLET_NO_RESTRICT_APP` | 缺项或 P16 后追加 GMS（写前复读、写后校验，确认修复后才触发 P4 恢复） | 手动编辑或清空该 Settings 键 |
 | `ensureGmsUserTableBgControl` | `content://com.miui.powerkeeper.configure/userTable` | GMS 行 `bgControl=noRestrict`（支持多用户）；首次/P17/P16 触发 | 在省电策略中重新调整或重置 |
 | 微信 doze keepout（间接） | AOSP `deviceidle` 白名单 | 仅从 ROM 写入参数中剔除微信，落盘者为 ROM | 系统电池优化页手动调整 |
 

@@ -8,6 +8,46 @@ import android.util.Log
 import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Pure, order-preserving helpers for the `MILLET_NO_RESTRICT_APP` setting. */
+internal object MilletSetting {
+
+    fun parse(raw: String?): List<String> {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty() || trimmed == "null") return emptyList()
+        val entries = LinkedHashSet<String>()
+        for (part in trimmed.split(',')) {
+            val entry = part.trim()
+            if (entry.isNotEmpty()) entries.add(entry)
+        }
+        return entries.toList()
+    }
+
+    fun appendGms(
+        raw: String?,
+        gmsPackage: String = HookerSupport.GMS_PACKAGE_NAME
+    ): List<String> {
+        val entries = parse(raw).toMutableList()
+        if (!entries.contains(gmsPackage)) entries.add(gmsPackage)
+        return entries
+    }
+
+    fun serialize(entries: List<String>): String = entries.joinToString(", ")
+
+    /** Whether [raw] still contains every [required] entry after a concurrent write. */
+    fun keepsAll(raw: String?, required: Collection<String>): Boolean =
+        parse(raw).toSet().containsAll(required)
+}
+
+/** Side-effect boundary for the Millet repair, injectable in unit tests. */
+internal interface MilletStore {
+    fun read(): String?
+    fun write(value: String): Boolean
+}
+
+internal enum class MilletOutcome {
+    AlreadyPresent, Repaired, DeferredConcurrent, FailedRead, FailedWrite, FailedVerify
+}
+
 /**
  * GMS no-restrict persistence repair (P3/P4 repair half) and outbound recovery.
  *
@@ -42,10 +82,10 @@ internal object GmsSupport {
 
     /**
      * Read Settings.System.MILLET_NO_RESTRICT_APP and append GMS when missing.
-     * Preserves every existing entry and ordering. Also writes GMS's
-     * userTable.bgControl back to "noRestrict" so the source row matches.
-     * After a repair, triggers P4 recovery so an already-frozen GMS gets a
-     * chance to reconnect.
+     * Preserves every existing entry and ordering, checks stability before writing,
+     * and verifies the result before triggering P4 recovery so an already-frozen
+     * GMS gets a chance to reconnect. Also writes GMS's userTable.bgControl back
+     * to "noRestrict" so the source row matches.
      *
      * Write-surface audit (2026-10-03, extended 2026-10-08, recounted
      * 2026-10-26): the module persists anything outside its own prefs in exactly
@@ -137,28 +177,90 @@ internal object GmsSupport {
             return
         }
         val resolver = context.contentResolver
-        val raw = android.provider.Settings.System.getString(resolver, HookerSupport.MILLET_NO_RESTRICT_APP_KEY)
-            ?: ""
-        val entries = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        if (entries.contains(HookerSupport.GMS_PACKAGE_NAME)) {
+        val outcome = reconcileMillet(
+            module,
+            object : MilletStore {
+                override fun read(): String? =
+                    android.provider.Settings.System.getString(
+                        resolver,
+                        HookerSupport.MILLET_NO_RESTRICT_APP_KEY
+                    )
+
+                override fun write(value: String): Boolean =
+                    android.provider.Settings.System.putString(
+                        resolver,
+                        HookerSupport.MILLET_NO_RESTRICT_APP_KEY,
+                        value
+                    )
+            }
+        )
+        // P4: if GMS was frozen during the missing-entry window, nudge it awake.
+        if (outcome == MilletOutcome.Repaired) {
+            recoverGmsConnection(module, context)
+        }
+    }
+
+    /**
+     * Read → compute → stability re-read → write → verify against concurrent writers.
+     * Only [MilletOutcome.Repaired] means the setting was changed and GMS is present,
+     * so callers can gate outbound recovery on a verified repair.
+     */
+    internal fun reconcileMillet(
+        module: XposedInterface,
+        store: MilletStore,
+        gmsPackage: String = HookerSupport.GMS_PACKAGE_NAME
+    ): MilletOutcome {
+        val initial = try {
+            store.read()
+        } catch (t: Throwable) {
+            module.logGated(Log.WARN, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: read failed, skip repair", t)
+            return MilletOutcome.FailedRead
+        }
+        val existing = MilletSetting.parse(initial)
+        if (existing.contains(gmsPackage)) {
             if (!sMilletPresentLogged) {
                 sMilletPresentLogged = true
                 module.logGated(
                     Log.INFO, HookerSupport.TAG,
-                    "MILLET_NO_RESTRICT_APP: GMS already present (${entries.size} entries)"
+                    "MILLET_NO_RESTRICT_APP: GMS already present (${existing.size} entries)"
                 )
             }
-            return
+            return MilletOutcome.AlreadyPresent
         }
-        val updated = if (entries.isEmpty()) {
-            HookerSupport.GMS_PACKAGE_NAME
-        } else {
-            entries.joinToString(", ") + ", " + HookerSupport.GMS_PACKAGE_NAME
+        val desired = MilletSetting.appendGms(initial, gmsPackage)
+        val candidate = MilletSetting.serialize(desired)
+        val stable = try {
+            store.read()
+        } catch (t: Throwable) {
+            module.logGated(Log.WARN, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: stability read failed, deferred", t)
+            return MilletOutcome.DeferredConcurrent
         }
-        android.provider.Settings.System.putString(resolver, HookerSupport.MILLET_NO_RESTRICT_APP_KEY, updated)
-        module.logGated(Log.INFO, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: appended GMS (was: $raw)")
-        // P4: if GMS was frozen during the missing-entry window, nudge it awake.
-        recoverGmsConnection(module, context)
+        if (stable != initial) {
+            module.logGated(Log.WARN, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: changed concurrently, deferred")
+            return MilletOutcome.DeferredConcurrent
+        }
+        val written = try {
+            store.write(candidate)
+        } catch (t: Throwable) {
+            module.logGated(Log.WARN, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: append failed", t)
+            return MilletOutcome.FailedWrite
+        }
+        if (!written) {
+            module.logGated(Log.WARN, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: append returned false")
+            return MilletOutcome.FailedWrite
+        }
+        val verified = try {
+            store.read()
+        } catch (t: Throwable) {
+            module.logGated(Log.WARN, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: verify read failed", t)
+            return MilletOutcome.FailedVerify
+        }
+        if (!MilletSetting.keepsAll(verified, desired)) {
+            module.logGated(Log.WARN, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: verify failed after append (was: $initial)")
+            return MilletOutcome.FailedVerify
+        }
+        module.logGated(Log.INFO, HookerSupport.TAG, "MILLET_NO_RESTRICT_APP: appended GMS (was: $initial)")
+        return MilletOutcome.Repaired
     }
 
     /**
