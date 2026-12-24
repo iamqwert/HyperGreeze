@@ -501,10 +501,10 @@ private val DEPS = arrayOf(
     arrayOf("AndroidX Annotation", "1.10.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Arch Core", "2.2.0", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Collection", "1.7.0", "Apache License 2.0", ANDROIDX_URL),
-    arrayOf("AndroidX Compose Foundation", "1.14.0-alpha02", "Apache License 2.0", ANDROIDX_URL),
-    arrayOf("AndroidX Compose Material3", "1.6.0-alpha02", "Apache License 2.0", ANDROIDX_URL),
-    arrayOf("AndroidX Compose UI", "1.14.0-alpha02", "Apache License 2.0", ANDROIDX_URL),
-    arrayOf("AndroidX Core", "1.20.0-alpha01", "Apache License 2.0", ANDROIDX_URL),
+    arrayOf("AndroidX Compose Foundation", "1.14.0-alpha03", "Apache License 2.0", ANDROIDX_URL),
+    arrayOf("AndroidX Compose Material3", "1.6.0-alpha03", "Apache License 2.0", ANDROIDX_URL),
+    arrayOf("AndroidX Compose UI", "1.14.0-alpha03", "Apache License 2.0", ANDROIDX_URL),
+    arrayOf("AndroidX Core", "1.20.0-rc01", "Apache License 2.0", ANDROIDX_URL),
     arrayOf("AndroidX Interpolator", "1.0.0", "Apache License 2.0", ANDROIDX_URL),
     // Miuix's responsive-layout chain (`material3-window-size-class`): real
     // runtime code in the APK (window + window-core).
@@ -587,6 +587,9 @@ private val REFERENCES = arrayOf(
         "https://github.com/google/material-design-icons"
     ),
     arrayOf("HappyMax0/FCMPushViewer", "Apache License 2.0", "https://github.com/HappyMax0/FCMPushViewer"),
+    // Rust daemon + Root/Shizuku Settings reconciliation; the MILLET write
+    // stability/verification check is adapted from its engine.
+    arrayOf("HCen229/Hyper-FCM", "GPL-3.0", "https://github.com/HCen229/Hyper-FCM"),
     arrayOf("Howard20181/HyperOS_FCM_Live", "GPL-3.0", "https://github.com/Howard20181/HyperOS_FCM_Live"),
     arrayOf("Kr328/HyperOSFCMFix", "MIT License", "https://github.com/Kr328/HyperOSFCMFix"),
     arrayOf("Kwensiu/DPIS", "GPL-3.0", "https://github.com/Kwensiu/DPIS"),
