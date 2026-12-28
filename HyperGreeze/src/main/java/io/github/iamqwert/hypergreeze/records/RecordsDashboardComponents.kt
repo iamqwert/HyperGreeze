@@ -50,13 +50,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -418,6 +421,7 @@ private fun BentoMetricTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val mainHeight = with(LocalDensity.current) { 36.sp.toDp() }
     if (LocalUiStyle.current.isMiuixBased) {
         Card(
             modifier = modifier,
@@ -448,13 +452,20 @@ private fun BentoMetricTile(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            MiuixText(
-                text = value,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(mainHeight),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                MiuixText(
+                    text = value,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
             MiuixText(
                 text = subtitle,
@@ -496,15 +507,22 @@ private fun BentoMetricTile(
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(mainHeight),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
@@ -535,6 +553,20 @@ internal fun StabilityPulseCard(
         stringResource(R.string.records_pulse_summary_warn, errorHours)
     }
     val miuix = LocalUiStyle.current.isMiuixBased
+    val density = LocalDensity.current
+    val mainHeight = with(density) { 36.sp.toDp() }
+    // Lift the bars by the big number's descent so their bottom edge sits on
+    // the same baseline as the push tile's number.
+    val valueStyle = if (miuix) {
+        TextStyle(fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+    } else {
+        MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold)
+    }
+    val measurer = rememberTextMeasurer()
+    val barsBottomGap = remember(measurer, valueStyle, density) {
+        val layout = measurer.measure("0", valueStyle, maxLines = 1)
+        with(density) { (layout.size.height - layout.lastBaseline).toDp() }
+    }
     val emptyBarColor = if (miuix) {
         MiuixTheme.colorScheme.outline.copy(alpha = 0.22f)
     } else {
@@ -545,6 +577,7 @@ internal fun StabilityPulseCard(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(bottom = barsBottomGap)
                 .height(26.dp)
         ) {
             val count = slots.size.coerceAtLeast(1)
@@ -592,8 +625,15 @@ internal fun StabilityPulseCard(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(8.dp))
-            bars()
-            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(mainHeight),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                bars()
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             MiuixText(
                 text = summary,
                 fontSize = MiuixTheme.textStyles.footnote1.fontSize,
@@ -632,8 +672,15 @@ internal fun StabilityPulseCard(
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
-            bars()
-            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(mainHeight),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                bars()
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = summary,
                 style = MaterialTheme.typography.bodySmall,

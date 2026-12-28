@@ -472,9 +472,9 @@
     <string name="records_bento_health_capped">%1$d capped</string>
     <string name="records_bento_health_unreg">%1$d unregistered</string>
 
-    <string name="records_pulse_title">Last 8 hours</string>
+    <string name="records_pulse_title">Link pulse</string>
     <string name="records_pulse_summary_ok">No errors</string>
-    <string name="records_pulse_summary_warn">%1$d errors</string>
+    <string name="records_pulse_summary_warn">Errors: %1$d</string>
 
     <string name="records_feed_section">Recent activity</string>
     <string name="records_feed_curated">Highlights</string>
