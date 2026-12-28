@@ -242,7 +242,7 @@ fun RecordsScreen(
     val miuix = LocalUiStyle.current.isMiuixBased
 
     val verdict = remember(archive) { RecordsAnalytics.evaluateLinkHealth(archive) }
-    val pulseSlots = remember(archive) { RecordsAnalytics.build24hPulse(archive) }
+    val pulseSlots = remember(archive) { RecordsAnalytics.build24hPulse(archive, slotCount = 8) }
     val pushStats = remember(archive.events) { RecordsAnalytics.buildPushStats(archive.events) }
     val curatedFeed = remember(archive.events, feedFilter) {
         RecordsAnalytics.buildCuratedFeed(archive.events, feedFilter, limit = HOME_FEED_LIMIT)

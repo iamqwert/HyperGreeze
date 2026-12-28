@@ -470,7 +470,7 @@
     <string name="records_pulse_legend_start">更早</string>
     <string name="records_pulse_legend_now">现在</string>
     <string name="records_pulse_summary_ok">未记录到异常断连</string>
-    <string name="records_pulse_summary_warn">波动 %1$d 时段 · 异常 %2$d 时段</string>
+    <string name="records_pulse_summary_warn">波动 %1$d · 异常 %2$d</string>
 
     <string name="records_feed_section">最近动态</string>
     <string name="records_feed_curated">精选</string>

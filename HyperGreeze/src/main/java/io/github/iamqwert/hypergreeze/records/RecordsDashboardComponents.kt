@@ -519,8 +519,8 @@ private fun BentoMetricTile(
 
 
 /**
- * Compact stability pulse tile: 24 clean vertical pill bars representing each
- * trailing hour (oldest left → newest right). Purely read-only; sized to pair
+ * Compact stability pulse tile: one pill bar per trailing bucket covering the
+ * last 24 hours (oldest left → newest right). Purely read-only; sized to pair
  * with the push tile in the Bento row.
  */
 @Composable
@@ -549,7 +549,7 @@ internal fun StabilityPulseCard(
                 .height(26.dp)
         ) {
             val count = slots.size.coerceAtLeast(1)
-            val gapPx = 2.dp.toPx()
+            val gapPx = 4.dp.toPx()
             val barWidth = ((size.width - gapPx * (count - 1)) / count).coerceAtLeast(1.5f)
             val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
             slots.forEachIndexed { index, slot ->
