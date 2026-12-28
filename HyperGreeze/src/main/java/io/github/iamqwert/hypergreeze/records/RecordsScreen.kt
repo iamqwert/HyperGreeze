@@ -294,15 +294,9 @@ fun RecordsScreen(
         val bottomPad = innerPadding.calculateBottomPadding()
         val gap = if (miuix) MiuixMetrics.PageGap else 12.dp
         val expertSubtitle = remember(archive.snapshot) {
-            val snap = archive.snapshot
-            if (snap == null) {
-                null
-            } else {
-                buildList {
-                    if (snap.endpoint.isNotEmpty()) add(snap.endpoint.substringBefore(':'))
-                    if (snap.pid > 0) add("PID ${snap.pid}")
-                }.joinToString(" · ").takeIf { it.isNotEmpty() }
-            }
+            archive.snapshot?.endpoint
+                ?.takeIf { it.isNotEmpty() }
+                ?.substringBefore(':')
         }
 
         val feedBody: @Composable (Dp) -> Unit = { contentTop ->
