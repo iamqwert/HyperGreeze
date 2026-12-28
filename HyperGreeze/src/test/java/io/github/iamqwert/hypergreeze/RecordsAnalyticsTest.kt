@@ -69,7 +69,7 @@ class RecordsAnalyticsTest {
     }
 
     @Test
-    fun build24hPulseMapsBucketsAndLiveFallback() {
+    fun buildPulseMapsBucketsAndLiveFallback() {
         val now = 1_700_000_000_000L
         val archive = RecordsStore.Archive(
             snapshot = sampleSnapshot(connected = true),
@@ -79,8 +79,8 @@ class RecordsAnalyticsTest {
                 GcmEvent(now - 6 * 3_600_000L, 106, GcmEvent.EventKind.Connected, "Connected")
             )
         )
-        val slots = RecordsAnalytics.build24hPulse(archive, now, slotCount = 24)
-        assertEquals(24, slots.size)
+        val slots = RecordsAnalytics.buildPulse(archive, now)
+        assertEquals(8, slots.size)
         assertEquals(PulseStatus.Healthy, slots.last().status)
         assertTrue(slots.any { it.status == PulseStatus.Error })
     }

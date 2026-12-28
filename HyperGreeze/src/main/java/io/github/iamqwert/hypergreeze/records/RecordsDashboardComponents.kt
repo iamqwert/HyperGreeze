@@ -519,21 +519,20 @@ private fun BentoMetricTile(
 
 
 /**
- * Compact stability pulse tile: one pill bar per trailing bucket covering the
- * last 24 hours (oldest left → newest right). Purely read-only; sized to pair
- * with the push tile in the Bento row.
+ * Compact stability pulse tile: one pill bar per trailing hour over the last
+ * 8 hours (oldest left → newest right). Purely read-only; sized to pair with
+ * the push tile in the Bento row.
  */
 @Composable
 internal fun StabilityPulseCard(
     slots: List<PulseSlot>,
     modifier: Modifier = Modifier
 ) {
-    val watchHours = remember(slots) { slots.count { it.status == PulseStatus.Watch } }
     val errorHours = remember(slots) { slots.count { it.status == PulseStatus.Error } }
-    val summary = if (watchHours == 0 && errorHours == 0) {
+    val summary = if (errorHours == 0) {
         stringResource(R.string.records_pulse_summary_ok)
     } else {
-        stringResource(R.string.records_pulse_summary_warn, watchHours, errorHours)
+        stringResource(R.string.records_pulse_summary_warn, errorHours)
     }
     val miuix = LocalUiStyle.current.isMiuixBased
     val emptyBarColor = if (miuix) {
@@ -594,23 +593,7 @@ internal fun StabilityPulseCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             bars()
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                MiuixText(
-                    text = stringResource(R.string.records_pulse_legend_start),
-                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-                MiuixText(
-                    text = stringResource(R.string.records_pulse_legend_now),
-                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             MiuixText(
                 text = summary,
                 fontSize = MiuixTheme.textStyles.footnote1.fontSize,
@@ -650,23 +633,7 @@ internal fun StabilityPulseCard(
             }
             Spacer(modifier = Modifier.height(10.dp))
             bars()
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.records_pulse_legend_start),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(R.string.records_pulse_legend_now),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = summary,
                 style = MaterialTheme.typography.bodySmall,

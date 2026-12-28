@@ -20,7 +20,7 @@ internal data class LinkHealthVerdict(
     val uptimeLabel: String
 )
 
-/** One time bucket in the 24-hour stability pulse strip. */
+/** One time bucket in the 8-hour stability pulse strip. */
 internal enum class PulseStatus {
     NoData,
     Healthy,
@@ -107,7 +107,7 @@ internal sealed interface FeedItem {
 internal object RecordsAnalytics {
 
     private const val ONE_HOUR_MS = 60L * 60 * 1000
-    private const val TWENTY_FOUR_HOURS_MS = 24L * ONE_HOUR_MS
+    private const val EIGHT_HOURS_MS = 8L * ONE_HOUR_MS
     private const val PUSH_MERGE_WINDOW_MS = 10_000L
     private const val RECONNECT_BURST_WINDOW_MS = 30_000L
 
@@ -163,18 +163,18 @@ internal object RecordsAnalytics {
     }
 
     /**
-     * Divides the trailing 24 hours ending at [now] into [slotCount] equal slots
-     * (default 24 one-hour bars) ordered oldest → newest for left-to-right drawing.
+     * Divides the trailing 8 hours ending at [now] into [slotCount] equal slots
+     * (default 8 one-hour bars) ordered oldest → newest for left-to-right drawing.
      */
-    fun build24hPulse(
+    fun buildPulse(
         archive: RecordsStore.Archive,
         now: Long = System.currentTimeMillis(),
-        slotCount: Int = 24
+        slotCount: Int = 8
     ): List<PulseSlot> {
         if (slotCount <= 0) return emptyList()
         val refEnd = maxOf(now, archive.fetchedAt)
-        val windowStart = refEnd - TWENTY_FOUR_HOURS_MS
-        val stepMs = TWENTY_FOUR_HOURS_MS / slotCount
+        val windowStart = refEnd - EIGHT_HOURS_MS
+        val stepMs = EIGHT_HOURS_MS / slotCount
 
         val buckets = Array(slotCount) { mutableListOf<GcmEvent>() }
         for (event in archive.events) {
