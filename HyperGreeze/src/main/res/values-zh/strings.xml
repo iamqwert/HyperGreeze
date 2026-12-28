@@ -466,8 +466,8 @@
     <string name="records_bento_health_capped">%1$d 个限流</string>
     <string name="records_bento_health_unreg">%1$d 个未登记</string>
 
-    <string name="records_pulse_title">24 小时链路脉搏</string>
-    <string name="records_pulse_legend_24h">24 小时前</string>
+    <string name="records_pulse_title">链路脉搏</string>
+    <string name="records_pulse_legend_start">更早</string>
     <string name="records_pulse_legend_now">现在</string>
     <string name="records_pulse_summary_ok">未记录到异常断连</string>
     <string name="records_pulse_summary_warn">波动 %1$d 时段 · 异常 %2$d 时段</string>

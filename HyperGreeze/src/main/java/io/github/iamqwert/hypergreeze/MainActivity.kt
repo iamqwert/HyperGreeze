@@ -605,7 +605,6 @@ class MainActivity : ComponentActivity() {
                     // it so a report can be matched to a framework API generation.
                     managerVersion = moduleManagerVersion,
                     onOpenStatus = { selectTab(HomeTab.Modules) },
-                    onOpenGuardStats = { pages.push(Route.RecordsGuardStats) },
                     onOpenPushHealth = { pages.push(Route.RecordsPushHealth) },
                     onOpenAllEvents = { pages.push(Route.RecordsEvents) },
                     onOpenDetails = { pages.push(Route.RecordsDetails) }

@@ -92,8 +92,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Single-page records dashboard (no top-level dual tabs):
- * L1 Link Health Hero -> L2 Bento Stats & 24h Pulse -> L3 Curated Activity Feed
- * -> L4 Expert Parameters entry, backed by three strictly read-only detail pages.
+ * L1 Link Health Hero -> L2 Bento Stats (stability pulse + push delivery)
+ * -> L3 Curated Activity Feed -> L4 Expert Parameters entry, backed by three
+ * strictly read-only detail pages.
  */
 @Composable
 fun RecordsScreen(
@@ -103,8 +104,6 @@ fun RecordsScreen(
     moduleActive: Boolean,
     /** The inactive card's tap target — the module status tab. */
     onOpenStatus: () -> Unit,
-    /** Opens the read-only module guard breakdown detail screen. */
-    onOpenGuardStats: () -> Unit = {},
     /** Opens the read-only push profile & app health detail screen. */
     onOpenPushHealth: () -> Unit = {},
     /** Opens the full categorized event timeline screen. */
@@ -349,20 +348,15 @@ fun RecordsScreen(
                         Spacer(modifier = Modifier.height(gap))
                     }
 
-                    // L2: Bento Stats & 24h Stability Pulse
+                    // L2: Bento Stats (stability pulse + push delivery)
                     item(key = "bento") {
                         RecordsBentoGrid(
-                            guardStats = archive.guardStats,
+                            pulseSlots = pulseSlots,
                             pushStats = pushStats,
                             appLabels = appLabels,
-                            onOpenGuardDetails = onOpenGuardStats,
                             onOpenPushHealth = onOpenPushHealth
                         )
                         Spacer(modifier = Modifier.height(gap))
-                    }
-
-                    item(key = "pulse") {
-                        StabilityPulseCard(slots = pulseSlots)
                     }
 
                     // L3: Curated Activity Feed

@@ -359,15 +359,14 @@ private fun MiuixLinkHealthHero(
 }
 
 /**
- * L2 Bento stats grid: module guard interventions and push delivery summary.
- * Tapping opens the corresponding read-only detail page.
+ * L2 Bento stats grid: compact stability pulse tile and push delivery summary.
+ * Tapping the push tile opens the read-only push health detail page.
  */
 @Composable
 internal fun RecordsBentoGrid(
-    guardStats: GuardStatsSnapshot?,
+    pulseSlots: List<PulseSlot>,
     pushStats: List<AppPushStat>,
     appLabels: Map<String, String>,
-    onOpenGuardDetails: () -> Unit,
     onOpenPushHealth: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -375,17 +374,6 @@ internal fun RecordsBentoGrid(
     val totalDelivered = remember(pushStats) { pushStats.sumOf { it.deliveredCount } }
     val topPushApp = remember(pushStats, appLabels) {
         pushStats.firstOrNull()?.let { appLabels[it.packageName] ?: it.packageName }
-    }
-    val guardValue = guardStats?.total?.toString() ?: "—"
-    val guardSub = when {
-        guardStats == null || guardStats.total == 0L -> stringResource(R.string.records_bento_guard_empty)
-        guardStats.freezeExempts > 0 || guardStats.alarmGuards > 0 ->
-            stringResource(
-                R.string.records_bento_guard_sub_freeze,
-                guardStats.freezeExempts,
-                guardStats.alarmGuards
-            )
-        else -> stringResource(R.string.records_bento_guard_sub_all)
     }
     val pushValue = totalDelivered.toString()
     val pushSub = if (topPushApp != null) {
@@ -400,13 +388,8 @@ internal fun RecordsBentoGrid(
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(gap)
     ) {
-        BentoMetricTile(
-            title = stringResource(R.string.records_bento_guard_title),
-            value = guardValue,
-            subtitle = guardSub,
-            iconRes = R.drawable.ic_status_enabled,
-            accentColor = MaterialTheme.colorScheme.primary,
-            onClick = onOpenGuardDetails,
+        StabilityPulseCard(
+            slots = pulseSlots,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -536,8 +519,9 @@ private fun BentoMetricTile(
 
 
 /**
- * 24-hour stability pulse strip: 24 clean vertical pill bars representing each
- * trailing hour (oldest left → newest right). Purely read-only.
+ * Compact stability pulse tile: 24 clean vertical pill bars representing each
+ * trailing hour (oldest left → newest right). Purely read-only; sized to pair
+ * with the push tile in the Bento row.
  */
 @Composable
 internal fun StabilityPulseCard(
@@ -558,46 +542,15 @@ internal fun StabilityPulseCard(
         MaterialTheme.colorScheme.surfaceVariant
     }
 
-    val body: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (miuix) {
-                MiuixText(
-                    text = stringResource(R.string.records_pulse_title),
-                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurface
-                )
-                MiuixText(
-                    text = summary,
-                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.records_pulse_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(12.dp))
+    val bars: @Composable () -> Unit = {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(26.dp)
         ) {
             val count = slots.size.coerceAtLeast(1)
-            val gapPx = 3.dp.toPx()
-            val barWidth = ((size.width - gapPx * (count - 1)) / count).coerceAtLeast(2f)
+            val gapPx = 2.dp.toPx()
+            val barWidth = ((size.width - gapPx * (count - 1)) / count).coerceAtLeast(1.5f)
             val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
             slots.forEachIndexed { index, slot ->
                 val color = when (slot.status) {
@@ -623,60 +576,104 @@ internal fun StabilityPulseCard(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            val captionColor = if (miuix) {
-                MiuixTheme.colorScheme.onSurfaceVariantSummary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            if (miuix) {
-                MiuixText(
-                    text = stringResource(R.string.records_pulse_legend_24h),
-                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
-                    color = captionColor
-                )
-                MiuixText(
-                    text = stringResource(R.string.records_pulse_legend_now),
-                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
-                    color = captionColor
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.records_pulse_legend_24h),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = captionColor
-                )
-                Text(
-                    text = stringResource(R.string.records_pulse_legend_now),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = captionColor
-                )
-            }
-        }
     }
 
     if (miuix) {
         Card(
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier,
             cornerRadius = MiuixMetrics.CardRadius,
             insideMargin = PaddingValues(16.dp),
             colors = CardDefaults.defaultColors()
         ) {
-            body()
-        }
-    } else {
-        Surface(
-            color = LocalAppSurfaces.current.card,
-            shape = RoundedCornerShape(if (LocalIsExpressive.current) 24.dp else 18.dp),
-            modifier = modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                body()
+            MiuixText(
+                text = stringResource(R.string.records_pulse_title),
+                fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            bars()
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MiuixText(
+                    text = stringResource(R.string.records_pulse_legend_start),
+                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+                MiuixText(
+                    text = stringResource(R.string.records_pulse_legend_now),
+                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
             }
+            Spacer(modifier = Modifier.height(4.dp))
+            MiuixText(
+                text = summary,
+                fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        return
+    }
+
+    val shape = RoundedCornerShape(if (LocalIsExpressive.current) 24.dp else 18.dp)
+    Surface(
+        color = LocalAppSurfaces.current.card,
+        shape = shape,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ecg_heart),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.records_pulse_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            bars()
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.records_pulse_legend_start),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(R.string.records_pulse_legend_now),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

@@ -472,8 +472,8 @@
     <string name="records_bento_health_capped">%1$d capped</string>
     <string name="records_bento_health_unreg">%1$d unregistered</string>
 
-    <string name="records_pulse_title">24-hour stability</string>
-    <string name="records_pulse_legend_24h">24h ago</string>
+    <string name="records_pulse_title">Link pulse</string>
+    <string name="records_pulse_legend_start">Earlier</string>
     <string name="records_pulse_legend_now">Now</string>
     <string name="records_pulse_summary_ok">No drops recorded</string>
     <string name="records_pulse_summary_warn">%1$d flaky · %2$d error hrs</string>
