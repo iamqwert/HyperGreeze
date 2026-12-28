@@ -251,7 +251,7 @@ fun MiuixHomeShell(
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
             val backdrop = if (!useGlassRail) rememberMiuixSurfaceBackdrop(blurActive) else null
-            // Bottom safe area the library bar uses since 0.9.5-rc06.
+            // Bottom safe area the library bar uses since 0.9.5-rc07.
             val insetDp = with(density) {
                 val navigationBar = WindowInsets.navigationBars.getBottom(this)
                 val displayCutout = WindowInsets.displayCutout.getBottom(this)

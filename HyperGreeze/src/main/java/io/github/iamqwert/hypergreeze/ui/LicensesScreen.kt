@@ -547,7 +547,7 @@ private val DEPS = arrayOf(
     // as several artifacts (miuix-ui, miuix-preference, miuix-icons-symbol, ...).
     arrayOf(
         "Miuix",
-        "0.9.5-rc06",
+        "0.9.5-rc07",
         "Apache License 2.0",
         "https://github.com/compose-miuix-ui/miuix"
     ),

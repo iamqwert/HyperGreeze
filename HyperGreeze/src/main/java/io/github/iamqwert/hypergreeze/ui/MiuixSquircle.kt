@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 
 /**
  * A group card's corners, as the Miuix look draws them: **continuous curvature**,
@@ -37,7 +38,9 @@ import androidx.compose.ui.unit.dp
  * [squircle] is the caller's reading of the library's own global switch
  * (`LocalSquircleEnabled` && the platform's runtime-shader check) — a path can
  * be drawn without a shader, but on a build where the library itself falls back
- * to arcs, matching it matters more than being prettier than it.
+ * to arcs, matching it matters more than being prettier than it. The contour
+ * itself comes from `Path.addSquircleRect`, so hand-drawn cards stay in lockstep
+ * with the library's own squircle silhouette across updates.
  */
 @Immutable
 class MiuixGroupShape(
@@ -79,14 +82,16 @@ class MiuixGroupShape(
             bottomLeft = (if (mirrored) bottomEnd else bottomStart).toPx()
         }
         return Outline.Generic(
-            squirclePath(
-                width = size.width,
-                height = size.height,
-                topLeft = topLeft,
-                topRight = topRight,
-                bottomRight = bottomRight,
-                bottomLeft = bottomLeft,
-            )
+            Path().apply {
+                addSquircleRect(
+                    width = size.width,
+                    height = size.height,
+                    topLeft = topLeft,
+                    topRight = topRight,
+                    bottomRight = bottomRight,
+                    bottomLeft = bottomLeft,
+                )
+            }
         )
     }
 
@@ -106,86 +111,4 @@ class MiuixGroupShape(
         result = 31 * result + squircle.hashCode()
         return result
     }
-}
-
-/**
- * The Bézier handle ratio that turns a circular arc into a continuous corner,
- * as the library's own path builder uses it (`SQUIRCLE_CONTROL` in
- * `miuix-squircle`'s `SquirclePath.kt`).
- *
- * Stated here rather than imported because the library keeps it `internal`, and
- * it is the one number this app has to share with it: the value is chosen so a
- * path-drawn corner and a shader-drawn one line up, and a different ratio would
- * make this app's cards visibly rounder or squarer than the library's own rows
- * on the same page. Two values are mirrored, not one — the control point offset
- * is `1 - ratio`, which is what the curve below needs.
- */
-private const val SQUIRCLE_CONTROL = 0.643f
-
-private const val SQUIRCLE_HANDLE = 1f - SQUIRCLE_CONTROL
-
-/**
- * How far a corner's tile reaches along each edge, as a multiple of the corner
- * radius (`SquircleDefaults.Extension`).
- *
- * This is **not** decoration: `Path.addSquircleRect` builds its tile as
- * `cornerRadius * Extension`, so a continuous corner is 10% longer than the arc
- * it replaces. Drawing the tile at the plain radius instead tightens every
- * corner relative to a library `Card` beside it — small at 16dp, but the exact
- * "shaved" mismatch this shape exists to remove.
- */
-private const val SQUIRCLE_EXTENSION = 1.1f
-
-/**
- * A rounded rectangle whose four corners are continuous (superelliptical)
- * curves, each with its own radius in pixels. A zero radius leaves that corner
- * square.
- *
- * Drawn clockwise from the top edge; every corner is one cubic whose control
- * points sit [SQUIRCLE_HANDLE] of the tile in from the corner point, and whose
- * tile is the radius grown by [SQUIRCLE_EXTENSION] — the shape
- * `Path.addSquircleRect` builds for the uniform case, corner by corner.
- */
-private fun squirclePath(
-    width: Float,
-    height: Float,
-    topLeft: Float,
-    topRight: Float,
-    bottomRight: Float,
-    bottomLeft: Float,
-): Path {
-    val halfMin = minOf(width, height) * 0.5f
-    // One corner's tile: the radius grown by the extension, then capped — a tile
-    // can never be more than half the shorter side, or two corners on the same
-    // edge would overlap and the outline would fold over itself.
-    fun tile(radius: Float): Float =
-        (radius * SQUIRCLE_EXTENSION).coerceIn(0f, halfMin)
-    val tl = tile(topLeft)
-    val tr = tile(topRight)
-    val br = tile(bottomRight)
-    val bl = tile(bottomLeft)
-    val path = Path()
-    path.moveTo(tl, 0f)
-    path.lineTo(width - tr, 0f)
-    if (tr > 0f) {
-        val h = tr * SQUIRCLE_HANDLE
-        path.cubicTo(width - h, 0f, width, h, width, tr)
-    }
-    path.lineTo(width, height - br)
-    if (br > 0f) {
-        val h = br * SQUIRCLE_HANDLE
-        path.cubicTo(width, height - h, width - h, height, width - br, height)
-    }
-    path.lineTo(bl, height)
-    if (bl > 0f) {
-        val h = bl * SQUIRCLE_HANDLE
-        path.cubicTo(h, height, 0f, height - h, 0f, height - bl)
-    }
-    path.lineTo(0f, tl)
-    if (tl > 0f) {
-        val h = tl * SQUIRCLE_HANDLE
-        path.cubicTo(0f, h, h, 0f, tl, 0f)
-    }
-    path.close()
-    return path
 }

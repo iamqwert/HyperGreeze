@@ -16,6 +16,11 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         mavenLocal {
+            metadataSources {
+                gradleMetadata()
+                mavenPom()
+                artifact()
+            }
             content {
                 includeGroup("io.github.libxposed")
                 includeGroup("top.yukonga.miuix.kmp")

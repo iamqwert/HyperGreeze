@@ -93,6 +93,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransition
 import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.getRoundedCorner
 
 /**
  * Root container size injected from the app root's `BoxWithConstraints`.
@@ -298,12 +299,21 @@ val InstantNavTransition: NavTransition = navGraphicsTransition(
 
 /**
  * Bottom margin matching `GlassNavigationBar`'s `defaultWindowInsetsPadding` since
- * Miuix 0.9.5-rc06: the larger of a 24dp minimum and the system's bottom safe area
- * (`navigationBars ∪ displayCutout ∪ captionBar`), mirroring the library's
- * `NavigationBarMinimumBottomPadding`.
+ * Miuix 0.9.5-rc07: the larger of the system's bottom safe area
+ * (`navigationBars ∪ displayCutout ∪ captionBar`) and a minimum gap derived from
+ * the screen corner radius (`radius * 0.38`, 12–28dp; 21dp when unknown),
+ * mirroring the library's `floatingNavigationBarMinimumBottomPadding`.
  */
-fun glassNavigationBarBottomMargin(systemBottomInset: Dp): Dp =
-    systemBottomInset.coerceAtLeast(24.dp)
+@Composable
+fun glassNavigationBarBottomMargin(systemBottomInset: Dp): Dp {
+    val cornerRadius = getRoundedCorner()
+    val minimum = if (cornerRadius <= 0.dp) {
+        21.dp
+    } else {
+        (cornerRadius * 0.38f).coerceIn(12.dp, 28.dp)
+    }
+    return maxOf(minimum, systemBottomInset)
+}
 
 /**
  * A multi-tab segmented glass strip sharing [GlassSegmentedTabRowDefaults]'s exact track shape,
