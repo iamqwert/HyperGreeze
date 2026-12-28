@@ -342,16 +342,6 @@ internal fun pushAppConfigRows(
         if (capped.isNotEmpty()) {
             add(stringResource(R.string.records_quota_limited) to countList(capped))
         }
-    }
-}
-
-/** GMS transport-level delivery rows: high-priority quota, pending queue, and last delay split. */
-@Composable
-internal fun pushTransportConfigRows(snapshot: GcmSnapshot): List<Pair<String, String>> {
-    return buildList {
-        if (snapshot.highPriorityQuota.isNotEmpty()) {
-            add(stringResource(R.string.records_high_priority) to snapshot.highPriorityQuota)
-        }
         if (snapshot.pendingMessages >= 0) {
             add(
                 stringResource(R.string.records_pending_messages) to
@@ -361,6 +351,16 @@ internal fun pushTransportConfigRows(snapshot: GcmSnapshot): List<Pair<String, S
                         stringResource(R.string.records_pending_count, snapshot.pendingMessages)
                     }
             )
+        }
+    }
+}
+
+/** GMS transport-level delivery rows: high-priority quota and last delay split. */
+@Composable
+internal fun pushTransportConfigRows(snapshot: GcmSnapshot): List<Pair<String, String>> {
+    return buildList {
+        if (snapshot.highPriorityQuota.isNotEmpty()) {
+            add(stringResource(R.string.records_high_priority) to snapshot.highPriorityQuota)
         }
         snapshot.totalDelay?.let {
             add(
