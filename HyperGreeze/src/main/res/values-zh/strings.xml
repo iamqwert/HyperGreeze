@@ -467,8 +467,8 @@
     <string name="records_bento_health_unreg">%1$d 个未登记</string>
 
     <string name="records_pulse_title">链路脉搏</string>
-    <string name="records_pulse_summary_ok">无异常</string>
-    <string name="records_pulse_summary_warn">异常：%1$d</string>
+    <string name="records_pulse_summary_ok">近8小时无失败</string>
+    <string name="records_pulse_summary_warn">近8小时失败：%1$d</string>
 
     <string name="records_feed_section">最近动态</string>
     <string name="records_feed_curated">精选</string>

@@ -39,7 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,15 +58,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import androidx.graphics.shapes.Morph
 import io.github.iamqwert.hypergreeze.R
 import io.github.iamqwert.hypergreeze.theme.LocalAppSurfaces
@@ -374,6 +376,7 @@ internal fun RecordsBentoGrid(
     modifier: Modifier = Modifier
 ) {
     val gap = if (LocalUiStyle.current.isMiuixBased) MiuixMetrics.PageGap else 12.dp
+    var numberBaselineGap by remember { mutableStateOf<Dp?>(null) }
     val totalDelivered = remember(pushStats) { pushStats.sumOf { it.deliveredCount } }
     val topPushApp = remember(pushStats, appLabels) {
         pushStats.firstOrNull()?.let { appLabels[it.packageName] ?: it.packageName }
@@ -393,6 +396,7 @@ internal fun RecordsBentoGrid(
     ) {
         StabilityPulseCard(
             slots = pulseSlots,
+            barsBottomGap = numberBaselineGap,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -404,6 +408,13 @@ internal fun RecordsBentoGrid(
             iconRes = R.drawable.ic_notifications_active,
             accentColor = MaterialTheme.colorScheme.tertiary,
             onClick = onOpenPushHealth,
+            onValueBaselineGap = { measured ->
+                if (numberBaselineGap == null ||
+                    abs(numberBaselineGap!!.value - measured.value) > 0.01f
+                ) {
+                    numberBaselineGap = measured
+                }
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -419,9 +430,11 @@ private fun BentoMetricTile(
     iconRes: Int,
     accentColor: Color,
     onClick: () -> Unit,
+    onValueBaselineGap: (Dp) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val mainHeight = with(LocalDensity.current) { 36.sp.toDp() }
+    val density = LocalDensity.current
+    val mainHeight = with(density) { 36.sp.toDp() }
     if (LocalUiStyle.current.isMiuixBased) {
         Card(
             modifier = modifier,
@@ -463,7 +476,16 @@ private fun BentoMetricTile(
                     fontSize = 28.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1
+                    maxLines = 1,
+                    onTextLayout = { layout ->
+                        onValueBaselineGap(
+                            with(density) {
+                                (layout.size.height - layout.lastBaseline)
+                                    .coerceAtLeast(0f)
+                                    .toDp()
+                            }
+                        )
+                    }
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -520,7 +542,16 @@ private fun BentoMetricTile(
                         fontFeatureSettings = "tnum"
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
+                    maxLines = 1,
+                    onTextLayout = { layout ->
+                        onValueBaselineGap(
+                            with(density) {
+                                (layout.size.height - layout.lastBaseline)
+                                    .coerceAtLeast(0f)
+                                    .toDp()
+                            }
+                        )
+                    }
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -544,6 +575,7 @@ private fun BentoMetricTile(
 @Composable
 internal fun StabilityPulseCard(
     slots: List<PulseSlot>,
+    barsBottomGap: Dp?,
     modifier: Modifier = Modifier
 ) {
     val errorHours = remember(slots) { slots.count { it.status == PulseStatus.Error } }
@@ -553,20 +585,7 @@ internal fun StabilityPulseCard(
         stringResource(R.string.records_pulse_summary_warn, errorHours)
     }
     val miuix = LocalUiStyle.current.isMiuixBased
-    val density = LocalDensity.current
-    val mainHeight = with(density) { 36.sp.toDp() }
-    // Lift the bars by the big number's descent so their bottom edge sits on
-    // the same baseline as the push tile's number.
-    val valueStyle = if (miuix) {
-        TextStyle(fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-    } else {
-        MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold)
-    }
-    val measurer = rememberTextMeasurer()
-    val barsBottomGap = remember(measurer, valueStyle, density) {
-        val layout = measurer.measure("0", valueStyle, maxLines = 1)
-        with(density) { (layout.size.height - layout.lastBaseline).toDp() }
-    }
+    val mainHeight = with(LocalDensity.current) { 36.sp.toDp() }
     val emptyBarColor = if (miuix) {
         MiuixTheme.colorScheme.outline.copy(alpha = 0.22f)
     } else {
@@ -577,7 +596,7 @@ internal fun StabilityPulseCard(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = barsBottomGap)
+                .padding(bottom = barsBottomGap ?: 0.dp)
                 .height(26.dp)
         ) {
             val count = slots.size.coerceAtLeast(1)
