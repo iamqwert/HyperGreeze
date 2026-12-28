@@ -283,7 +283,6 @@
     <string name="records_push_arrival_s">" | %1$d.%2$ds"</string>
     <string name="records_join_raw">, %1$s</string>
     <string name="records_event_failed_connection">Connection failed</string>
-    <string name="records_event_failed_connection_with">%1$s, connection failed</string>
     <string name="records_event_host_fallback">Connection failed, falling back to the other host</string>
     <string name="records_event_parallel_takeover">Parallel connection takeover</string>
     <string name="records_event_parallel_with">Parallel connection started, %1$s taking over %2$s</string>
@@ -292,7 +291,6 @@
     <string name="records_delay_overdue">, overdue by %1$s ms</string>
     <string name="records_global_backoff_event">Global backoff</string>
     <string name="records_event_close">Connection closed</string>
-    <string name="records_close_with">%1$s, connection closed</string>
     <string name="records_close_uptime">, connection lasted %1$s</string>
     <string name="records_close_gloss_1">ERR_NET_DOWN</string>
     <string name="records_close_gloss_3">ERR_UNKNOWN_HOST</string>

@@ -274,10 +274,6 @@ internal fun eventTitle(
         // plain title.
         val code = GcmDumpParser.parseClose(event.text)?.code
         val glossRes = code?.let(::closeGlossRes)
-        // An orderly ending (FIN, manual, replaced) is a whole sentence on its
-        // own — appending 连接关闭 to 连接正常结束 only repeats itself. Every
-        // other code keeps the outcome clause.
-        val orderly = code != null && EventTaxonomy.severity(event, kind) == EventSeverity.Normal
         // How old the connection was when it ended. The reason alone cannot
         // tell a flapping link from a session that lived for an hour; the two
         // share close codes. Absent for a close whose `Connected` start has
@@ -289,15 +285,11 @@ internal fun eventTitle(
         } else {
             ""
         }
+        // The red dot already marks an abnormal close and the age clause marks
+        // the ended session, so the reason stands alone without 连接关闭.
         val base = when {
-            glossRes != null && orderly -> stringResource(glossRes)
-            glossRes != null ->
-                stringResource(R.string.records_close_with, stringResource(glossRes))
-            code != null ->
-                stringResource(
-                    R.string.records_close_with,
-                    stringResource(R.string.records_close_gloss_unknown)
-                )
+            glossRes != null -> stringResource(glossRes)
+            code != null -> stringResource(R.string.records_close_gloss_unknown)
             else -> stringResource(R.string.records_event_close)
         }
         base + ageClause
@@ -321,8 +313,7 @@ internal fun eventTitle(
             val gloss = GcmDumpParser.parseFailedConnectionCode(event.text)
                 ?.let(::closeGlossRes)
             if (gloss != null) {
-                stringResource(R.string.records_event_failed_connection_with,
-                    stringResource(gloss))
+                stringResource(gloss)
             } else {
                 stringResource(R.string.records_event_failed_connection)
             }

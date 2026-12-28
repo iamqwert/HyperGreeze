@@ -105,24 +105,20 @@ class EventTitlesTest {
 
     @Test
     fun closeFoldsItsUptimeAsATrailingClause() {
-        // err:6 is not an orderly ending, so the row reads 原因，连接关闭 and
-        // then the age: 432 s is 7 min 12 s.
+        // The red dot marks the abnormal close, so the row reads 原因，连接存活 …
+        // without repeating 连接关闭: 432 s is 7 min 12 s.
         val text = titleOf("10-24 12:09:08.100 net=0: Close err:6 time:432", 432)
 
         assertEquals(
             listOf(
                 // The age clause is built before the sentence that follows it:
-                // 432 s → 7 分 12 秒, then the gloss, then 原因，连接关闭.
+                // 432 s → 7 分 12 秒, then the gloss.
                 RecordingText.Call(R.string.records_minutes, listOf(7, 12)),
                 RecordingText.Call(
                     R.string.records_close_uptime,
                     listOf("<${R.string.records_minutes}>")
                 ),
-                RecordingText.Call(R.string.records_close_gloss_6, emptyList()),
-                RecordingText.Call(
-                    R.string.records_close_with,
-                    listOf("<${R.string.records_close_gloss_6}>")
-                )
+                RecordingText.Call(R.string.records_close_gloss_6, emptyList())
             ),
             text.calls
         )
