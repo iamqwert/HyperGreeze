@@ -65,8 +65,8 @@ android {
         targetSdk = 37
         // Fixed (bumped by hand each release) so manager update checks never treat
         // this fork as older than upstream builds that inherit a low jgit commitCount.
-        versionCode = 70
-        versionName = "5.0.0"
+        versionCode = 71
+        versionName = "5.1.0"
 
         // HyperOS modules ship arm64 only; drop armv7a / x86 / x86_64 natives.
         ndk {

@@ -100,6 +100,51 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
+      # Miuix 0.9.5-rc07 尚未同步至 Maven Central，CI 先从上游 tag 编出所需 Android 构件
+      # 与 KMP 元数据写入 ~/.m2 并缓存；待 Maven Central 上线后可移除以下三步。
+      - name: Cache Miuix mavenLocal
+        id: miuix-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.m2/repository/top/yukonga/miuix/kmp
+          key: miuix-m2-${{ runner.os }}-0.9.5-rc07-b461048b
+
+      - name: Checkout Miuix source (cache miss)
+        if: steps.miuix-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: compose-miuix-ui/miuix
+          ref: b461048b56b03983076a7c86d242410c8a1d3553 # v0.9.5-rc07
+          path: .tmp-miuix
+          persist-credentials: false
+
+      - name: Publish Miuix 0.9.5-rc07 to mavenLocal (cache miss)
+        if: steps.miuix-cache.outputs.cache-hit != 'true'
+        run: |
+          export GRADLE_OPTS="-Xmx4g"
+          cd .tmp-miuix
+          ./gradlew --no-daemon --no-configuration-cache -Prc=07 \
+            :miuix-core:publishAndroidPublicationToMavenLocal \
+            :miuix-core:publishKotlinMultiplatformPublicationToMavenLocal \
+            :miuix-material:publishAndroidPublicationToMavenLocal \
+            :miuix-material:publishKotlinMultiplatformPublicationToMavenLocal \
+            :miuix-squircle:publishAndroidPublicationToMavenLocal \
+            :miuix-squircle:publishKotlinMultiplatformPublicationToMavenLocal \
+            :miuix-icons-symbol:publishAndroidPublicationToMavenLocal \
+            :miuix-icons-symbol:publishKotlinMultiplatformPublicationToMavenLocal \
+            :miuix-blur:publishAndroidPublicationToMavenLocal \
+            :miuix-blur:publishKotlinMultiplatformPublicationToMavenLocal \
+            :miuix-ui:publishAndroidPublicationToMavenLocal \
+            :miuix-ui:publishKotlinMultiplatformPublicationToMavenLocal \
+            :miuix-preference:publishAndroidPublicationToMavenLocal \
+            :miuix-preference:publishKotlinMultiplatformPublicationToMavenLocal \
+            :miuix-glass:publishAndroidPublicationToMavenLocal \
+            :miuix-glass:publishKotlinMultiplatformPublicationToMavenLocal \
+            :miuix-nav:publishAndroidPublicationToMavenLocal \
+            :miuix-nav:publishKotlinMultiplatformPublicationToMavenLocal
+          cd ..
+          rm -rf .tmp-miuix
+
       # 文档检查、单元测试与 Lint 都要在构建前失败退出：失效链接、退役钩点或
       # 编译不过的测试必须在 CI 暴露，而不是等到发版。
       - name: Validate docs

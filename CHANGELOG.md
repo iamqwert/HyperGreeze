@@ -1,5 +1,51 @@
 # Changelog
 
+## 5.1.0 (71)
+
+### 简体中文
+
+---
+
+#### 记录页与诊断
+
+- **单页动态流重构**：将记录页重构为单页动态流与二级详情页；顶层卡片精简为运行时长与更新时间标签，并用紧凑的 8 小时稳定性脉冲卡片（失败次数与柱状对齐）替代原护航卡片。
+- **详情与文案精简**：移除 FCM 详细参数副标题中的 PID；将排队消息条目移至推送健康页的每日上限下方；推送阶段后缀改用竖线分隔，并去掉事件标题中冗余的关闭/失败结果子句。
+- **采样缺口标记**：GMS 重启时自动标记采样缺口，避免统计断层误判。
+
+#### 界面与交互
+
+- **Material 3 Expressive 完善**：接入 `MaterialExpressiveTheme` 并恢复页面层级映射；应用列表新增边缘自动滚动与锚点范围拖拽取消勾选；修复批量模式退出残影，改用官方 M3 分组菜单、开关、徽标与下拉刷新指示器。
+- **Miuix 迁移至 `0.9.5-rc07`**：适配 `0.9.5-rc07` 并对齐强调色与开源许可弹窗样式；CI 在上游发布到 Maven Central 前先从固定源码 tag 编出所需构件并缓存。
+- **开源致谢**：许可页新增 `HCen229/Hyper-FCM` 致谢并同步依赖版本标注。
+
+#### 推送与工程
+
+- **MILLET 写入稳定性与校验**：提取纯函数校验与可注入存储接口，并发变更时延迟写入，P4 恢复仅在验证修复成功后触发，并补充 11 项单元测试。
+- **构建与依赖**：启用 Release 资源压缩并配置安全 `keep.xml`；升级 Compose `1.14.0-alpha03`、Material3 `1.6.0-alpha03`、`org.json` `20261213`，并强制 AGP/Lint 类路径使用修复版 BouncyCastle `1.87`。
+- **社区规范与文档**：完善双语 Issue/PR 模板、贡献指南、支持说明、无障碍说明与安全策略，统一 libxposed API 102 框架表述。
+
+### English
+
+---
+
+#### Records & Diagnostics
+
+- **Single-page feed redesign**: refactored Records into a single-page feed with secondary detail screens; trimmed hero chips to uptime and updated time, and replaced the guard tile with a compact 8-hour stability pulse tile (failure count with baseline-aligned bars).
+- **Detail and copy polish**: dropped PID from the FCM detailed parameters subtitle; moved the queued messages row into the push health page under daily cap; compacted push stage suffixes with pipe separators and removed redundant close/failed clauses from event titles.
+- **Sampling gap marker**: mark a sampling gap when GMS restarts to avoid misleading continuity stats.
+
+#### UI & Interaction
+
+- **Material 3 Expressive refinements**: adopted `MaterialExpressiveTheme` and restored page surface mapping; added edge auto-scroll and anchor-range drag deselection on the app list; fixed batch-mode exit ghosting and switched to official M3 grouped menus, switches, badges and pull indicator.
+- **Miuix `0.9.5-rc07` migration**: migrated to `0.9.5-rc07` and aligned accent colors and license dialog styling; CI builds and caches the required Android artifacts from the pinned upstream tag until `0.9.5-rc07` reaches Maven Central.
+- **Attributions**: added `HCen229/Hyper-FCM` to the licenses screen and aligned dependency versions.
+
+#### Push & Build
+
+- **MILLET write stability & verification**: extracted pure helper checks and an injectable store; defer on concurrent changes, gate P4 recovery on verified repairs, and added 11 unit tests.
+- **Build & dependencies**: enabled release resource shrinking with safe `keep.xml`; updated Compose `1.14.0-alpha03`, Material3 `1.6.0-alpha03`, `org.json` `20261213`, and forced patched BouncyCastle `1.87` on AGP/lint classpaths.
+- **Community & docs**: added bilingual issue/PR templates, contributing/support/accessibility/security guides, and neutralized libxposed API 102 manager wording.
+
 ## 5.0.0 (70)
 
 ### 简体中文
