@@ -280,9 +280,9 @@
     <string name="records_event_connecting">正在连接 %1$s</string>
     <string name="records_event_connecting_fallback">正在连接 %1$s，使用备用端口</string>
     <string name="records_delay_overdue">，已逾期 %1$s ms</string>
-    <string name="records_push_duration">，耗时 %1$s ms</string>
-    <string name="records_push_arrival_ms">，到达后 %1$s ms</string>
-    <string name="records_push_arrival_s">，到达后 %1$d.%2$d 秒</string>
+    <string name="records_push_duration">" | %1$sms"</string>
+    <string name="records_push_arrival_ms">" | %1$sms"</string>
+    <string name="records_push_arrival_s">" | %1$d.%2$ds"</string>
     <string name="records_join_raw">，%1$s</string>
     <string name="records_global_backoff_event">全局退避</string>
     <string name="records_event_close">连接关闭</string>
@@ -330,9 +330,9 @@
     <string name="records_push_stage_failed">失败</string>
     <string name="records_push_stage_no_response">无响应</string>
     <string name="records_push_stage_proxied">通知代理</string>
-    <string name="records_push_priority_high">，高优先级</string>
-    <string name="records_push_priority_normal">，普通优先级</string>
-    <string name="records_push_priority_other">，其他优先级</string>
+    <string name="records_push_priority_high">" | 高"</string>
+    <string name="records_push_priority_normal">" | 普通"</string>
+    <string name="records_push_priority_other">" | 其他"</string>
     <string name="records_push_stage_cancelled">被取消</string>
     <string name="records_event_proxied">通知代理</string>
     <string name="records_event_broadcast_cancelled">广播被取消</string>
@@ -373,7 +373,7 @@
     <string name="records_transport_handle_io">处理报文时 I/O 异常</string>
     <string name="records_transport_write_error">写入线程异常</string>
     <string name="records_transport_read_slow">读取耗时过长，%1$s ms 读完 %2$s 字节</string>
-    <string name="records_push_error_code">，错误码 %1$d</string>
+    <string name="records_push_error_code">" | 错误码 %1$d"</string>
     <string name="records_endpoint">服务端</string>
     <string name="records_stream">Stream ID</string>
     <string name="records_connects">累计连接</string>

@@ -278,9 +278,9 @@
     <string name="records_event_reconnect">Reconnect</string>
     <string name="records_event_reconnect_alarm_scheduled">Reconnect alarm scheduled</string>
     <string name="records_reconnect_delay">, retries in %1$s ms</string>
-    <string name="records_push_duration">, took %1$s ms</string>
-    <string name="records_push_arrival_ms">, %1$s ms after arrival</string>
-    <string name="records_push_arrival_s">, %1$d.%2$d s after arrival</string>
+    <string name="records_push_duration">" | %1$sms"</string>
+    <string name="records_push_arrival_ms">" | %1$sms"</string>
+    <string name="records_push_arrival_s">" | %1$d.%2$ds"</string>
     <string name="records_join_raw">, %1$s</string>
     <string name="records_event_failed_connection">Connection failed</string>
     <string name="records_event_failed_connection_with">%1$s, connection failed</string>
@@ -336,9 +336,9 @@
     <string name="records_push_stage_failed">Failed</string>
     <string name="records_push_stage_no_response">No response</string>
     <string name="records_push_stage_proxied">Proxied</string>
-    <string name="records_push_priority_high">, high priority</string>
-    <string name="records_push_priority_normal">, normal priority</string>
-    <string name="records_push_priority_other">, other priority</string>
+    <string name="records_push_priority_high">" | high"</string>
+    <string name="records_push_priority_normal">" | normal"</string>
+    <string name="records_push_priority_other">" | other"</string>
     <string name="records_push_stage_cancelled">Cancelled</string>
     <string name="records_event_proxied">Notification proxied</string>
     <string name="records_event_broadcast_cancelled">Broadcast cancelled</string>
@@ -379,7 +379,7 @@
     <string name="records_transport_handle_io">I/O error while handling a message</string>
     <string name="records_transport_write_error">Writer thread error</string>
     <string name="records_transport_read_slow">Read took %1$s ms for %2$s bytes</string>
-    <string name="records_push_error_code">, error code %1$d</string>
+    <string name="records_push_error_code">" | error %1$d"</string>
     <string name="records_endpoint">Server</string>
     <string name="records_stream">Stream ID</string>
     <string name="records_connects">Connects</string>

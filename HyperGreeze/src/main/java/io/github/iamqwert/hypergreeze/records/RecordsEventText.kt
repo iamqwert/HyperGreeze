@@ -564,10 +564,10 @@ internal fun secondsText(seconds: Int, strings: EventText): String {
 
 /**
  * The clauses a push row adds after its stage word, in reading order:
- * `，到达后 2.3 秒`, `，耗时 322 ms`, `，错误码 3`, `，高优先级`. Each part is
- * only there when the data carries it, so an absence never reads as a value.
+ * ` | 2.3s`, ` | 322ms`, ` | 错误码 3`, ` | 高`. Each part is only there when
+ * the data carries it, so an absence never reads as a value.
  *
- * `到达后` is the end-to-end half — see [EventTaxonomy.pushArrivals]; the
+ * The arrival is the end-to-end half — see [EventTaxonomy.pushArrivals]; the
  * broadcast's own `time=` only ever covered its last hop, which left "the push
  * took 8 seconds" with no number attached to the 8 seconds.
  */
@@ -616,7 +616,7 @@ internal fun pushStageSuffix(
 }
 
 /**
- * `，到达后 840 ms` under a second, `，到达后 2.3 秒` above it.
+ * ` | 840ms` under a second, ` | 2.3s` above it.
  *
  * Tenths come from integer arithmetic (`ms / 100`) rather than a decimal
  * format: `%.1f` would print `2,3` under a comma-decimal locale, and every
