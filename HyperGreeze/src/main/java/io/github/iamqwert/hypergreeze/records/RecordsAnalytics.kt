@@ -16,14 +16,8 @@ internal data class LinkHealthVerdict(
     val recentCloses: Int,
     /** Most frequent close code in the last hour (or latest close when disconnected). */
     val primaryCloseCode: Int?,
-    /** Current active/in-use network label (e.g. `WiFi 106`), empty if unknown. */
-    val networkLabel: String,
     /** Current session uptime string from GMS snapshot (e.g. `2h 14m`), empty if unknown. */
-    val uptimeLabel: String,
-    /** Latest delivery total delay in ms when available. */
-    val latestPushDelayMs: Int?,
-    /** Whether the heartbeat path has seen a good heartbeat or is awaiting ack. */
-    val awaitingHeartbeatAck: Boolean
+    val uptimeLabel: String
 )
 
 /** One time bucket in the 24-hour stability pulse strip. */
@@ -126,10 +120,7 @@ internal object RecordsAnalytics {
                 level = LinkHealthLevel.Unknown,
                 recentCloses = 0,
                 primaryCloseCode = null,
-                networkLabel = "",
-                uptimeLabel = "",
-                latestPushDelayMs = null,
-                awaitingHeartbeatAck = false
+                uptimeLabel = ""
             )
         val refTime = if (archive.fetchedAt > 0L) archive.fetchedAt else now
         val recentCloses = archive.events.filter { event ->
@@ -163,18 +154,11 @@ internal object RecordsAnalytics {
             else -> LinkHealthLevel.Disconnected
         }
 
-        val networkLabel = snapshot.network.inUse
-            .ifBlank { snapshot.network.active }
-            .ifBlank { snapshot.network.preferred }
-
         return LinkHealthVerdict(
             level = level,
             recentCloses = nonOrderlyRecent.size,
             primaryCloseCode = primaryCloseCode,
-            networkLabel = networkLabel,
-            uptimeLabel = snapshot.connectTime,
-            latestPushDelayMs = snapshot.totalDelay?.totalMs,
-            awaitingHeartbeatAck = snapshot.heartbeatAwaitingAck
+            uptimeLabel = snapshot.connectTime
         )
     }
 

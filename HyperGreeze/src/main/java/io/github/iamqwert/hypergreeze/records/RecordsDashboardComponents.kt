@@ -131,20 +131,6 @@ internal fun LinkHealthHeroCard(
         if (verdict.uptimeLabel.isNotEmpty()) {
             add(stringResource(R.string.records_hero_chip_uptime, verdict.uptimeLabel))
         }
-        if (verdict.networkLabel.isNotEmpty()) {
-            add(stringResource(R.string.records_hero_chip_network, verdict.networkLabel))
-        }
-        val delayMs = verdict.latestPushDelayMs
-        if (delayMs != null && delayMs > 0) {
-            add(stringResource(R.string.records_hero_chip_delay, delayMs))
-        } else if (verdict.level == LinkHealthLevel.Healthy || verdict.level == LinkHealthLevel.Flaky) {
-            add(
-                stringResource(
-                    if (verdict.awaitingHeartbeatAck) R.string.records_hero_chip_hb_wait
-                    else R.string.records_hero_chip_hb_ok
-                )
-            )
-        }
         if (verdictDetail != null && fetchedAt > 0L) {
             add(updatedLabel)
         }

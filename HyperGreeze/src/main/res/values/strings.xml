@@ -456,11 +456,7 @@
     <string name="records_hero_connecting">Connecting to FCM…</string>
     <string name="records_hero_disconnected">FCM not connected</string>
     <string name="records_hero_unknown">Waiting for link status</string>
-    <string name="records_hero_chip_network">%1$s</string>
     <string name="records_hero_chip_uptime">Connected %1$s</string>
-    <string name="records_hero_chip_delay">Last push %1$d ms</string>
-    <string name="records_hero_chip_hb_ok">Heartbeat active</string>
-    <string name="records_hero_chip_hb_wait">Awaiting HB ack</string>
 
     <string name="records_bento_guard_title">Module guards</string>
     <string name="records_bento_guard_empty">Standing by</string>
